@@ -1,0 +1,2 @@
+gherkin-official==43.1.0 --hash=sha256:1304e68170d979a9b94cb9c1aea2e77178239f03b7dc0b9a4b859d8db4f0d6e7
+typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8

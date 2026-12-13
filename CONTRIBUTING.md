@@ -25,11 +25,20 @@ From the repository root with Git, Python 3.12 and a current `origin/main`,
 stage new files and run the same checks as CI.
 
 ```sh
-python3 -B -m unittest discover -s scripts -p 'test_*.py'
+python3 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
+.venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'
+.venv/bin/python -B scripts/check_scenarios.py
 python3 scripts/check_docs.py --base origin/main
 ```
 
-The checker compares tracked changes from the common ancestor and validates
+The scenario check parses the [features](acceptance/features), compiles
+Background steps and checks the [draft grammar](spec/steps.json). Keep each
+scenario ID stable. Give each example one prerequisite tag and describe
+intentional failures in [diagnostics](spec/diagnostics.json). This check
+does not run a service or execute steps.
+
+The documentation checker compares tracked changes from the common ancestor and validates
 the current trees, section IDs, fenced blocks and local Markdown links.
 Omit `--base` for a structural check without Git history. Neither mode checks
 the meaning of translated prose.

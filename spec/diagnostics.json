@@ -1,0 +1,26 @@
+[
+  {
+    "scenario": "P25",
+    "step": "httpclient.sendFile",
+    "error": "missing_fixture",
+    "path": "requests/absent.json",
+    "requestsSent": 0
+  },
+  {
+    "scenario": "P26",
+    "step": "httpclient.body",
+    "error": "value_mismatch",
+    "path": "$.amount",
+    "expected": 1251,
+    "actual": 1250
+  },
+  {
+    "scenario": "P27",
+    "environment": {"INVALID_TOKEN": "REDACTION_TEST_TOKEN"},
+    "step": "httpclient.status",
+    "error": "status_mismatch",
+    "expected": 201,
+    "actual": 401,
+    "forbiddenInOutput": ["REDACTION_TEST_TOKEN"]
+  }
+]

@@ -1,0 +1,83 @@
+<a id="overview"></a>
+# Proposed step grammar and Go API
+
+These sketches are for review. No StepPort runtime is available. Use
+[the scenario checks](index.md#checks) to test the proposed language.
+
+<a id="grammar"></a>
+## How a step matches
+
+The [draft catalogue](../../spec/steps.json) pairs each stable operation ID
+with a pattern and any required argument. The prefix identifies the owner.
+The step text must match exactly after Gherkin removes the keyword.
+`{string}` accepts nonempty double-quoted text with `\"` and `\\` escapes.
+`{int}` accepts unsigned ASCII digits. Values such as status ranges are
+validated separately at runtime. These slots describe the portable examples,
+without assuming a particular Godog expression implementation.
+
+Use the operation's `name` and `value` Data Table for request options.
+Keep repeated query rows in order. Options override defaults for one send,
+then reset. Use a Doc String with a media label for an inline body and
+`using` with a path relative to the fixture root for reusable content.
+Resolve placeholders when a resource is used. A whole placeholder keeps its
+type. A field selector must return one value from the latest response.
+
+Enable only the mocks needed by a scenario. Routing selects a response by
+method and path. Later assertions inspect the recorded request independently.
+A singular request assertion requires exactly one call. Count from mock
+activation, including calls before an assertion starts. Use the negative
+form for zero, `once` for one and `{int} times` for two or more. An immediate
+count is a snapshot. A positive wait may finish early. A negative wait
+must observe the whole window and fail on any matching call.
+
+[Matching examples](../../spec/step-cases.json) include invalid syntax and
+custom conflicts. A step with two candidates is ambiguous even if one is
+more specific. The check covers concrete examples. Godog integration
+must still test third-party steps at registration and execution.
+
+<a id="standalone"></a>
+## Start a Go test
+
+The proposed module is `github.com/stepport/stepport-go`. Choose one entry
+point per suite. Run from the directory containing `stepport.yaml` and
+`features/`. The normal suite should exclude `@expected-failure` examples.
+
+```go
+func paymentSuite() *stepport.Suite {
+    suite := stepport.New(stepport.WithConfig("stepport.yaml"))
+    suite.Use(httpclient.New(), httpmock.New())
+    return suite
+}
+
+func TestComponents(t *testing.T) {
+    paymentSuite().Run(t)
+}
+```
+
+<a id="existing"></a>
+## Keep an existing Godog suite
+
+Register once per scenario context and keep the existing runner, options
+and custom functions. Here the consumer supplies `verifyLedger`. Registration
+must preserve other hooks and isolate scenario data. The suite must report
+configuration or registration conflicts before any HTTP call.
+
+```go
+func TestExistingSuite(t *testing.T) {
+    suite := paymentSuite()
+    tests := godog.TestSuite{
+        Name: "payments",
+        ScenarioInitializer: func(sc *godog.ScenarioContext) {
+            suite.Register(sc)
+            sc.Step(`^I verify my ledger$`, verifyLedger)
+        },
+        Options: &godog.Options{
+            TestingT: t, Paths: []string{"features"},
+            Concurrency: 1, Strict: true, Tags: "~@expected-failure",
+        },
+    }
+    if status := tests.Run(); status != 0 {
+        t.Fatalf("Godog exited with status %d", status)
+    }
+}
+```

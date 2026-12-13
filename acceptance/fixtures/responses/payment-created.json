@@ -1,0 +1,7 @@
+{
+  "id": "#{uuid}",
+  "customerId": "${customerId}",
+  "amount": 1250,
+  "currency": "BRL",
+  "status": "AUTHORIZED"
+}
