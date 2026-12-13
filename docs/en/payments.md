@@ -14,7 +14,7 @@ The last assertion counts bank calls independently of the response.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/56413348d0a7b9f75087ce7945189a697b195071),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/79d4eec6a910279a57b5e1d5463fb987d8cedf2c),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 It uses temporary loopback ports and removes its own stack at the end.
 
@@ -36,19 +36,19 @@ export PLAYGROUND_TOKEN=local-example
 go test -count=1 -race -v -tags=acceptance ./acceptance
 ```
 
-The [test](../../acceptance/authorization_test.go) runs P01 twice and P02 once.
-An independent GET checks each saved ID and the persisted decision,
-`AUTHORIZED` or `DECLINED`. Both journals provide the customer, amount
-and correlation ID for verification. P26 must then report an expected amount
+The [test](../../acceptance/authorization_test.go) runs P01 twice and exercises
+P02, P08–P09, P16–P24, P26 and P28. Independent GET requests check stored
+decisions, updates, refunds, deletion and the absence of duplicates. Both
+journals verify the customer, amount, correlation ID and call counts.
+Transport scenarios must leave both journals unchanged. P26 must report an expected amount
 of 1251 and an actual amount of 1250 at `$.amount`. Each run removes only the mappings
 it created and their recorded calls, including after failure.
 
 Use `httpclient.New()` and `httpmock.New()` from the module's `httpclient`
 and `httpmock` packages with the [suite example](design.md#standalone).
 See [request formats](resources.md#formats) for supported inputs.
-The client limits responses to 1 MiB and does not follow redirects.
-Use [assertions](assertions.md) for JSON bodies and individual JSON or XML
-fields. P01, P02 and P25–P27 run in tests. Other scenarios remain proposals.
+See the [HTTP client guide](http-client.md) for named responses, redirects
+and [assertions](assertions.md). P03–P07 and P10–P15 remain proposals.
 
 <a id="contract"></a>
 ## What the Playground needs to provide
@@ -67,7 +67,7 @@ Enable notification delivery only for P14–P15.
 | [Resilience](../../acceptance/features/resilience.feature) | P10 recover on retry, P11 stop after two lookups, P12 time out at the bank, P13 reject malformed JSON | [Failure handling](https://github.com/stepport/stepport-playground/issues/7) |
 | [Notifications](../../acceptance/features/notifications.feature) | P14 notify after authorization, P15 observe silence after decline | [Async dispatch](https://github.com/stepport/stepport-playground/issues/7) |
 | [Lifecycle](../../acceptance/features/lifecycle.feature) | P16 look up by ID, P17 filter by repeated status, P18 persist an edit, P19 prevent a second refund, P20 delete and confirm absence | [Resource operations](https://github.com/stepport/stepport-playground/issues/6) |
-| [Transport](../../acceptance/features/transport.feature) | P21 round trip a cookie, P22 inspect a redirect, P23 follow it to health, P24 preserve XML text | [Test-only routes](https://github.com/stepport/stepport-playground/issues/6) |
+| [Transport](../../acceptance/features/transport.feature) | P21 round trip a cookie, P22 inspect a redirect, P23 follow it to health, P24 preserve XML text, P28 revisit a timed response | [Test-only routes](https://github.com/stepport/stepport-playground/issues/6) |
 | [Diagnostics](../../acceptance/features/diagnostics.feature) | P25 fail before sending, P26 locate a mismatch, P27 hide a token | P25 and P27 use a local receiver. P26 uses [payment creation](https://github.com/stepport/stepport-playground/issues/4). |
 
 A decline creates a payment record, so P02 expects 201 with `DECLINED`.

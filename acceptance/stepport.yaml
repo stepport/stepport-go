@@ -7,6 +7,15 @@ httpclient:
     X-Correlation-ID: "${uuid()}"
   endpoints:
     create-payment: {method: POST, path: /payments}
+    get-payment: {method: GET, path: "/payments/${paymentId}"}
+    list-payments: {method: GET, path: /payments}
+    update-payment: {method: PATCH, path: "/payments/${paymentId}"}
+    refund-payment: {method: POST, path: "/payments/${paymentId}/refund"}
+    delete-payment: {method: DELETE, path: "/payments/${paymentId}"}
+    echo-cookie: {method: GET, path: /test/cookies}
+    inspect-redirect: {method: GET, path: /test/redirect, followRedirects: false}
+    follow-redirect: {method: GET, path: /test/redirect, followRedirects: true}
+    echo-xml: {method: POST, path: /test/xml}
 httpmock:
   providers:
     customer: {type: wiremock, url: "${env.CUSTOMER_URL}"}

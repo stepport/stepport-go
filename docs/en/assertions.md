@@ -10,7 +10,8 @@ And the HTTP response field "$.status" should equal "AUTHORIZED"
 And I save the HTTP response field "$.id" as "paymentId"
 ```
 
-The body step accepts JSON and YAML expectations. By default, object keys
+For [response bodies](http-client.md#response), the step accepts JSON, YAML,
+XML and text fixtures. JSON and YAML use the rules below. By default, object keys
 must match exactly, array order matters and types must agree. Numbers compare
 by exact decimal value, so `1` equals `1.00` and differs from `"1"`. Failures
 report the first difference in sorted key or array order, for example

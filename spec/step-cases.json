@@ -1,4 +1,9 @@
 [
+  {"text": "I name the next HTTP request \"health\"", "expected": "httpclient.name"},
+  {"text": "I select the HTTP response for \"health\"", "expected": "httpclient.select"},
+  {"text": "the HTTP response time should be within \"5s\"", "expected": "httpclient.elapsed"},
+  {"text": "I send an HTTP request to \"GET /health\"", "expected": "httpclient.send"},
+  {"text": "the HTTP response time should be within 5s", "expected": "undefined"},
   {"text": "the HTTP response status should be 201", "expected": "httpclient.status"},
   {"text": "the HTTP response field \"$.id\" should equal \"${paymentId}\"", "expected": "httpclient.field"},
   {"text": "I send an HTTP request to \"get-payment\"", "expected": "httpclient.send"},

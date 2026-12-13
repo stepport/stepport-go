@@ -7,6 +7,7 @@ and portable matching examples aligned with public step changes.
 Use the [payment guide](docs/en/payments.md) to trace features to Playground
 dependencies and the [design proposal](docs/en/design.md) for API review.
 Follow the [resource guide](docs/en/resources.md) for fixtures and templates.
+Follow the [HTTP client guide](docs/en/http-client.md) for transport and history.
 Use the [assertion guide](docs/en/assertions.md) for comparisons and selectors.
 Keep the portable resource, template, assertion and selector cases in `spec/`
 aligned with contract changes.

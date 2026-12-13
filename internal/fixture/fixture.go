@@ -95,6 +95,9 @@ func Expectation(root, name string, lookup Lookup) (any, error) {
 // Decode reads JSON responses without interpreting their contents as templates.
 func Decode(data []byte) (any, error) { return decodeJSON(data) }
 
+// DecodeYAML reads YAML responses without interpreting their contents as templates.
+func DecodeYAML(data []byte) (any, error) { return decodeYAML(data) }
+
 // Parse uses the same codecs for files and Doc Strings.
 func Parse(label string, data []byte, lookup Lookup) (string, any, error) {
 	if len(data) > maxSize {
