@@ -20,6 +20,16 @@ var xmlDeclaration = regexp.MustCompile(`^version\s*=\s*("1\.0"|'1\.0')` +
 
 var xmlQuotedValue = regexp.MustCompile(`"[^"]*"|'[^']*'`)
 
+// ValidateXML applies the fixture limits and strict namespace checks to a
+// received document. Treat all text and attributes as literal data.
+func ValidateXML(document string) error {
+	if len(document) > maxSize {
+		return fmt.Errorf("XML exceeds %d bytes", maxSize)
+	}
+	_, err := renderXML([]byte(document), func(s string) (string, error) { return s, nil })
+	return err
+}
+
 // RawToken keeps lexical prefixes. The encoder checks matching tags and
 // escapes interpolated values, including text that originally came from CDATA.
 func renderXML(data []byte, expand func(string) (string, error)) (string, error) {
