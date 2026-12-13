@@ -39,7 +39,8 @@ func WithPaths(paths ...string) Option {
 	return func(s *Suite) { s.paths = append([]string(nil), paths...) }
 }
 
-// WithClock replaces time.Now in all scenarios of this suite.
+// WithClock supplies scenario dates and times. Observation deadlines always
+// use elapsed time so freezing scenario data cannot block a wait.
 func WithClock(now func() time.Time) Option { return func(s *Suite) { s.clock = now } }
 
 // WithRandom supplies a byte stream shared by this suite's sequential scenarios.
@@ -95,6 +96,7 @@ func (s *Suite) prepare() (err error) {
 	s.plan.secrets = cfg.Secrets()
 	s.plan.safe = redact.New(s.plan.secrets)
 	s.plan.fixtures = cfg.Fixtures
+	s.plan.assertions.Wait = defaultWaitConfig()
 	if err := cfg.Decode("assertions", &s.plan.assertions); err != nil {
 		return err
 	}

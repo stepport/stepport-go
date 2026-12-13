@@ -27,10 +27,17 @@ type MatchOptions struct {
 }
 
 type assertionConfig struct {
+	Wait     waitConfig
 	Fixtures map[string]MatchOptions
 }
 
 func (a assertionConfig) validate() error {
+	if a.Wait.Timeout <= 0 {
+		return fmt.Errorf("assertions.wait.timeout must be positive")
+	}
+	if a.Wait.Interval <= 0 {
+		return fmt.Errorf("assertions.wait.interval must be positive")
+	}
 	for _, name := range slices.Sorted(maps.Keys(a.Fixtures)) {
 		if !fs.ValidPath(name) || strings.ContainsAny(name, `\:`) || !slices.Contains([]string{".json", ".yaml", ".yml"}, strings.ToLower(path.Ext(name))) {
 			return fmt.Errorf("assertions.fixtures: expected a clean relative JSON or YAML path, got %q", name)

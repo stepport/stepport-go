@@ -1,0 +1,86 @@
+[
+  {
+    "name": "succeed on the first read",
+    "mode": "eventually", "durationMs": 100, "intervalMs": 20,
+    "reads": [{"atMs": 0, "result": "ok"}],
+    "outcome": "success", "elapsedMs": 0
+  },
+  {
+    "name": "recover from a transient observation",
+    "mode": "eventually", "durationMs": 100, "intervalMs": 20,
+    "reads": [
+      {"atMs": 0, "result": "pending", "detail": "journal temporarily unavailable"},
+      {"atMs": 20, "result": "pending", "detail": "no call yet"},
+      {"atMs": 40, "result": "ok"}
+    ],
+    "outcome": "success", "elapsedMs": 40
+  },
+  {
+    "name": "time out with the last redacted difference",
+    "mode": "eventually", "durationMs": 45, "intervalMs": 20,
+    "reads": [
+      {"atMs": 0, "result": "pending", "detail": "no receipt"},
+      {"atMs": 20, "result": "pending", "detail": "no receipt"},
+      {"atMs": 40, "result": "pending", "detail": "$.amount: expected 4, got 3. Authorization: Bearer private-value"}
+    ],
+    "outcome": "timeout", "elapsedMs": 45,
+    "contains": "$.amount: expected 4, got 3", "forbiddenInOutput": ["private-value"]
+  },
+  {
+    "name": "stop on a permanent failure",
+    "mode": "eventually", "durationMs": 100, "intervalMs": 20,
+    "reads": [
+      {"atMs": 0, "result": "pending", "detail": "not ready"},
+      {"atMs": 20, "result": "failed", "detail": "invalid journal"}
+    ],
+    "outcome": "failure", "elapsedMs": 20
+  },
+  {
+    "name": "cancel before another attempt",
+    "mode": "eventually", "durationMs": 100, "intervalMs": 20, "cancelAtMs": 9,
+    "reads": [{"atMs": 0, "result": "pending", "detail": "not ready"}],
+    "outcome": "cancelled", "elapsedMs": 9
+  },
+  {
+    "name": "observe the entire window including a partial interval",
+    "mode": "consistently", "durationMs": 45, "intervalMs": 20,
+    "reads": [
+      {"atMs": 0, "result": "ok"},
+      {"atMs": 20, "result": "ok"},
+      {"atMs": 40, "result": "ok"},
+      {"atMs": 45, "result": "ok"}
+    ],
+    "outcome": "success", "elapsedMs": 45
+  },
+  {
+    "name": "take a final reading even for a window shorter than one interval",
+    "mode": "consistently", "durationMs": 7, "intervalMs": 20,
+    "reads": [{"atMs": 0, "result": "ok"}, {"atMs": 7, "result": "ok"}],
+    "outcome": "success", "elapsedMs": 7
+  },
+  {
+    "name": "stop immediately on a forbidden call",
+    "mode": "consistently", "durationMs": 100, "intervalMs": 20,
+    "reads": [
+      {"atMs": 0, "result": "ok"},
+      {"atMs": 20, "result": "failed", "detail": "forbidden call"}
+    ],
+    "outcome": "failure", "elapsedMs": 20
+  },
+  {
+    "name": "reject a call visible only at the final reading",
+    "mode": "consistently", "durationMs": 25, "intervalMs": 20,
+    "reads": [
+      {"atMs": 0, "result": "ok"},
+      {"atMs": 20, "result": "ok"},
+      {"atMs": 25, "result": "failed", "detail": "forbidden call"}
+    ],
+    "outcome": "failure", "elapsedMs": 25
+  },
+  {
+    "name": "cancelling a window cannot prove absence",
+    "mode": "consistently", "durationMs": 100, "intervalMs": 20, "cancelAtMs": 31,
+    "reads": [{"atMs": 0, "result": "ok"}, {"atMs": 20, "result": "ok"}],
+    "outcome": "cancelled", "elapsedMs": 31
+  }
+]
