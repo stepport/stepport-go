@@ -1,8 +1,9 @@
 <a id="overview"></a>
 # Your first HTTP scenario
 
-Use Git and the latest Go 1.26 patch (at least 1.26.12). From the StepPort Go
-checkout, run the [HTTP example](../../examples/http) with no external services.
+Use Git and the latest Go 1.26 patch (at least 1.26.12). If you need a
+checkout, run `git clone https://github.com/stepport/stepport-go.git` and
+`cd stepport-go`. The [HTTP example](../../examples/http) needs no external services.
 
 ```sh
 unset EXAMPLE_URL STEPPORT_HTTPCLIENT__BASEURL
@@ -42,7 +43,8 @@ unset EXAMPLE_URL STEPPORT_HTTPCLIENT__BASEURL
 go mod init example.test/health
 go get "github.com/stepport/stepport-go@$revision"
 go mod tidy
-go list -m github.com/stepport/stepport-go
+go mod verify
+go list -m github.com/stepport/stepport-go github.com/cucumber/godog
 go test -count=1 -v ./...
 ```
 
@@ -52,16 +54,26 @@ standalone test calls `suite.Run(t)`. The other test registers StepPort in
 the Godog scenario initializer. You can keep [existing steps](core.md#existing)
 there. Neither approach imports the acceptance suite.
 
+In an existing module, copy the feature, fixture, configuration and the test
+you chose into one test package. Keep the directory layout. Use the same
+`go get` command with the full commit SHA, then run `go mod tidy` and check
+the selected versions of StepPort and Godog. Skip `go mod init`.
+
 <a id="service"></a>
 ## Point the test at your service
 
-From the new module, set the base URL of a running service that implements
-the same health contract. Use a dedicated test endpoint. This example uses
-the default [Playground port](payments.md#run).
+Use a running test service with the same health contract. To try the
+[Playground](https://github.com/stepport/stepport-playground/blob/3ee229c63bd27c3c7e0066c0e28000aac178fbc0/docs/en/index.md#run), start its Compose stack in a separate terminal and
+leave it running. The disposable payment runner uses temporary ports and
+shuts down after the tests. From the consumer module, run the following
+command with the base URL, omitting `/health`.
 
 ```sh
 EXAMPLE_URL=http://127.0.0.1:9090 go test -count=1 -v -run '^TestStandalone$' ./...
 ```
+
+If you started the Playground, stop your stack with `docker compose down`
+in its directory after the test.
 
 A configured URL disables the temporary server. A connection failure, wrong
 status or different body fails the test. Use `-count=1` to avoid cached results.
@@ -78,7 +90,7 @@ Selectors implement the [documented subsets](assertions.md#selectors). Use dedic
 WireMock journals for [bounded observations](http-mock.md#waiting).
 
 Before v1.0.0, review [compatibility](index.md#compatibility) on each upgrade.
-The payment suite tests [Playground f273877](https://github.com/stepport/stepport-playground/tree/f2738779986140762c87f18410f1fc26f1a4fb38)
+The payment suite tests [Playground 3ee229c](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0)
 with WireMock 3.13.2-3. The Playground is versioned independently.
-See its [image checks](https://github.com/stepport/stepport-playground/blob/6600a8873a7394ee7d8f5fbfbc1bdc3a1ffea23d/docs/en/release.md#build)
-and [rollback procedure](https://github.com/stepport/stepport-playground/blob/6600a8873a7394ee7d8f5fbfbc1bdc3a1ffea23d/docs/en/release.md#rollback).
+See its [image checks](https://github.com/stepport/stepport-playground/blob/3ee229c63bd27c3c7e0066c0e28000aac178fbc0/docs/en/release.md#build)
+and [rollback procedure](https://github.com/stepport/stepport-playground/blob/3ee229c63bd27c3c7e0066c0e28000aac178fbc0/docs/en/release.md#rollback).

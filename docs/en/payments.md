@@ -14,7 +14,7 @@ The last assertion counts bank calls independently of the response.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/f2738779986140762c87f18410f1fc26f1a4fb38),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 For P14 and P15 it adds a third instance and recreates the Playground with
 notifications enabled. It uses temporary loopback ports and removes its stack
@@ -38,8 +38,15 @@ enabled and no other traffic. The bank mock matches any POST to
 `/authorizations` while active. Set `BANK_TIMEOUT=500ms` and leave notifications disabled.
 Restart your service to discard its payments.
 
+The reference tests compare the service URLs below with any StepPort
+destination overrides before contacting the services. Unset conflicting
+overrides so that the steps and the independent checks use the same servers.
+This check is specific to the acceptance tests.
+
 ```sh
-unset NOTIFICATION_URL
+unset NOTIFICATION_URL STEPPORT_HTTPCLIENT__BASEURL
+unset STEPPORT_HTTPMOCK__PROVIDERS__CUSTOMER__URL STEPPORT_HTTPMOCK__PROVIDERS__BANK__URL
+unset STEPPORT_HTTPMOCK__PROVIDERS__NOTIFICATION__URL
 export APP_URL=http://127.0.0.1:9090
 export CUSTOMER_URL=http://127.0.0.1:9091
 export BANK_URL=http://127.0.0.1:9092
@@ -69,7 +76,7 @@ for routing, inspection and isolation.
 ## Verify notifications
 
 For external services, first finish the run above. Start the Playground
-with its [notification overlay](https://github.com/stepport/stepport-playground/blob/f2738779986140762c87f18410f1fc26f1a4fb38/docs/en/index.md#notifications).
+with its [notification overlay](https://github.com/stepport/stepport-playground/blob/3ee229c63bd27c3c7e0066c0e28000aac178fbc0/docs/en/index.md#notifications).
 Keep the other environment variables and update any changed ports.
 Run just the [notification tests](../../acceptance/notifications_test.go)
 using [notifications.yaml](../../acceptance/notifications.yaml).

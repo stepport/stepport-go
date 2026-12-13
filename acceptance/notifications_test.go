@@ -18,10 +18,7 @@ func TestNotifications(t *testing.T) {
 	if notification == "" {
 		t.Skip("set NOTIFICATION_URL and enable Playground notifications for P14 and P15")
 	}
-	suite := configuredSuite("notifications.yaml")
-	if err := suite.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	suite := externalSuite(t, "notifications.yaml")
 	providers := []string{os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL"), notification}
 	for _, base := range providers {
 		seedProbe(t, base)

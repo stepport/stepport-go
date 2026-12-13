@@ -53,10 +53,15 @@ func TestExistingGodog(t *testing.T) {
 	if err := suite.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	var ran bool
 	runner := godog.TestSuite{
 		Name: "identity",
 		ScenarioInitializer: func(sc *godog.ScenarioContext) {
 			suite.Register(sc)
+			sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
+				ran = true
+				return ctx, nil
+			})
 			sc.Step(`^I have a value named "([^"]+)"$`, func(ctx context.Context, name string) error {
 				return present(ctx, name, false)
 			})
@@ -65,6 +70,9 @@ func TestExistingGodog(t *testing.T) {
 	}
 	if status := runner.Run(); status != 0 {
 		t.Fatalf("Godog exited with status %d", status)
+	}
+	if !ran {
+		t.Fatal("no identity scenario ran")
 	}
 }
 

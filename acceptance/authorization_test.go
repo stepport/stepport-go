@@ -25,10 +25,7 @@ import (
 // The oracle uses only the public Playground and WireMock APIs. It never
 // registers steps or uses the framework's comparison or provider code.
 func TestAuthorization(t *testing.T) {
-	suite := paymentSuite()
-	if err := suite.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	suite := externalSuite(t, "stepport.yaml")
 	customer, bank := os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL")
 	seedProbe(t, customer)
 	seedProbe(t, bank)

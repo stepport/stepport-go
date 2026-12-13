@@ -61,18 +61,29 @@ func TestComponents(t *testing.T) {
 <a id="existing"></a>
 ## Keep an existing Godog suite
 
-Register once per scenario context and keep the existing runner, options
-and custom functions. Here the consumer supplies `verifyLedger`. Registration
-must preserve other hooks and isolate scenario data. The suite must report
-configuration or registration conflicts before any HTTP call.
+Reuse `paymentSuite` above. Call `Validate` before starting Godog to catch
+configuration and StepPort registration errors. For a sequential run, use
+a `Before` hook to detect a filter that selects no scenarios. Keep native
+steps in the initializer. Here `verifyLedger` is your handler.
+
+Godog checks native step conflicts when the step runs in strict mode.
+Earlier steps may already have sent requests.
 
 ```go
 func TestExistingSuite(t *testing.T) {
     suite := paymentSuite()
+    if err := suite.Validate(); err != nil {
+        t.Fatal(err)
+    }
+    var ran bool
     tests := godog.TestSuite{
         Name: "payments",
         ScenarioInitializer: func(sc *godog.ScenarioContext) {
             suite.Register(sc)
+            sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
+                ran = true
+                return ctx, nil
+            })
             sc.Step(`^I verify my ledger$`, verifyLedger)
         },
         Options: &godog.Options{
@@ -82,6 +93,9 @@ func TestExistingSuite(t *testing.T) {
     }
     if status := tests.Run(); status != 0 {
         t.Fatalf("Godog exited with status %d", status)
+    }
+    if !ran {
+        t.Fatal("no scenario matched @P01")
     }
 }
 ```
