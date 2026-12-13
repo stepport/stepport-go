@@ -1,0 +1,27 @@
+{
+  "values": {
+    "customer": {"id": "c-1", "active": true, "address": null},
+    "payments": [{"amount": 9007199254740993}, {"amount": 0.1234567890123456789}],
+    "matrix": [[false, true]],
+    "empty": [],
+    "nothing": null
+  },
+  "lookups": [
+    {"path": "customer", "expected": {"id": "c-1", "active": true, "address": null}},
+    {"path": "customer.id", "expected": "c-1"},
+    {"path": "customer.active", "expected": true},
+    {"path": "customer.address", "expected": null},
+    {"path": "payments[0].amount", "expected": 9007199254740993},
+    {"path": "payments[1].amount", "expected": 0.1234567890123456789},
+    {"path": "matrix[0][0]", "expected": false},
+    {"path": "empty", "expected": []},
+    {"path": "nothing", "expected": null},
+    {"path": "missing", "error": "missing_field"},
+    {"path": "customer.name", "error": "missing_field"},
+    {"path": "customer.address.city", "error": "expected_object"},
+    {"path": "customer[0]", "error": "expected_array"},
+    {"path": "payments[2]", "error": "index_out_of_range"},
+    {"path": "customer..id", "error": "invalid_field"},
+    {"path": "payments[-1]", "error": "invalid_index"}
+  ]
+}

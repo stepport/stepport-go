@@ -1,6 +1,7 @@
 # StepPort Go
 
-StepPort Go aims to provide reusable Gherkin steps for component tests with
-Godog. The project is in design. There is no installable framework yet.
+StepPort Go is a component testing library for Godog. Try the core with
+`go test ./examples/core -v` using Go 1.26. The HTTP extensions are still
+in design. The public API may change before the first release.
 
 [English](docs/en/index.md) · [Português brasileiro](docs/pt-BR/index.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)

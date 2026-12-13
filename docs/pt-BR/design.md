@@ -1,9 +1,9 @@
 <a id="overview"></a>
 # Proposta de gramática dos steps e API Go
 
-Estes exemplos estão em revisão. O StepPort ainda não tem implementação
-executável. Use as [verificações de cenários](index.md#checks) para testar
-a linguagem proposta.
+O [guia do Core](core.md) descreve o registro e a execução disponíveis.
+As extensões HTTP e a suíte de pagamentos abaixo são propostas.
+Use as [verificações de cenários](index.md#checks) para validar a linguagem.
 
 <a id="grammar"></a>
 ## Como um step é reconhecido
@@ -38,13 +38,12 @@ qualquer chamada correspondente.
 Os [exemplos de correspondência](../../spec/step-cases.json) incluem sintaxe
 inválida e conflitos com steps próprios. Duas definições compatíveis tornam
 o step ambíguo mesmo se uma for mais específica. A verificação cobre exemplos
-concretos. A integração com Godog ainda deverá testar steps de terceiros
-durante o registro e a execução.
+concretos. O Godog verifica steps nativos na execução em modo estrito.
 
 <a id="standalone"></a>
 ## Inicie um teste em Go
 
-O módulo proposto é `github.com/stepport/stepport-go`. Escolha um ponto de
+O módulo é `github.com/stepport/stepport-go`. Escolha um ponto de
 entrada por suíte. Execute no diretório que contém `stepport.yaml` e
 `features/`. A suíte normal deve excluir os exemplos `@expected-failure`.
 
@@ -79,7 +78,7 @@ func TestExistingSuite(t *testing.T) {
             sc.Step(`^I verify my ledger$`, verifyLedger)
         },
         Options: &godog.Options{
-            TestingT: t, Paths: []string{"features"},
+            TestingT: t, Format: "progress", Paths: []string{"features"},
             Concurrency: 1, Strict: true, Tags: "~@expected-failure",
         },
     }

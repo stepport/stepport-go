@@ -1,8 +1,9 @@
 <a id="overview"></a>
 # Proposed step grammar and Go API
 
-These sketches are for review. No StepPort runtime is available. Use
-[the scenario checks](index.md#checks) to test the proposed language.
+The [core guide](core.md) covers working registration and execution.
+The HTTP extensions and payment suite below are design sketches.
+Use the [scenario checks](index.md#checks) to verify the language.
 
 <a id="grammar"></a>
 ## How a step matches
@@ -32,13 +33,12 @@ must observe the whole window and fail on any matching call.
 
 [Matching examples](../../spec/step-cases.json) include invalid syntax and
 custom conflicts. A step with two candidates is ambiguous even if one is
-more specific. The check covers concrete examples. Godog integration
-must still test third-party steps at registration and execution.
+more specific. The check covers concrete examples. Godog checks native steps at execution in strict mode.
 
 <a id="standalone"></a>
 ## Start a Go test
 
-The proposed module is `github.com/stepport/stepport-go`. Choose one entry
+The module is `github.com/stepport/stepport-go`. Choose one entry
 point per suite. Run from the directory containing `stepport.yaml` and
 `features/`. The normal suite should exclude `@expected-failure` examples.
 
@@ -72,7 +72,7 @@ func TestExistingSuite(t *testing.T) {
             sc.Step(`^I verify my ledger$`, verifyLedger)
         },
         Options: &godog.Options{
-            TestingT: t, Paths: []string{"features"},
+            TestingT: t, Format: "progress", Paths: []string{"features"},
             Concurrency: 1, Strict: true, Tags: "~@expected-failure",
         },
     }

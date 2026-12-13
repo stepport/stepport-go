@@ -21,10 +21,16 @@ meaning before checking the translation box in the PR.
 
 ## Local checks
 
-From the repository root with Git, Python 3.12 and a current `origin/main`,
+From the repository root with Go 1.26, Git, Python 3.12 and a current `origin/main`,
 stage new files and run the same checks as CI.
 
 ```sh
+gofmt -l .
+go mod tidy -diff
+go mod verify
+go vet ./...
+go build ./...
+go test -race -cover ./...
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'

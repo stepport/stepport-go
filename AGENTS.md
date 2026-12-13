@@ -2,8 +2,8 @@
 
 Build a modular Go library for reusable Godog component tests against services
 in any language. Read the [English guide](docs/en/index.md) and its
-[Portuguese counterpart](docs/pt-BR/index.md). Design the 20–30 reference
-scenarios and review their grammar before implementing the framework.
+[Portuguese counterpart](docs/pt-BR/index.md). Keep the Gherkin corpus
+and portable matching examples aligned with public step changes.
 Use the [payment guide](docs/en/payments.md) to trace features to Playground
 dependencies and the [design proposal](docs/en/design.md) for API review.
 
@@ -35,11 +35,18 @@ dependencies and the [design proposal](docs/en/design.md) for API review.
 
 - Update affected contracts, tests and examples. Mirror paths and meaning
   across both docs trees in the same PR. Explicitly review translations.
-- No Go build or runtime exists yet. Add build, run and test commands with
-  the first sources. For now use Git and Python 3.12 from the repository root
-  after staging new files and refreshing origin/main.
+- Use Go 1.26, Git and Python 3.12 from the repository root after staging
+  new files and refreshing origin/main. Keep [the example](examples/core)
+  runnable in both standalone and existing Godog suites without Docker.
 
 ```sh
+gofmt -l .
+go mod tidy -diff
+go mod verify
+go vet ./...
+go build ./...
+go test -race -cover ./...
+go test ./examples/core -v
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'
