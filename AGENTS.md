@@ -43,7 +43,7 @@ verbatim in a successful payment scenario.
 
 - Update affected contracts, tests and examples. Mirror paths and meaning
   across both docs trees in the same PR. Explicitly review translations.
-- Use Go 1.26, Git and Python 3.12 from the repository root after staging
+- Use the latest Go 1.26 patch, Git and Python 3.12 from the root after staging
   new files and refreshing origin/main. Keep [the example](examples/core)
   runnable in both standalone and existing Godog suites without Docker.
 - For HTTP changes, run `python3 scripts/run_payment.py` with Docker Compose v2

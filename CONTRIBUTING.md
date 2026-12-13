@@ -21,7 +21,7 @@ meaning before checking the translation box in the PR.
 
 ## Local checks
 
-Use Go 1.26, Git, Python 3.12 and golangci-lint v2.16.0. Refresh
+Use the latest Go 1.26 patch, Git, Python 3.12 and golangci-lint v2.16.0. Refresh
 `origin/main`, stage new files and run these checks from the repository root.
 The vulnerability check needs access to the Go vulnerability database.
 

@@ -2,8 +2,9 @@
 # StepPort Go
 
 O StepPort Go executa testes de componentes em Gherkin com Godog.
-Experimente o [guia do Core](core.md) com Go 1.26. O exemplo inclui
-uma extensão com configuração tipada e uma suíte Godog existente.
+Experimente o [guia do Core](core.md) com o patch mais recente do Go 1.26
+(no mínimo o 1.26.12 para as correções de segurança do `net/http`). O exemplo
+inclui uma extensão com configuração tipada e uma suíte Godog existente.
 Dispensa Docker.
 
 <a id="design"></a>

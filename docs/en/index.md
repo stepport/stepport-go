@@ -2,8 +2,9 @@
 # StepPort Go
 
 StepPort Go runs Gherkin component tests with Godog. Try the
-[core guide](core.md) with Go 1.26. The example includes a typed extension
-and an existing Godog suite. No Docker environment is required.
+[core guide](core.md) with the latest Go 1.26 patch (at least 1.26.12 for
+the `net/http` security fixes). The example includes a typed extension and
+an existing Godog suite. No Docker environment is required.
 
 <a id="design"></a>
 ## Run an HTTP payment
