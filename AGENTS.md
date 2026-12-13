@@ -2,7 +2,8 @@
 
 Build a modular Go library for reusable Godog component tests against services
 in any language. Read the [English guide](docs/en/index.md) and its
-[Portuguese counterpart](docs/pt-BR/index.md). Keep the Gherkin corpus
+[Portuguese counterpart](docs/pt-BR/index.md). Verify the [HTTP quickstart](docs/en/getting-started.md)
+in a separate consumer module before proposing a release. Keep the Gherkin corpus
 and portable matching examples aligned with public step changes.
 Use the [payment guide](docs/en/payments.md) to trace features to Playground
 dependencies and the [grammar guide](docs/en/design.md) for API review.
@@ -58,7 +59,7 @@ go mod verify
 go vet ./...
 go build ./...
 go test -race -shuffle=on -cover ./...
-go test ./examples/core -v
+go test -count=1 -v ./examples/core ./examples/http
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'

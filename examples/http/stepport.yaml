@@ -1,0 +1,5 @@
+fixtures: fixtures
+httpclient:
+  baseURL: "${env.EXAMPLE_URL}"
+  endpoints:
+    health: {method: GET, path: /health}

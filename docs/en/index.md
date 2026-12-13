@@ -6,6 +6,10 @@ StepPort Go runs Gherkin component tests with Godog. Try the
 the `net/http` security fixes). The example includes a typed extension and
 an existing Godog suite. No Docker environment is required.
 
+[Run your first HTTP scenario](getting-started.md) in a clean Go module
+or against an external service. Read the [candidate notes](getting-started.md#candidate)
+before adopting a revision.
+
 <a id="design"></a>
 ## Run an HTTP payment
 
