@@ -14,7 +14,7 @@ The last assertion counts bank calls independently of the response.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/79d4eec6a910279a57b5e1d5463fb987d8cedf2c),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/02f2fb170cc5d99e35ec44c7051916db2e5698f3),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 It uses temporary loopback ports and removes its own stack at the end.
 
@@ -26,7 +26,8 @@ To fetch the same revision from a local clone, append `../stepport-playground`
 to the command. For existing services, skip the script and set the actual URLs
 and synthetic token below. Use dedicated instances with request journals
 enabled and no other traffic. The bank mock matches any POST to
-`/authorizations` while active. Restart your service to discard its payments.
+`/authorizations` while active. Set `BANK_TIMEOUT=500ms` and leave notifications disabled.
+Restart your service to discard its payments.
 
 ```sh
 export APP_URL=http://127.0.0.1:9090
@@ -37,23 +38,27 @@ go test -count=1 -race -v -tags=acceptance ./acceptance
 ```
 
 The [test](../../acceptance/authorization_test.go) runs P01 twice and exercises
-P02, P08–P09, P16–P24, P26 and P28. Independent GET requests check stored
+P02–P13, P16–P24, P26 and P28. Independent GET requests check stored
 decisions, updates, refunds, deletion and the absence of duplicates. Both
 journals verify the customer, amount, correlation ID and call counts.
 Transport scenarios must leave both journals unchanged. P26 must report an expected amount
 of 1251 and an actual amount of 1250 at `$.amount`. Each run removes only the mappings
-it created and their recorded calls, including after failure.
+it created and their recorded calls, including after failure. The tests
+seed unrelated mappings, calls and sequence states and verify they survive.
+[P29](../../acceptance/mocks_test.go) calls WireMock directly to check routing
+and inspection independently of the payment service.
 
 Use `httpclient.New()` and `httpmock.New()` from the module's `httpclient`
 and `httpmock` packages with the [suite example](design.md#standalone).
 See [request formats](resources.md#formats) for supported inputs.
 See the [HTTP client guide](http-client.md) for named responses, redirects
-and [assertions](assertions.md). P03–P07 and P10–P15 remain proposals.
+and [assertions](assertions.md). See the [mock guide](http-mock.md)
+for routing, inspection and isolation. P14–P15 still require the planned waiting steps.
 
 <a id="contract"></a>
 ## What the Playground needs to provide
 
-These are proposed outcomes for [contract review](https://github.com/stepport/stepport-playground/issues/2).
+The [payment contract](https://github.com/stepport/stepport-playground/issues/2) covers the following outcomes.
 Each `@Pnn` identifies a scenario. Its inherited `@needs-…` tag selects a group
 below. Read the Background and Given steps for setup and the Then steps
 for observable results. Run each example with fresh storage and mock history.
@@ -69,6 +74,7 @@ Enable notification delivery only for P14–P15.
 | [Lifecycle](../../acceptance/features/lifecycle.feature) | P16 look up by ID, P17 filter by repeated status, P18 persist an edit, P19 prevent a second refund, P20 delete and confirm absence | [Resource operations](https://github.com/stepport/stepport-playground/issues/6) |
 | [Transport](../../acceptance/features/transport.feature) | P21 round trip a cookie, P22 inspect a redirect, P23 follow it to health, P24 preserve XML text, P28 revisit a timed response | [Test-only routes](https://github.com/stepport/stepport-playground/issues/6) |
 | [Diagnostics](../../acceptance/features/diagnostics.feature) | P25 fail before sending, P26 locate a mismatch, P27 hide a token | P25 and P27 use a local receiver. P26 uses [payment creation](https://github.com/stepport/stepport-playground/issues/4). |
+| [Mocks](../../acceptance/features/mocks.feature) | P29 match a query value, check both values and reuse a captured amount | Direct call to the bank WireMock |
 
 A decline creates a payment record, so P02 expects 201 with `DECLINED`.
 P03 creates nothing. Retry a customer GET once on 503. Do not replay a

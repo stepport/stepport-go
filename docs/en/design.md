@@ -25,12 +25,12 @@ then reset. Use a Doc String with a media label for an inline body and
 Resolve placeholders when a resource is used. A whole placeholder keeps its
 type. A field selector must return one value from the latest response.
 
-Enable only the mocks needed by a scenario. Routing selects a response by
-method and path. Later assertions inspect the recorded request independently.
+Enable only the mocks needed by a scenario. [Routing](http-mock.md#routing) uses the method,
+path and any additional request criteria. Later assertions inspect the recorded request independently.
 A singular request assertion requires exactly one call. Count from mock
 activation, including calls before an assertion starts. Use the negative
 form for zero, `once` for one and `{int} times` for two or more. An immediate
-count is a snapshot. A positive wait may finish early. A negative wait
+count is a snapshot. In the proposed waiting steps, a positive wait may finish early. A negative wait
 must observe the whole window and fail on any matching call.
 
 [Matching examples](../../spec/step-cases.json) include invalid syntax and
