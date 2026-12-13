@@ -11,6 +11,7 @@ and an existing Godog suite. No Docker environment is required.
 Follow the [payment guide](payments.md#run) to authorise a payment with
 `httpclient` and two WireMock instances managed by `httpmock`. Try the
 [fixtures and templates guide](resources.md) for request bodies and headers.
+Use the [assertion guide](assertions.md) to compare responses and save fields.
 The [design proposal](design.md) covers the wider, planned grammar.
 
 <a id="checks"></a>
@@ -32,6 +33,6 @@ python3 scripts/check_docs.py --base origin/main
 
 The scenario check parses Gherkin, expands backgrounds and checks step
 matching. Go tests run P25 and P27 locally. The separate acceptance job
-adds P01 and the expected failure P26.
+adds P01, P02 and the expected failure P26.
 Follow the [contribution guide](../../CONTRIBUTING.md) and review both
 translations for meaning before submitting a pull request.

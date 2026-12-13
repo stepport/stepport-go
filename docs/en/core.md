@@ -100,7 +100,8 @@ The byte stream belongs to the suite. Use one scenario at a time.
 ## Configure an extension
 
 `WithConfig` opts into one YAML mapping. The core reserves `fixtures` for
-a path. Each extension claims its own section by calling `Registry.Config`
+a path and `assertions` for [fixture comparisons](assertions.md#options).
+Each extension claims its own section by calling `Registry.Config`
 with a pointer to a struct with simple YAML tags. Absent fields keep their
 defaults. Unknown sections, unknown struct fields, duplicates, aliases and
 invalid types fail validation.

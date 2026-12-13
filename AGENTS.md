@@ -7,7 +7,9 @@ and portable matching examples aligned with public step changes.
 Use the [payment guide](docs/en/payments.md) to trace features to Playground
 dependencies and the [design proposal](docs/en/design.md) for API review.
 Follow the [resource guide](docs/en/resources.md) for fixtures and templates.
-Update `spec/resources.json` and `spec/templates.json` with contract changes.
+Use the [assertion guide](docs/en/assertions.md) for comparisons and selectors.
+Keep the portable resource, template, assertion and selector cases in `spec/`
+aligned with contract changes.
 
 - Keep one module `github.com/stepport/stepport-go`, package `stepport`, and
   a small public API. Prefer Go composition, explicit registration, standard

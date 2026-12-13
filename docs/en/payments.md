@@ -36,18 +36,19 @@ export PLAYGROUND_TOKEN=local-example
 go test -count=1 -race -v -tags=acceptance ./acceptance
 ```
 
-The [test](../../acceptance/authorization_test.go) runs P01 twice and checks
-the saved ID with an independent GET. It reads both journals to check the
-customer, amount and correlation ID. P26 must then report an expected amount
+The [test](../../acceptance/authorization_test.go) runs P01 twice and P02 once.
+An independent GET checks each saved ID and the persisted decision,
+`AUTHORIZED` or `DECLINED`. Both journals provide the customer, amount
+and correlation ID for verification. P26 must then report an expected amount
 of 1251 and an actual amount of 1250 at `$.amount`. Each run removes only the mappings
 it created and their recorded calls, including after failure.
 
 Use `httpclient.New()` and `httpmock.New()` from the module's `httpclient`
 and `httpmock` packages with the [suite example](design.md#standalone).
 See [request formats](resources.md#formats) for supported inputs.
-The client limits responses to 1 MiB, compares JSON strictly, recognises
-`#{uuid}` and extracts top-level fields with `$.field`. It does not follow
-redirects. P01 and P25–P27 run in tests. Other scenarios remain proposals.
+The client limits responses to 1 MiB and does not follow redirects.
+Use [assertions](assertions.md) for JSON bodies and individual JSON or XML
+fields. P01, P02 and P25–P27 run in tests. Other scenarios remain proposals.
 
 <a id="contract"></a>
 ## What the Playground needs to provide

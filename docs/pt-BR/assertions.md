@@ -1,0 +1,122 @@
+<a id="overview"></a>
+# Compare respostas
+
+Use uma [fixture](resources.md) para verificar um corpo JSON. Use um step de
+campo para comparar um único valor ou salvá-lo para uso posterior.
+
+```gherkin
+Then the HTTP response body should match "responses/payment-created.json"
+And the HTTP response field "$.status" should equal "AUTHORIZED"
+And I save the HTTP response field "$.id" as "paymentId"
+```
+
+O step de corpo aceita expectativas em JSON e YAML. Por padrão, os objetos
+devem ter as mesmas chaves, a ordem dos arrays importa e os tipos devem
+coincidir. A comparação usa o valor decimal exato, então `1` é igual a `1.00`
+e difere de `"1"`. A falha indica a primeira diferença na ordem das chaves
+classificadas ou dos itens do array, como em `$.amount: expected 1251, got 1250`.
+Os valores de strings e os detalhes sob chaves sensíveis ficam ocultos.
+Caminhos longos são abreviados.
+
+<a id="matchers"></a>
+## Escreva uma expectativa
+
+O matcher ocupa todo o valor de uma string. Em YAML, use aspas.
+
+```json
+{
+  "id": "#{uuid}",
+  "customerId": "${customerId}",
+  "currency": "#{regex:^[A-Z]{3}$}",
+  "amount": "#{number}",
+  "status": "AUTHORIZED",
+  "error": "#{absent}"
+}
+```
+
+- `#{ignore}` exige a presença do campo e aceita qualquer valor, inclusive null.
+  `#{notNull}` exige um valor não nulo. `#{absent}` só se aplica a campos de
+  objetos e rejeita um null presente. Use `null` ou `#{null}` para um null explícito.
+- `#{number}`, `#{string}`, `#{boolean}`, `#{array}` e `#{object}` verificam tipos.
+  `#{uuid}` verifica a forma hexadecimal 8-4-4-4-12. `#{datetime}` aceita
+  RFC 3339 com T e Z maiúsculos ou deslocamento de fuso horário e até nove
+  casas decimais nos segundos.
+- `#{regex:...}` busca uma correspondência na string com expressões regulares
+  de Go. Delimite com `^` e `$` para comparar a string inteira. Matchers
+  inválidos ou desconhecidos causam falha.
+- Escreva `##{ignore}` para o texto literal `#{ignore}`. Os valores fornecidos
+  por placeholders permanecem dados mesmo quando contêm a sintaxe de matchers.
+
+<a id="options"></a>
+## Ajuste uma fixture
+
+Em `stepport.yaml`, use um caminho relativo à raiz das fixtures, sem segmentos
+redundantes. Escolha apenas as opções necessárias para o arquivo. As regras
+valem recursivamente.
+
+```yaml
+assertions:
+  fixtures:
+    responses/summary.json:
+      allowExtraFields: true
+      unorderedArrays: true
+      numberTolerance: "0.01"
+      timeTolerance: 25ms
+```
+
+Use `allowExtraFields` para permitir campos extras nos objetos. Os arrays
+ainda precisam ter o mesmo tamanho. A comparação sem ordem associa cada item
+esperado a um item recebido distinto, inclusive nas duplicatas. O limite é de
+65.536 pares candidatos por comparação, incluindo arrays aninhados. Um array
+de 256 itens consome todo o limite.
+
+As duas tolerâncias são absolutas, não negativas e inclusivas. Coloque a
+tolerância decimal entre aspas para preservar a precisão. A comparação numérica
+aceita até 4096 bytes por número e expoentes explícitos de −4096 a 4096.
+Uma tolerância temporal positiva compara horários RFC 3339 como instantes,
+mesmo com fusos diferentes. Zero mantém a igualdade exata entre strings.
+Use `literal: true` para desativar a sintaxe de matchers no arquivo.
+
+<a id="selectors"></a>
+## Selecione campos
+
+Os steps de campos HTTP exigem exatamente um resultado. Zero ou vários
+resultados causam falha. Um null selecionado em JSON conta como um resultado.
+`should equal` compara uma string literal ou um placeholder inteiro tipado,
+sem matchers ou tolerâncias.
+
+- JSONPath aceita a raiz `$` da RFC 9535, nomes de filhos, nomes entre aspas,
+  índices de arrays e curingas. Experimente `$.items[-1].id` ou `$['a.b'][*]`.
+  Os índices começam em zero e os negativos contam a partir do fim. Curingas
+  em objetos seguem a ordem UTF-8 das chaves. Filtros, fatias, uniões e
+  descida recursiva não são suportados.
+- XPath aceita caminhos absolutos de filhos, `*`, posições a partir de 1 por
+  elemento pai e um atributo ou `text()` no fim. Experimente `/receipt/line[2]/@id`.
+  Elementos retornam todo o texto descendente concatenado. `text()` seleciona
+  os nós de texto diretos. Nomes sem prefixo só correspondem a nomes sem
+  namespace. Use a API Go para associar prefixos. Buscas de descendentes com
+  `//` e outros predicados não são suportados.
+
+`stepport.JSONPath(value, path)` e `stepport.XPath(document, path, namespaces)`
+retornam todas as correspondências em ordem, inclusive um slice vazio quando
+não há resultados. Expressões inválidas retornam erros. Ambos aceitam até
+4096 bytes e 128 passos de filhos. JSONPath limita as seleções acumuladas
+a 1.048.576 nós.
+
+<a id="extensions"></a>
+## Estenda as verificações
+
+Registre um predicado determinístico uma vez por suíte em `Register`. Ele
+recebe uma cópia e pode ser executado mais de uma vez em arrays sem ordem.
+
+```go
+r.Matcher("paymentCode", func(value any) bool {
+    return value == "AUTHORIZED" || value == "DECLINED"
+})
+```
+
+Use `#{paymentCode}` em uma fixture. Em um step, chame `sc.MatchFixture(name, actual)`
+para um arquivo ou `sc.Match(expected, actual, stepport.MatchOptions{})` para
+valores decodificados. Use `Literal: true` para expectativas obtidas de um serviço.
+Consulte os casos portáveis de [comparação](../../spec/assertions.json) e
+[seleção](../../spec/selectors.json).
