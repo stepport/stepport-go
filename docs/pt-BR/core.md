@@ -101,7 +101,8 @@ reproduzíveis. O fluxo de bytes pertence à suíte. Use um cenário por vez.
 ## Configure uma extensão
 
 `WithConfig` ativa a leitura de um único mapeamento YAML. O Core reserva
-`fixtures` para um caminho e `assertions` para [comparações de fixtures](assertions.md#options).
+`fixtures` para um caminho e `assertions` para [comparações de fixtures](assertions.md#options)
+e [esperas](assertions.md#wait).
 Cada extensão declara sua seção ao chamar
 `Registry.Config` com um ponteiro para uma struct com tags YAML simples.
 Campos ausentes mantêm os padrões. Seções e campos de struct desconhecidos,

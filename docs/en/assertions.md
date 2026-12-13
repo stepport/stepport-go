@@ -95,6 +95,50 @@ return all matches in order, including an empty slice for no matches.
 Invalid expressions return errors. Both allow up to 4096 bytes and 128 child
 steps. JSONPath limits cumulative selections to 1,048,576 nodes.
 
+<a id="wait"></a>
+## Wait for a condition
+
+These defaults apply to [HTTP mock waits](http-mock.md#waiting) and custom
+steps. Both settings require positive durations. The interval starts after
+each read finishes. An explicit duration overrides the default for one wait.
+
+```yaml
+assertions:
+  wait:
+    timeout: 5s
+    interval: 50ms
+```
+
+In a custom step, run the action once. Put only a repeatable read in the
+callback. Here `countReceipts` reads the current count from your service.
+A missing receipt can still arrive. An extra receipt fails immediately.
+
+```go
+return sc.Eventually(ctx, 0, func(readCtx context.Context) error {
+    count, err := countReceipts(readCtx)
+    if err != nil {
+        return err
+    }
+    if count == 0 {
+        return stepport.Pending(errors.New("receipt not available"))
+    }
+    return sc.Match(1, count, stepport.MatchOptions{})
+})
+```
+
+- `Eventually` reads immediately. Only a direct `stepport.Pending(err)` result
+  requests another read. `Pending(nil)` succeeds. The deadline includes reads.
+  A timeout reports the last completed difference with credentials masked.
+- `Consistently` takes the same arguments. Every read must succeed, including
+  one started at the end of the window. The configured timeout bounds each
+  read and limits how far the final check can extend the window.
+- In Go, zero selects the default duration. Pass the callback context to I/O.
+  Cancellation is cooperative and the caller's earlier deadline takes priority.
+  `WithClock` controls scenario data independently of elapsed time.
+
+Keep writes and destructive reads such as consuming a message outside both
+callbacks. See the [portable timing cases](../../spec/waits.json).
+
 <a id="extensions"></a>
 ## Extend the checks
 

@@ -1,16 +1,17 @@
 <a id="overview"></a>
-# Proposta de gramática dos steps e API Go
+# Gramática dos steps e API Go
 
-O [guia do Core](core.md) descreve o registro e a execução disponíveis.
-As extensões HTTP permitem executar o [exemplo de pagamento](payments.md#run).
-O restante da gramática e a [proposta completa de YAML](../../acceptance/proposal.yaml)
-estão em revisão. Use o YAML executável para os testes de aceitação.
+O [guia do Core](core.md) descreve o registro e a execução.
+Os [testes de pagamento](payments.md#run) usam configurações separadas para
+[requisições comuns](../../acceptance/stepport.yaml) e
+[notificações](../../acceptance/notifications.yaml).
+O [exemplo combinado](../../acceptance/proposal.yaml) serve para revisão de design.
 Use as [verificações de cenários](index.md#checks) para validar a linguagem.
 
 <a id="grammar"></a>
 ## Como um step é reconhecido
 
-A [proposta de catálogo](../../spec/steps.json) associa cada ID estável de
+O [catálogo](../../spec/steps.json) associa cada ID estável de
 operação a um padrão e aos argumentos exigidos. O prefixo identifica o
 responsável. Após o Gherkin remover a palavra-chave, o texto deve coincidir
 exatamente com o padrão. `{string}` aceita texto não vazio entre aspas duplas
@@ -33,9 +34,9 @@ registrada de forma independente. Uma asserção sobre uma requisição no
 singular exige exatamente uma chamada. Conte desde a ativação do mock,
 incluindo chamadas anteriores ao início da asserção. Use a forma negativa
 para zero, `once` para uma e `{int} times` para duas ou mais. A contagem
-imediata reflete aquele instante. Nos steps de espera propostos, a espera positiva pode terminar antes
-do prazo. A negativa deve observar a janela inteira e falhar se houver
-qualquer chamada correspondente.
+imediata reflete aquele instante. Uma [espera positiva](http-mock.md#waiting)
+pode terminar antes do prazo. A verificação negativa exige ausência de
+chamadas durante toda a janela.
 
 Os [exemplos de correspondência](../../spec/step-cases.json) incluem sintaxe
 inválida e conflitos com steps próprios. Duas definições compatíveis tornam

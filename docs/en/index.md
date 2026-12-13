@@ -13,7 +13,8 @@ Follow the [payment guide](payments.md#run) to authorise a payment with
 [fixtures and templates guide](resources.md) for request bodies and headers.
 Configure the [HTTP client](http-client.md) and use [assertions](assertions.md)
 to compare responses and save fields.
-The [design proposal](design.md) covers the wider, planned grammar.
+See the [grammar](design.md) and [notification examples](http-mock.md#waiting)
+for asynchronous checks.
 
 <a id="checks"></a>
 ## Check a contribution
@@ -34,6 +35,6 @@ python3 scripts/check_docs.py --base origin/main
 
 The scenario check parses Gherkin, expands backgrounds and checks step
 matching. Go tests run P25 and P27 locally. The separate acceptance job
-adds P01–P13, P16–P24, P26 and P28–P29.
+covers all 29 scenarios, including the expected failures.
 Follow the [contribution guide](../../CONTRIBUTING.md) and review both
 translations for meaning before submitting a pull request.

@@ -77,6 +77,34 @@ Query, header and cookie values are arrays of strings. Header keys use Go's
 canonical spelling. The media type selects JSON or YAML decoding for the body.
 Other bodies are text. Use synthetic data in mocks and journals.
 
+<a id="waiting"></a>
+## Check asynchronous calls
+
+Both [notification scenarios](../../acceptance/features/notifications.feature)
+read the history since activation, including earlier calls. Specify a positive
+duration such as `"2s"` or `"${window}"`. Only journal reads repeat.
+
+After authorisation, stop as soon as at least one call appears. The next
+step independently requires exactly one request.
+
+```gherkin
+Then the HTTP mock "notify-customer" should receive a call within "2s"
+And the HTTP mock "notify-customer" request field "$.paymentId" should equal "${paymentId}"
+```
+
+After a decline, observe the full window. A call at any check fails the step.
+The final read starts at or after the boundary to catch calls between polls.
+A call already visible during that last read also counts.
+
+```gherkin
+Then the HTTP mock "notify-customer" should receive no calls for "2s"
+```
+
+A positive wait retries an empty journal, an interrupted or refused connection
+and WireMock 502, 503 or 504 responses. An invalid or disabled journal fails
+immediately. A negative wait fails on any read error because silence cannot
+be established. See [timing and cancellation](assertions.md#wait).
+
 <a id="isolation"></a>
 ## Keep scenarios isolated
 

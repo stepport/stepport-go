@@ -80,6 +80,36 @@ são arrays de strings. Os nomes de headers usam a grafia canônica do Go.
 O tipo de mídia determina a decodificação do corpo em JSON ou YAML.
 Os demais corpos são texto. Use dados sintéticos nos mocks e registros.
 
+<a id="waiting"></a>
+## Verifique chamadas assíncronas
+
+Os dois [cenários de notificação](../../acceptance/features/notifications.feature)
+consultam o histórico desde a ativação, incluindo chamadas anteriores ao step.
+Informe uma duração positiva como `"2s"` ou `"${window}"`. Só as leituras do
+registro se repetem.
+
+Após a autorização, a espera termina assim que aparece pelo menos uma chamada.
+O step seguinte exige, de forma independente, exatamente uma requisição.
+
+```gherkin
+Then the HTTP mock "notify-customer" should receive a call within "2s"
+And the HTTP mock "notify-customer" request field "$.paymentId" should equal "${paymentId}"
+```
+
+Após uma recusa, observe a janela inteira. Qualquer chamada detectada causa
+falha. A leitura final começa no fim da janela ou logo depois para detectar
+chamadas entre consultas. Uma chamada já visível nessa última leitura também conta.
+
+```gherkin
+Then the HTTP mock "notify-customer" should receive no calls for "2s"
+```
+
+A espera positiva repete a consulta se o registro estiver vazio, se a conexão
+for interrompida ou recusada ou se o WireMock responder com 502, 503 ou 504.
+Um registro inválido ou desativado causa falha imediata. A espera negativa
+falha em qualquer erro de leitura, pois não é possível confirmar a ausência
+de chamadas. Consulte [prazos e cancelamento](assertions.md#wait).
+
 <a id="isolation"></a>
 ## Isole os cenários
 
