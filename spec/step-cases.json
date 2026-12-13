@@ -1,4 +1,12 @@
 [
+  {"text": "the HTTP mock \"probe\" is enabled with definition", "expected": "httpmock.define"},
+  {"text": "the HTTP mock \"probe\" is enabled with response", "expected": "httpmock.enableInline"},
+  {"text": "the HTTP mock \"probe\" request should match \"requests/probe.yaml\"", "expected": "httpmock.request"},
+  {"text": "I save the HTTP mock \"probe\" request field \"$.amount\" as \"total\"", "expected": "httpmock.save"},
+  {"text": "the HTTP mock \"probe\" should have been called 2 times", "expected": "httpmock.count"},
+  {"text": "the HTTP mock \"probe\" should not have been called", "expected": "httpmock.none"},
+  {"text": "the HTTP mock \"probe\" is enabled with", "expected": "undefined"},
+  {"text": "the HTTP mock \"probe\" should have been called -1 times", "expected": "undefined"},
   {"text": "I name the next HTTP request \"health\"", "expected": "httpclient.name"},
   {"text": "I select the HTTP response for \"health\"", "expected": "httpclient.select"},
   {"text": "the HTTP response time should be within \"5s\"", "expected": "httpclient.elapsed"},

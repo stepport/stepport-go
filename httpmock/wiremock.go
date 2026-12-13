@@ -9,7 +9,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -20,83 +23,225 @@ var errNoResponse = errors.New("WireMock did not respond")
 
 var eventID = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`)
 
+type wiremock string
+
 type wireStub struct {
-	base string
-	id   string
+	server wiremock
+	ids    []string
 }
 
-func newWireStub(base string) wireStub {
+func wireID() string {
 	// Resource identity must remain unique even with deterministic scenario data.
 	var id [16]byte
 	rand.Read(id[:])
 	id[6] = id[6]&0x0f | 0x40
 	id[8] = id[8]&0x3f | 0x80
-	return wireStub{
-		base: strings.TrimRight(base, "/") + "/__admin/",
-		id:   fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:]),
-	}
+	return fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
 }
 
-func (s wireStub) create(ctx context.Context, method, path string, status int, body any) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	response := map[string]any{"status": status}
-	if body != nil {
-		response["headers"] = map[string]string{"Content-Type": "application/json"}
-		response["jsonBody"] = body
-	}
-	err := s.admin(ctx, http.MethodPost, "mappings", map[string]any{
-		"id":       s.id,
-		"request":  map[string]string{"method": method, "urlPath": path},
-		"response": response,
-	}, nil)
-	// The server may have accepted the mapping before the connection failed.
-	if errors.Is(err, errNoResponse) {
-		return errors.Join(err, s.remove(context.WithoutCancel(ctx)))
-	}
-	return err
-}
-
-// Only accept IDs from events served by this mapping. Never delete by path.
-func (s wireStub) calls(ctx context.Context) ([]string, error) {
-	var journal struct {
-		Requests []struct {
-			ID          string
-			StubMapping struct{ ID string }
+func wireRequest(r route) (map[string]any, error) {
+	req := map[string]any{"method": r.Method, "urlPath": r.Path}
+	for field, values := range map[string]map[string]string{
+		"headers": r.Headers, "queryParameters": r.Query, "cookies": r.Cookies,
+	} {
+		if len(values) == 0 {
+			continue
 		}
-		RequestJournalDisabled bool
+		matchers := make(map[string]map[string]string, len(values))
+		for key, value := range values {
+			matchers[key] = map[string]string{"equalTo": value}
+		}
+		req[field] = matchers
 	}
-	if err := s.admin(ctx, http.MethodGet, "requests?matchingStub="+s.id, nil, &journal); err != nil {
+	if r.JSON != nil {
+		data, err := json.Marshal(r.JSON)
+		if err != nil {
+			return nil, errors.New("invalid JSON request pattern")
+		}
+		req["bodyPatterns"] = []map[string]string{{"equalToJson": string(data)}}
+	} else if r.BodyText != nil {
+		req["bodyPatterns"] = []map[string]string{{"equalTo": *r.BodyText}}
+	}
+	return req, nil
+}
+
+func wireResponse(r reply) map[string]any {
+	resp := map[string]any{}
+	if r.Delay > 0 {
+		resp["fixedDelayMilliseconds"] = r.Delay.Milliseconds()
+	}
+	switch r.Fault {
+	case "connectionReset":
+		resp["fault"] = "CONNECTION_RESET_BY_PEER"
+	case "emptyResponse":
+		resp["fault"] = "EMPTY_RESPONSE"
+	default:
+		resp["status"] = r.Status
+		if len(r.Headers) > 0 {
+			resp["headers"] = r.Headers
+		}
+		if r.Body != nil {
+			// Avoid re-encoding JSON numbers through WireMock's jsonBody.
+			resp["body"] = *r.Body
+		}
+	}
+	return resp
+}
+
+func (w wiremock) enable(ctx context.Context, r route, responses []reply) (activation, error) {
+	request, err := wireRequest(r)
+	if err != nil {
 		return nil, err
 	}
-	if journal.RequestJournalDisabled || journal.Requests == nil {
-		return nil, errors.New("WireMock request journal unavailable")
+	stub := wireStub{server: w}
+	scenario := wireID()
+	// Install the starting state last. No call can advance a sequence
+	// before its next response exists. The final state never advances.
+	for i, response := range slices.Backward(responses) {
+		if err := ctx.Err(); err != nil {
+			return nil, errors.Join(err, stub.remove(context.WithoutCancel(ctx)))
+		}
+		id := wireID()
+		mapping := map[string]any{"id": id, "request": request, "response": wireResponse(response)}
+		if len(responses) > 1 {
+			state := "Started"
+			if i > 0 {
+				state = strconv.Itoa(i)
+			}
+			mapping["scenarioName"] = scenario
+			mapping["requiredScenarioState"] = state
+			if i < len(responses)-1 {
+				mapping["newScenarioState"] = strconv.Itoa(i + 1)
+			}
+		}
+		err := w.admin(ctx, http.MethodPost, "mappings", mapping, nil)
+		// A lost reply can mean the mapping was accepted. Never delete
+		// an explicitly rejected ID, e.g. an existing mapping on conflict.
+		if err == nil || errors.Is(err, errNoResponse) {
+			stub.ids = append(stub.ids, id)
+		}
+		if err != nil {
+			return nil, errors.Join(err, stub.remove(context.WithoutCancel(ctx)))
+		}
 	}
-	var calls []string
+	return stub, nil
+}
+
+type wireEvent struct {
+	ID          string
+	StubMapping struct{ ID string }
+	Request     json.RawMessage
+}
+
+// Validate ownership before using any event ID, even during cleanup.
+func (w wiremock) events(ctx context.Context, id string) ([]wireEvent, error) {
+	var journal struct {
+		Requests               []wireEvent
+		Meta                   struct{ Total *int }
+		RequestJournalDisabled bool
+	}
+	if err := w.admin(ctx, http.MethodGet, "requests?matchingStub="+id, nil, &journal); err != nil {
+		return nil, err
+	}
+	incomplete := journal.Meta.Total != nil && *journal.Meta.Total != len(journal.Requests)
+	if journal.RequestJournalDisabled || journal.Requests == nil || incomplete {
+		return nil, errors.New("WireMock request journal unavailable or incomplete")
+	}
+	seen := make(map[string]bool, len(journal.Requests))
 	for _, event := range journal.Requests {
-		if event.StubMapping.ID != s.id || !eventID.MatchString(event.ID) {
+		if event.StubMapping.ID != id || !eventID.MatchString(event.ID) || seen[event.ID] {
 			return nil, errors.New("WireMock returned an invalid or unrelated event")
 		}
-		calls = append(calls, event.ID)
+		seen[event.ID] = true
+	}
+	return journal.Requests, nil
+}
+
+func (s wireStub) calls(ctx context.Context) ([]recordedRequest, error) {
+	var calls []recordedRequest
+	for _, id := range s.ids {
+		events, err := s.server.events(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range events {
+			call, err := e.recorded()
+			if err != nil {
+				return nil, err
+			}
+			calls = append(calls, call)
+		}
 	}
 	return calls, nil
+}
+
+func (e wireEvent) recorded() (recordedRequest, error) {
+	var call recordedRequest
+	// An ID-only event still contributes to a count.
+	if e.Request == nil {
+		return call, nil
+	}
+	var r struct {
+		Method, URL, Body string
+		BodyAsBase64      []byte
+		Headers           map[string]json.RawMessage
+	}
+	invalid := errors.New("invalid recorded WireMock request")
+	if json.Unmarshal(e.Request, &r) != nil || r.Method == "" {
+		return call, invalid
+	}
+	u, err := url.ParseRequestURI(r.URL)
+	if err != nil {
+		return call, invalid
+	}
+	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return call, invalid
+	}
+	headers := make(http.Header, len(r.Headers))
+	for name, raw := range r.Headers {
+		// WireMock uses a string for one value, an array for several.
+		var values []string
+		if raw[0] == '"' {
+			var value string
+			if json.Unmarshal(raw, &value) != nil {
+				return call, invalid
+			}
+			values = []string{value}
+		} else if json.Unmarshal(raw, &values) != nil || len(values) == 0 {
+			return call, invalid
+		}
+		for _, value := range values {
+			headers.Add(name, value)
+		}
+	}
+	body := r.BodyAsBase64
+	if body == nil {
+		body = []byte(r.Body)
+	}
+	return recordedRequest{Method: r.Method, Path: u.EscapedPath(), Query: query, Headers: headers, Body: body}, nil
 }
 
 func (s wireStub) remove(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, adminTimeout)
 	defer cancel()
 	// Stop serving before reading the journal to include calls after assertions.
-	err := s.admin(ctx, http.MethodDelete, "mappings/"+s.id, nil, nil)
-	calls, readErr := s.calls(ctx)
-	err = errors.Join(err, readErr)
-	for _, id := range calls {
-		err = errors.Join(err, s.admin(ctx, http.MethodDelete, "requests/"+id, nil, nil))
+	// WireMock drops a scenario when its last mapping is removed.
+	var err error
+	for _, id := range slices.Backward(s.ids) {
+		err = errors.Join(err, s.server.admin(ctx, http.MethodDelete, "mappings/"+id, nil, nil))
+	}
+	for _, id := range s.ids {
+		events, readErr := s.server.events(ctx, id)
+		err = errors.Join(err, readErr)
+		for _, event := range events {
+			err = errors.Join(err, s.server.admin(ctx, http.MethodDelete, "requests/"+event.ID, nil, nil))
+		}
 	}
 	return err
 }
 
-func (s wireStub) admin(ctx context.Context, method, path string, body, target any) error {
+func (w wiremock) admin(ctx context.Context, method, path string, body, target any) error {
 	var data []byte
 	if body != nil {
 		var err error
@@ -104,7 +249,8 @@ func (s wireStub) admin(ctx context.Context, method, path string, body, target a
 			return errors.New("invalid WireMock mapping JSON")
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, method, s.base+path, bytes.NewReader(data))
+	endpoint := strings.TrimRight(string(w), "/") + "/__admin/" + path
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(data))
 	if err != nil {
 		return errors.New("invalid WireMock request")
 	}
