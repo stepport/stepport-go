@@ -21,8 +21,9 @@ meaning before checking the translation box in the PR.
 
 ## Local checks
 
-From the repository root with Go 1.26, Git, Python 3.12 and a current `origin/main`,
-stage new files and run the same checks as CI.
+Use Go 1.26, Git, Python 3.12 and golangci-lint v2.16.0. Refresh
+`origin/main`, stage new files and run these checks from the repository root.
+The vulnerability check needs access to the Go vulnerability database.
 
 ```sh
 gofmt -l .
@@ -30,13 +31,21 @@ go mod tidy -diff
 go mod verify
 go vet ./...
 go build ./...
-go test -race -cover ./...
+go test -race -shuffle=on -coverprofile=coverage.out ./...
+go tool cover -func=coverage.out
+golangci-lint run --build-tags=acceptance ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -test -tags=acceptance ./...
+python3 scripts/run_fuzz.py
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'
 .venv/bin/python -B scripts/check_scenarios.py
 python3 scripts/check_docs.py --base origin/main
 ```
+
+The fuzz runner discovers each Go target and runs it for five seconds with
+one worker. Commit minimised failures as regression cases after removing
+sensitive data. Normal Go tests also run the saved inputs.
 
 The scenario check parses the [features](acceptance/features), compiles
 Background steps and checks the [grammar](spec/steps.json). Keep each
@@ -52,3 +61,15 @@ the meaning of translated prose.
 For HTTP changes, also [run the payment tests](docs/en/payments.md#run).
 The acceptance job builds the pinned Playground from source. Keep its
 revision explicit and check the WireMock digest when updating it.
+
+## Check a release candidate
+
+1. Review changes to the [public contracts](docs/en/index.md#compatibility).
+   Follow SemVer and describe incompatible changes and migration steps, including
+   pre-v1 changes. Keep the Playground version independent.
+2. On the candidate commit, run all local checks, `go test -v ./examples/core`
+   and `python3 scripts/run_payment.py`. Confirm the standalone and existing
+   Godog suites both run. Check expected failures, isolation and coverage.
+3. Verify the bilingual instructions from a clean consumer module. Record
+   the tested commits, checks, limitations and any blockers in the PR.
+   Obtain explicit maintainer approval before tagging or publishing.

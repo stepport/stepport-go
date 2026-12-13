@@ -12,7 +12,8 @@ Follow the [HTTP mock guide](docs/en/http-mock.md) for routing and isolation.
 Use the [assertion guide](docs/en/assertions.md) for comparisons, selectors and
 [bounded observations](docs/en/assertions.md#wait).
 Keep the portable resource, template, assertion, selector and timing cases in `spec/`
-aligned with contract changes.
+aligned with contract changes. Every published step example must occur
+verbatim in a successful payment scenario.
 
 - Keep one module `github.com/stepport/stepport-go`, package `stepport`, and
   a small public API. Prefer Go composition, explicit registration, standard
@@ -56,7 +57,7 @@ go mod tidy -diff
 go mod verify
 go vet ./...
 go build ./...
-go test -race -cover ./...
+go test -race -shuffle=on -cover ./...
 go test ./examples/core -v
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
@@ -65,6 +66,8 @@ python3 -m venv .venv
 python3 scripts/check_docs.py --base origin/main
 ```
 
+- Follow [CONTRIBUTING.md](CONTRIBUTING.md) for the pinned lint,
+  vulnerability and fuzz checks and the release candidate checklist.
 - Open or update the PR with `Closes #N`, checks and compatibility impact.
   Follow SemVer. Use squash merges and delete merged branches.
 - The maintainer authorizes agents to review and merge dependency-only PRs

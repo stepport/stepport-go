@@ -24,6 +24,14 @@ e remove os recursos do próprio projeto Compose ao terminar.
 python3 scripts/run_payment.py
 ```
 
+O executor compara os testes Go concluídos com os cenários encontrados pelo
+Godog. Cada cenário deve passar na etapa prevista, com uma execução extra
+de P01. Um teste ignorado, um cenário ausente ou uma repetição inesperada
+causa falha. Em P25–P27, o sucesso consiste em observar a
+[falha especificada](../../spec/diagnostics.json). Os testes conferem o step
+que falhou, os detalhes do diagnóstico e a ocultação de credenciais sem
+depender dos matchers do StepPort.
+
 Para obter a mesma revisão de um clone local, acrescente `../stepport-playground`
 ao comando. Para usar serviços existentes, dispense o script e ajuste as URLs
 e o token sintético abaixo. Use instâncias dedicadas com registro de requisições
@@ -37,7 +45,7 @@ export APP_URL=http://127.0.0.1:9090
 export CUSTOMER_URL=http://127.0.0.1:9091
 export BANK_URL=http://127.0.0.1:9092
 export PLAYGROUND_TOKEN=local-example
-go test -count=1 -race -v -tags=acceptance ./acceptance
+go test -count=1 -race -v -tags=acceptance -skip '^TestNotifications$' ./acceptance
 ```
 
 O [teste](../../acceptance/authorization_test.go) executa P01 duas vezes e cobre

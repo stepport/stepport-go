@@ -16,6 +16,16 @@ e headers. Configure o [cliente HTTP](http-client.md) e use [asserções](assert
 para comparar respostas e salvar campos. Consulte a [gramática](design.md) e
 os [exemplos de notificações](http-mock.md#waiting) para verificações assíncronas.
 
+<a id="compatibility"></a>
+## Verifique a compatibilidade
+
+Fixe a revisão do StepPort Go no seu módulo. A API pode mudar antes da
+v1.0.0. Ao atualizar, compare a API pública Go, os [padrões dos steps](../../spec/steps.json),
+as configurações YAML, os formatos de fixtures e as regras de comparação.
+Execute suas features e seus [steps personalizados](core.md#existing) com a
+versão candidata. O Playground tem versão própria e o
+[executor de aceitação](payments.md#run) fixa o commit usado.
+
 <a id="checks"></a>
 ## Verifique uma contribuição
 
@@ -25,7 +35,7 @@ do Git e execute os comandos abaixo. O ambiente virtual Python é necessário ap
 
 ```sh
 go vet ./...
-go test -race -cover ./...
+go test -race -shuffle=on -cover ./...
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'
@@ -34,7 +44,9 @@ python3 scripts/check_docs.py --base origin/main
 ```
 
 A verificação dos cenários analisa o Gherkin, expande os passos de preparação
-e verifica a correspondência dos steps. Os testes Go executam P25 e P27
-localmente. O job de aceitação cobre os 29 cenários, incluindo as falhas esperadas.
-Siga o [guia de contribuição](../../CONTRIBUTING.md) e confira se as traduções
+e verifica a correspondência dos steps. Os testes Go exigem que cada exemplo
+registrado apareça em um cenário de sucesso e verificam P25 e P27 localmente.
+O [executor de pagamentos](payments.md#run) verifica todos os cenários.
+Consulte o [guia de contribuição](../../CONTRIBUTING.md) para executar o
+lint, a verificação de vulnerabilidades e o fuzzing. Confira se as traduções
 têm o mesmo sentido antes de enviar um pull request.
