@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -241,6 +242,11 @@ func (s wireStub) remove(ctx context.Context) error {
 	return err
 }
 
+func lostConnection(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.EPIPE)
+}
+
 func (w wiremock) admin(ctx context.Context, method, path string, body, target any) error {
 	var data []byte
 	if body != nil {
@@ -269,15 +275,27 @@ func (w wiremock) admin(ctx context.Context, method, path string, body, target a
 				return fmt.Errorf("%s %s: %w: %w", method, path, errNoResponse, cause)
 			}
 		}
+		if method == http.MethodGet && lostConnection(err) {
+			return fmt.Errorf("%w: %w", errTransientJournal, errNoResponse)
+		}
 		return fmt.Errorf("%s %s: %w", method, path, errNoResponse)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if method == http.MethodGet {
+			switch resp.StatusCode {
+			case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+				return fmt.Errorf("%w: WireMock status %d", errTransientJournal, resp.StatusCode)
+			}
+		}
 		return fmt.Errorf("WireMock %s %s: status %d", method, path, resp.StatusCode)
 	}
 	if target != nil {
 		const maxSize = 4 << 20
 		reply, err := io.ReadAll(io.LimitReader(resp.Body, maxSize+1))
+		if method == http.MethodGet && lostConnection(err) {
+			return fmt.Errorf("%w: interrupted WireMock response", errTransientJournal)
+		}
 		if err != nil || len(reply) > maxSize || json.Unmarshal(reply, target) != nil {
 			return errors.New("invalid or oversized WireMock journal")
 		}
