@@ -50,7 +50,7 @@ func (c *Config) expand(node *yaml.Node, path, env string, sensitive bool, used 
 			used[env] = true
 			node.SetString(value)
 			c.dynamic[node] = true
-			c.secret(value)
+			c.templates[node] = c.environmentValue(value)
 		} else if strings.Contains(node.Value, "${env.") {
 			if err := c.interpolate(node, path); err != nil {
 				return err
@@ -63,14 +63,51 @@ func (c *Config) expand(node *yaml.Node, path, env string, sensitive bool, used 
 	return nil
 }
 
+// Extension schemas are unknown during Load. Use the escaped version only
+// for fields that will pass through the scenario renderer at runtime.
+func (c *Config) prepareTemplate(node *yaml.Node) {
+	if text, ok := c.templates[node]; ok {
+		node.SetString(text)
+	}
+	for _, child := range node.Content {
+		c.prepareTemplate(child)
+	}
+}
+
+func (c *Config) environmentValue(value string) string {
+	c.secret(value)
+	quoted := strings.ReplaceAll(value, "$", "$$")
+	if quoted != value {
+		c.secret(quoted)
+	}
+	return quoted
+}
+
+func escaped(prefix string) bool {
+	return (len(prefix)-len(strings.TrimRight(prefix, "$")))%2 == 1
+}
+
 func (c *Config) interpolate(node *yaml.Node, path string) error {
 	rest := node.Value
-	var out strings.Builder
+	var out, template strings.Builder
 	for {
 		prefix, ref, found := strings.Cut(rest, "${env.")
 		out.WriteString(prefix)
+		template.WriteString(prefix)
 		if !found {
 			break
+		}
+		// A preceding unpaired dollar quotes the reference. The plain
+		// value consumes the escape here, the template consumes it later.
+		if escaped(prefix) {
+			out.WriteString("{env.")
+			template.WriteString("${env.")
+			rest = ref
+			continue
+		}
+		// An environment value must not supply the name of a later lookup.
+		if i := strings.LastIndex(prefix, "${"); i >= 0 && !escaped(prefix[:i]) && !strings.Contains(prefix[i:], "}") {
+			return c.invalid(node, path, "nested environment reference")
 		}
 		name, tail, closed := strings.Cut(ref, "}")
 		if !closed || !envName.MatchString(name) {
@@ -81,11 +118,12 @@ func (c *Config) interpolate(node *yaml.Node, path string) error {
 			return c.invalid(node, path, "missing environment variable "+name)
 		}
 		c.dynamic[node] = node.Value == "${env."+name+"}"
-		c.secret(value)
+		template.WriteString(c.environmentValue(value))
 		out.WriteString(value)
 		rest = tail
 	}
 	node.SetString(out.String())
+	c.templates[node] = template.String()
 	return nil
 }
 
