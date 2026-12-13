@@ -6,18 +6,18 @@ StepPort Go runs Gherkin component tests with Godog. Try the
 and an existing Godog suite. No Docker environment is required.
 
 <a id="design"></a>
-## Review the HTTP design
+## Run an HTTP payment
 
-The [payment scenarios](payments.md) and [HTTP proposal](design.md)
-describe the intended extensions. HTTP client and mock steps are still
-under design. The Go tests check their grammar using test doubles.
+Follow the [payment guide](payments.md#run) to authorise a payment with
+`httpclient` and two WireMock instances managed by `httpmock`. The
+[design proposal](design.md) covers the wider, planned grammar.
 
 <a id="checks"></a>
 ## Check a contribution
 
 Use Go 1.26, Git and Python 3.12. From the repository root on Linux or macOS,
 refresh `origin/main`, stage new files and run the following commands.
-The Python environment is only needed for the design checks.
+The Python virtual environment is only needed for the design checks.
 
 ```sh
 go vet ./...
@@ -30,6 +30,6 @@ python3 scripts/check_docs.py --base origin/main
 ```
 
 The scenario check parses Gherkin, expands backgrounds and checks step
-matching. HTTP requests and expected runtime failures are still pending.
+matching. The separate acceptance job runs P01 and the expected failure P26.
 Follow the [contribution guide](../../CONTRIBUTING.md) and review both
 translations for meaning before submitting a pull request.

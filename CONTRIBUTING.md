@@ -48,3 +48,7 @@ The documentation checker compares tracked changes from the common ancestor and 
 the current trees, section IDs, fenced blocks and local Markdown links.
 Omit `--base` for a structural check without Git history. Neither mode checks
 the meaning of translated prose.
+
+For HTTP changes, also [run the payment tests](docs/en/payments.md#run).
+The acceptance job builds the pinned Playground from source. Keep its
+revision explicit and check the WireMock digest when updating it.

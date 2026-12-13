@@ -1,13 +1,53 @@
 <a id="overview"></a>
-# Proposed payment scenarios
+# Payment scenarios
 
 Start with [P01](../../acceptance/features/authorization.feature). Follow
-`create-payment` in the [draft configuration](../../acceptance/stepport.yaml)
+`create-payment` in the [runnable configuration](../../acceptance/stepport.yaml)
 to `POST /payments`. The [request](../../acceptance/fixtures/requests/payment.json)
 uses an amount in minor units (1250 means BRL 12.50).
 The [response](../../acceptance/fixtures/responses/payment-created.json)
 checks the customer, amount and decision while allowing a generated UUID.
 The last assertion counts bank calls independently of the response.
+
+<a id="run"></a>
+## Run the acceptance tests
+
+From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
+with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/56413348d0a7b9f75087ce7945189a697b195071),
+builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
+It uses temporary loopback ports and removes its own stack at the end.
+
+```sh
+python3 scripts/run_payment.py
+```
+
+To fetch the same revision from a local clone, append `../stepport-playground`
+to the command. For existing services, skip the script and set the actual URLs
+and synthetic token below. Use dedicated instances with request journals
+enabled and no other traffic. The bank mock matches any POST to
+`/authorizations` while active. Restart your service to discard its payments.
+
+```sh
+export APP_URL=http://127.0.0.1:9090
+export CUSTOMER_URL=http://127.0.0.1:9091
+export BANK_URL=http://127.0.0.1:9092
+export PLAYGROUND_TOKEN=local-example
+go test -count=1 -race -v -tags=acceptance ./acceptance
+```
+
+The [test](../../acceptance/authorization_test.go) runs P01 twice and checks
+the saved ID with an independent GET. It reads both journals to check the
+customer, amount and correlation ID. P26 must then report an expected amount
+of 1251 and an actual amount of 1250 at `$.amount`. Each run removes only the mappings
+it created and their recorded calls, including after failure.
+
+Use `httpclient.New()` and `httpmock.New()` from the module's `httpclient`
+and `httpmock` packages with the [suite example](design.md#standalone).
+Fixture paths are relative to the configured root, itself relative to the
+test working directory. This example supports JSON files and responses up
+to 1 MiB each, strict comparison, `#{uuid}` and top-level `$.field` extraction.
+It does not follow redirects. The other scenarios remain proposals.
 
 <a id="contract"></a>
 ## What the Playground needs to provide
@@ -16,8 +56,7 @@ These are proposed outcomes for [contract review](https://github.com/stepport/st
 Each `@Pnn` identifies a scenario. Its inherited `@needs-…` tag selects a group
 below. Read the Background and Given steps for setup and the Then steps
 for observable results. Run each example with fresh storage and mock history.
-Enable notification delivery only for P14–P15. Use a pinned Playground revision
-when running acceptance tests becomes possible.
+Enable notification delivery only for P14–P15.
 
 | Feature | Scenarios and expected outcomes | Playground dependency |
 |---|---|---|
@@ -39,8 +78,7 @@ bank calls independently when the service drains its workers.
 <a id="diagnostics"></a>
 ## Expected failures
 
-Separate `@expected-failure` from the passing suite. A future harness must
-check the exact failing step and [expected diagnostic fields](../../spec/diagnostics.json)
+Separate `@expected-failure` from the passing suite. Check the exact failing step and [expected diagnostic fields](../../spec/diagnostics.json)
 independently. An earlier failure or an unexpected pass fails the test.
 For P25, deliberately keep `requests/absent.json` absent. For P27, inject
 the synthetic invalid token from the vector and check all output, including
