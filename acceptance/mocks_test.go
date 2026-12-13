@@ -19,7 +19,7 @@ func TestInlineMock(t *testing.T) {
 	customer, bank := os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL")
 	seedProbe(t, bank)
 	observed := observation{
-		providers: [2]string{customer, bank},
+		providers: []string{customer, bank},
 		before:    snapshot(t, customer, bank),
 	}
 	if status, report := runScenario(t, suite, "@P29", &observed); status != 0 {

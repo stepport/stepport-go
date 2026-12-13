@@ -1,0 +1,72 @@
+//go:build acceptance
+
+package acceptance_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"testing"
+	"time"
+)
+
+// Run the notification scenarios only on a Playground configured for delivery.
+// Read all three journals so that even a call served by a different mapping
+// (or a request with a wrong method or path) is visible to the oracle.
+func TestNotifications(t *testing.T) {
+	notification := os.Getenv("NOTIFICATION_URL")
+	if notification == "" {
+		t.Skip("set NOTIFICATION_URL and enable Playground notifications for P14 and P15")
+	}
+	suite := configuredSuite("notifications.yaml")
+	if err := suite.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	providers := []string{os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL"), notification}
+	for _, base := range providers {
+		seedProbe(t, base)
+	}
+	before := snapshot(t, providers...)
+	for _, tag := range []string{"@P14", "@P15"} {
+		t.Run(tag, func(t *testing.T) {
+			observed := observation{providers: providers, before: before}
+			if status, report := runScenario(t, suite, tag, &observed); status != 0 {
+				t.Fatal(report)
+			}
+			if observed.customer == "" {
+				t.Fatal("missing customerId")
+			}
+			observed.checkCalls(t, tag)
+			checkStoredPayment(t, tag, observed.payment, observed.customer)
+			calls := observed.calls[2]
+			if tag == "@P15" {
+				// Time the final step alone, excluding setup, payment processing,
+				// journal inspection and cleanup.
+				if observed.stepStarted.IsZero() || observed.finalStepDuration < 2*time.Second {
+					t.Error("negative observation ended before the full 2s window")
+				}
+				if len(calls) != 0 || observed.payment != "" {
+					t.Error("the decline triggered notification traffic or inherited a payment ID")
+				}
+				return
+			}
+			if len(calls) != 1 {
+				t.Fatalf("expected one notification, got %d", len(calls))
+			}
+			call := calls[0]
+			if call.StubMapping.ID == "" || before[notification+"/__admin/mappings/"+call.StubMapping.ID] ||
+				call.ResponseDefinition.Status != http.StatusNoContent {
+				t.Error("the active notification mapping did not serve the call")
+			}
+			req := call.Request
+			if req.Method != http.MethodPost || req.URL != "/notifications" || req.header("Content-Type") != "application/json" {
+				t.Error("unexpected notification method, path or media type")
+			}
+			req.checkTrace(t, observed.calls[1][0].Request.header("X-Correlation-ID"))
+			var body map[string]string
+			if err := json.Unmarshal([]byte(req.Body), &body); err != nil || len(body) != 1 || body["paymentId"] != observed.payment {
+				t.Error("notification must contain only the saved payment ID")
+			}
+		})
+	}
+}
