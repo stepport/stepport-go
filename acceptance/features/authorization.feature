@@ -21,6 +21,7 @@ Feature: Payment authorization
     When I send an HTTP request to "create-payment" using "requests/payment.json"
     Then the HTTP response status should be 201
     And the HTTP response field "$.status" should equal "DECLINED"
+    And I save the HTTP response field "$.id" as "paymentId"
     And the HTTP mock "decline-payment" should have been called once
 
   @P03

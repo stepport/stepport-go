@@ -20,3 +20,7 @@ httpmock:
       provider: bank
       request: {method: POST, path: /authorizations}
       response: {status: 200, json: {decision: AUTHORIZED}}
+    decline-payment:
+      provider: bank
+      request: {method: POST, path: /authorizations}
+      response: {status: 200, json: {decision: DECLINED}}

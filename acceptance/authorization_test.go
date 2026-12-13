@@ -28,7 +28,7 @@ func TestAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := map[string]bool{}
-	for _, tag := range []string{"@P01", "@P01", "@P26"} {
+	for _, tag := range []string{"@P01", "@P01", "@P02", "@P26"} {
 		t.Run(tag, func(t *testing.T) {
 			customer, bank := os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL")
 			before := snapshot(t, customer, bank)
@@ -70,7 +70,7 @@ func TestAuthorization(t *testing.T) {
 				t.Fatalf("customer calls = %d, bank calls = %d", len(calls[0]), len(calls[1]))
 			}
 			checkCalls(t, observed.customer, calls[0][0], calls[1][0])
-			if tag == "@P01" {
+			if tag == "@P01" || tag == "@P02" {
 				if observed.payment == "" || seen[observed.payment] {
 					t.Fatal("missing or reused paymentId")
 				}
@@ -80,8 +80,12 @@ func TestAuthorization(t *testing.T) {
 				if err := get(endpoint, os.Getenv("PLAYGROUND_TOKEN"), &saved); err != nil {
 					t.Fatal(err)
 				}
-				if saved.ID != observed.payment || saved.CustomerID != observed.customer || saved.Status != "AUTHORIZED" {
-					t.Error("saved ID did not select the authorised payment")
+				wantStatus := "AUTHORIZED"
+				if tag == "@P02" {
+					wantStatus = "DECLINED"
+				}
+				if saved.ID != observed.payment || saved.CustomerID != observed.customer || saved.Status != wantStatus {
+					t.Errorf("saved ID did not select the expected %s payment", wantStatus)
 				}
 			}
 		})
