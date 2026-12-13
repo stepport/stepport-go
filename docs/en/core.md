@@ -31,30 +31,11 @@ setup and executes sequentially in strict mode. It fails on an empty selection.
 <a id="existing"></a>
 ## Existing Godog test
 
-Keep your runner and custom steps. In this excerpt `verifyValue` is your
-handler. Register the suite inside each scenario initializer. Validate
-before running so configuration errors surface even with no scenarios.
-
-```go
-suite := stepport.New()
-if err := suite.Validate(); err != nil {
-    t.Fatal(err)
-}
-runner := godog.TestSuite{
-    Name: "identity",
-    ScenarioInitializer: func(sc *godog.ScenarioContext) {
-        suite.Register(sc)
-        sc.Step(`^I have a value named "([^"]+)"$`, verifyValue)
-    },
-    Options: &godog.Options{
-        TestingT: t, Format: "progress", Strict: true,
-        Concurrency: 1, Paths: []string{"features"},
-    },
-}
-if status := runner.Run(); status != 0 {
-    t.Fatalf("Godog exited with status %d", status)
-}
-```
+Keep your runner and custom steps. In the [working example](../../examples/core/core_test.go),
+`TestExistingGodog` validates the configuration, calls `suite.Register(sc)` in
+the scenario initializer and registers a native step. A `Before` hook checks
+that at least one scenario starts. Godog can return success for an empty
+selection. See the [tagged example](design.md#existing) for the full check.
 
 Godog sees native registrations. Use `Strict: true` so overlapping native
 definitions fail at execution. StepPort cannot enumerate those definitions

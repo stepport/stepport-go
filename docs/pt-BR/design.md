@@ -67,19 +67,30 @@ func TestComponents(t *testing.T) {
 <a id="existing"></a>
 ## Mantenha uma suíte Godog existente
 
-Registre uma vez por contexto de cenário e preserve o executor, as opções
-e as funções personalizadas existentes. Neste exemplo, o consumidor fornece
-`verifyLedger`. O registro deve preservar os demais hooks e isolar os dados
-de cada cenário. A suíte deve informar conflitos de configuração ou registro
-antes de qualquer chamada HTTP.
+Reutilize a função `paymentSuite` acima. Chame `Validate` antes de iniciar o
+Godog para detectar erros de configuração e registro no StepPort. Na execução
+sequencial, use um hook `Before` para identificar um filtro que não seleciona
+cenários. Mantenha os steps nativos no inicializador. Aqui, `verifyLedger`
+é a sua função.
+
+No modo estrito, o Godog verifica conflitos com steps nativos ao executar
+o step. Steps anteriores já podem ter enviado requisições.
 
 ```go
 func TestExistingSuite(t *testing.T) {
     suite := paymentSuite()
+    if err := suite.Validate(); err != nil {
+        t.Fatal(err)
+    }
+    var ran bool
     tests := godog.TestSuite{
         Name: "payments",
         ScenarioInitializer: func(sc *godog.ScenarioContext) {
             suite.Register(sc)
+            sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
+                ran = true
+                return ctx, nil
+            })
             sc.Step(`^I verify my ledger$`, verifyLedger)
         },
         Options: &godog.Options{
@@ -89,6 +100,9 @@ func TestExistingSuite(t *testing.T) {
     }
     if status := tests.Run(); status != 0 {
         t.Fatalf("Godog exited with status %d", status)
+    }
+    if !ran {
+        t.Fatal("no scenario matched @P01")
     }
 }
 ```

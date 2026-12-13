@@ -18,10 +18,7 @@ func TestInlineMock(t *testing.T) {
 }
 
 func checkInlineMock(t *testing.T) {
-	suite := paymentSuite()
-	if err := suite.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	suite := externalSuite(t, "stepport.yaml")
 	customer, bank := os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL")
 	seedProbe(t, bank)
 	observed := observation{

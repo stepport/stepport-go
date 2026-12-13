@@ -31,30 +31,12 @@ da preparação e executa em sequência no modo estrito. Uma seleção vazia fal
 <a id="existing"></a>
 ## Teste Godog existente
 
-Mantenha o executor e os steps próprios. Neste trecho, `verifyValue` é
-sua função. Registre a suíte no inicializador de cada cenário. Valide antes
-da execução para detectar erros de configuração mesmo sem cenários.
-
-```go
-suite := stepport.New()
-if err := suite.Validate(); err != nil {
-    t.Fatal(err)
-}
-runner := godog.TestSuite{
-    Name: "identity",
-    ScenarioInitializer: func(sc *godog.ScenarioContext) {
-        suite.Register(sc)
-        sc.Step(`^I have a value named "([^"]+)"$`, verifyValue)
-    },
-    Options: &godog.Options{
-        TestingT: t, Format: "progress", Strict: true,
-        Concurrency: 1, Paths: []string{"features"},
-    },
-}
-if status := runner.Run(); status != 0 {
-    t.Fatalf("Godog exited with status %d", status)
-}
-```
+Mantenha seu executor e seus steps. No [exemplo executável](../../examples/core/core_test.go),
+`TestExistingGodog` valida a configuração, chama `suite.Register(sc)` no
+inicializador de cenários e registra um step nativo. Um hook `Before` permite
+verificar se pelo menos um cenário começou. O Godog pode indicar sucesso
+com uma seleção vazia. Veja a verificação completa no
+[exemplo com filtro por tag](design.md#existing).
 
 O Godog conhece os registros nativos. Use `Strict: true` para que definições
 nativas sobrepostas falhem durante a execução. O StepPort não consegue listar

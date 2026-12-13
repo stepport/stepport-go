@@ -89,11 +89,7 @@ func TestRequestDiagnostics(t *testing.T) {
 		http.Error(w, marker, http.StatusUnauthorized)
 	}))
 	defer server.Close()
-	for _, key := range []string{"APP_URL", "CUSTOMER_URL", "BANK_URL"} {
-		t.Setenv(key, server.URL)
-	}
-	// Local configuration overrides take precedence over APP_URL.
-	t.Setenv("STEPPORT_HTTPCLIENT__BASEURL", server.URL)
+	localPaymentURLs(t, server.URL)
 	t.Setenv("PLAYGROUND_TOKEN", "synthetic-default")
 	t.Setenv("INVALID_TOKEN", marker)
 	suite := paymentSuite()

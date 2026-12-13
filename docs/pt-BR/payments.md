@@ -14,7 +14,7 @@ A última asserção conta as chamadas ao banco independentemente da resposta.
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/f2738779986140762c87f18410f1fc26f1a4fb38),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Para P14 e P15, adiciona uma terceira instância
 e recria o Playground com notificações ativadas. Usa portas locais temporárias
@@ -39,8 +39,15 @@ ativo e sem tráfego concorrente. Enquanto estiver ativo, o mock do banco aceita
 qualquer POST para `/authorizations`. Defina `BANK_TIMEOUT=500ms` e mantenha as notificações
 desativadas. Reinicie a aplicação para descartar os pagamentos.
 
+Os testes de referência comparam as URLs abaixo com eventuais sobrescritas
+de destino do StepPort antes de acessar os serviços. Remova as sobrescritas
+conflitantes para que os steps e as verificações independentes usem os mesmos
+servidores. A verificação é específica dos testes de aceitação.
+
 ```sh
-unset NOTIFICATION_URL
+unset NOTIFICATION_URL STEPPORT_HTTPCLIENT__BASEURL
+unset STEPPORT_HTTPMOCK__PROVIDERS__CUSTOMER__URL STEPPORT_HTTPMOCK__PROVIDERS__BANK__URL
+unset STEPPORT_HTTPMOCK__PROVIDERS__NOTIFICATION__URL
 export APP_URL=http://127.0.0.1:9090
 export CUSTOMER_URL=http://127.0.0.1:9091
 export BANK_URL=http://127.0.0.1:9092
@@ -71,7 +78,7 @@ Consulte o [guia de mocks](http-mock.md) para roteamento, inspeção e isolament
 ## Verifique as notificações
 
 Para serviços externos, termine primeiro a execução acima. Inicie o Playground
-com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/f2738779986140762c87f18410f1fc26f1a4fb38/docs/pt-BR/index.md#notifications).
+com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/3ee229c63bd27c3c7e0066c0e28000aac178fbc0/docs/pt-BR/index.md#notifications).
 Mantenha as demais variáveis de ambiente e atualize as portas que mudaram.
 Execute apenas os [testes de notificação](../../acceptance/notifications_test.go)
 com [notifications.yaml](../../acceptance/notifications.yaml).
