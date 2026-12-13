@@ -1,0 +1,13 @@
+method: POST
+path: "/probe/${customerId}"
+query:
+  tag: [payment, trial]
+headers:
+  Authorization: "#{absent}"
+  Content-Type: [application/json]
+  X-Channel: [mobile]
+cookies:
+  locale: [pt-BR]
+body:
+  customerId: "${customerId}"
+  amount: 1250

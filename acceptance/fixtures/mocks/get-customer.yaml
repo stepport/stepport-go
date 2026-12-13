@@ -1,0 +1,3 @@
+provider: customer
+request: {method: GET, path: "/customers/${customerId}"}
+response: {status: 200, json: {id: "${customerId}"}}

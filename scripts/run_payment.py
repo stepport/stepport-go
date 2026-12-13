@@ -9,7 +9,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAYGROUND = "https://github.com/stepport/stepport-playground.git"
-REVISION = "79d4eec6a910279a57b5e1d5463fb987d8cedf2c"
+REVISION = "02f2fb170cc5d99e35ec44c7051916db2e5698f3"
 
 
 def checkout(directory, source):
@@ -35,7 +35,7 @@ def run(directory):
     # Local overrides must never redirect this test to a shared environment.
     env = {k: v for k, v in os.environ.items() if not k.startswith("STEPPORT_")}
     env.update(PLAYGROUND_PORT="0", CUSTOMER_PORT="0", BANK_PORT="0",
-               PLAYGROUND_TOKEN=uuid.uuid4().hex)
+               PLAYGROUND_TOKEN=uuid.uuid4().hex, BANK_TIMEOUT="500ms")
 
     def compose(*args, capture=False):
         return subprocess.run(
