@@ -44,10 +44,7 @@ func TestAuthorization(t *testing.T) {
 			observed := observation{providers: []string{customer, bank}, before: before}
 			status, report := runScenario(t, suite, tag, &observed)
 			if tag == "@P26" {
-				const diagnostic = "httpclient.body: $.amount: expected 1251, got 1250"
-				if status == 0 || !strings.Contains(report, diagnostic) || strings.Contains(report, "cleanup:") {
-					t.Fatalf("expected only the amount mismatch, got %s", report)
-				}
+				expectedDiagnostic(t, tag).check(t, status, report)
 			} else if status != 0 {
 				t.Fatal(report)
 			}
@@ -95,6 +92,7 @@ func runScenario(t *testing.T, suite *stepport.Suite, tag string, observed *obse
 		},
 	}
 	status := runner.Run()
+	checkReport(t, report.String())
 	if !maps.Equal(observed.before, snapshot(t, observed.providers...)) {
 		t.Error("cleanup changed the original WireMock mappings, scenarios or journal")
 	}
@@ -341,7 +339,7 @@ func exchange(method, endpoint, token string, body io.Reader, wantStatus int, ou
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != wantStatus {
 		return fmt.Errorf("independent %s %s: expected status %d, got %d", method, req.URL.Path, wantStatus, res.StatusCode)
 	}

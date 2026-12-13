@@ -21,6 +21,7 @@
     "error": "status_mismatch",
     "expected": 201,
     "actual": 401,
+    "requestsSent": 1,
     "forbiddenInOutput": ["REDACTION_TEST_TOKEN"]
   }
 ]
