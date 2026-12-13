@@ -14,7 +14,7 @@ A última asserção conta as chamadas ao banco independentemente da resposta.
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/ab925306332bd6f4e729c81d9b45c8b8db363e99),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/79d4eec6a910279a57b5e1d5463fb987d8cedf2c),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Usa portas locais temporárias e remove os
 recursos do próprio projeto Compose ao terminar.

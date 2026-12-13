@@ -14,7 +14,7 @@ The last assertion counts bank calls independently of the response.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/ab925306332bd6f4e729c81d9b45c8b8db363e99),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/79d4eec6a910279a57b5e1d5463fb987d8cedf2c),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 It uses temporary loopback ports and removes its own stack at the end.
 
