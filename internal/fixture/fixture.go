@@ -1,141 +1,95 @@
-// Package fixture resolves the JSON inputs shared by the HTTP extensions.
+// Package fixture parses resources before expanding their values.
 package fixture
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
-
-	"github.com/stepport/stepport-go"
 )
 
-// Load confines files to the fixture tree, including through symlinks.
-func Load(sc *stepport.Scenario, root, name string) (any, error) {
+const maxSize = 1 << 20
+
+// Load confines reads to regular files under root, even through symlinks.
+func Load(root, name string, lookup Lookup) (string, any, error) {
 	if root == "" {
-		return nil, errors.New("configure a fixtures directory before using files")
+		return "", nil, errors.New("configure a fixtures directory before using files")
 	}
-	if !filepath.IsLocal(name) {
-		return nil, fmt.Errorf("fixture %q must be relative to the fixture directory", name)
+	if !filepath.IsLocal(name) || strings.Contains(name, `\`) || strings.Contains(name, ":") {
+		return "", nil, fmt.Errorf("fixture %q must be relative to the fixture directory", name)
 	}
-	file, err := os.OpenInRoot(root, name)
+	for dir := range strings.SplitSeq(name, "/") {
+		if dir == ".." {
+			return "", nil, fmt.Errorf("fixture %q contains a parent path", name)
+		}
+	}
+	tree, err := os.OpenRoot(root)
 	if err != nil {
-		return nil, fmt.Errorf("open fixture %q: %w", name, err)
+		return "", nil, fmt.Errorf("open fixture %q: %w", name, err)
+	}
+	defer tree.Close()
+	info, err := tree.Stat(name)
+	if err != nil {
+		return "", nil, fmt.Errorf("open fixture %q: %w", name, err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", nil, fmt.Errorf("fixture %q must be a regular file", name)
+	}
+	file, err := tree.Open(name)
+	if err != nil {
+		return "", nil, fmt.Errorf("open fixture %q: %w", name, err)
 	}
 	defer file.Close()
-	const limit = 1 << 20
-	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	data, err := io.ReadAll(io.LimitReader(file, maxSize+1))
 	if err != nil {
-		return nil, fmt.Errorf("read fixture %q: %w", name, err)
+		return "", nil, fmt.Errorf("read fixture %q: %w", name, err)
 	}
-	if len(data) > limit {
-		return nil, fmt.Errorf("fixture %q exceeds %d bytes", name, limit)
+	ext := strings.TrimPrefix(filepath.Ext(name), ".")
+	if ext == "" {
+		return "", nil, fmt.Errorf("fixture %q has no format extension", name)
 	}
-	value, err := Decode(data)
-	if err == nil {
-		value, err = Resolve(sc, value)
-	}
+	format, v, err := Parse(ext, data, lookup)
 	if err != nil {
-		return nil, fmt.Errorf("fixture %q: %w", name, err)
+		return "", nil, fmt.Errorf("fixture %q: %w", name, err)
 	}
-	return value, nil
+	return format, v, nil
 }
 
-// Decode accepts exactly one JSON value and retains the original number tokens.
-func Decode(data []byte) (any, error) {
-	d := json.NewDecoder(bytes.NewReader(data))
-	d.UseNumber()
-	var v any
-	if err := d.Decode(&v); err != nil {
-		var syntax *json.SyntaxError
-		if errors.As(err, &syntax) {
-			return nil, fmt.Errorf("invalid JSON at byte %d", syntax.Offset)
-		}
-		return nil, errors.New("incomplete JSON")
-	}
-	if len(bytes.Trim(data[d.InputOffset():], " \t\r\n")) != 0 {
-		return nil, errors.New("unexpected content after JSON value")
-	}
-	return v, nil
-}
+// Decode reads JSON responses without interpreting their contents as templates.
+func Decode(data []byte) (any, error) { return decodeJSON(data) }
 
-// Resolve expands values once. Never treat scenario data as template source.
-func Resolve(sc *stepport.Scenario, value any) (any, error) {
-	switch v := value.(type) {
-	case map[string]any:
-		result := make(map[string]any, len(v))
-		for _, key := range slices.Sorted(maps.Keys(v)) {
-			name, err := String(sc, key)
-			if err != nil {
-				return nil, err
-			}
-			if _, exists := result[name]; exists {
-				return nil, errors.New("duplicate object key after template resolution")
-			}
-			result[name], err = Resolve(sc, v[key])
-			if err != nil {
-				return nil, fmt.Errorf("field %q: %w", key, err)
-			}
+// Parse uses the same codecs for files and Doc Strings.
+func Parse(label string, data []byte, lookup Lookup) (string, any, error) {
+	if len(data) > maxSize {
+		return "", nil, fmt.Errorf("resource exceeds %d bytes", maxSize)
+	}
+	var value any
+	var err error
+	var format string
+	switch strings.ToLower(strings.TrimSpace(label)) {
+	case "json", "application/json":
+		format = "json"
+		value, err = decodeJSON(data)
+	case "yml", "yaml", "application/yaml", "text/yaml":
+		format = "yaml"
+		value, err = decodeYAML(data)
+	case "xml", "application/xml", "text/xml":
+		v, err := renderXML(data, func(s string) (string, error) { return String(s, lookup) })
+		return "xml", v, err
+	case "", "text", "txt", "text/plain":
+		if err := checkUTF8(data); err != nil {
+			return "", nil, err
 		}
-		return result, nil
-	case []any:
-		result := make([]any, len(v))
-		for i, item := range v {
-			resolved, err := Resolve(sc, item)
-			if err != nil {
-				return nil, fmt.Errorf("index %d: %w", i, err)
-			}
-			result[i] = resolved
-		}
-		return result, nil
-	case string:
-		if ref, ok := strings.CutPrefix(v, "${"); ok && strings.HasSuffix(ref, "}") && strings.Count(ref, "}") == 1 {
-			return lookup(sc, strings.TrimSuffix(ref, "}"))
-		}
-		return String(sc, v)
+		v, err := String(string(data), lookup)
+		return "text", v, err
 	default:
-		return value, nil
+		return "", nil, fmt.Errorf("unsupported resource format %q", label)
 	}
-}
-
-// String expands a text field, such as a path or header, without JSON quoting.
-func String(sc *stepport.Scenario, text string) (string, error) {
-	var out strings.Builder
-	for {
-		prefix, rest, ok := strings.Cut(text, "${")
-		out.WriteString(prefix)
-		if !ok {
-			return out.String(), nil
-		}
-		ref, suffix, closed := strings.Cut(rest, "}")
-		if !closed {
-			return "", errors.New("unclosed placeholder")
-		}
-		value, err := lookup(sc, ref)
-		if err != nil {
-			return "", err
-		}
-		switch v := value.(type) {
-		case string:
-			out.WriteString(v)
-		case nil, []any, map[string]any:
-			return "", fmt.Errorf("placeholder %q requires a scalar for interpolation", ref)
-		default:
-			fmt.Fprint(&out, v)
-		}
-		text = suffix
+	if err != nil {
+		return "", nil, err
 	}
-}
-
-func lookup(sc *stepport.Scenario, ref string) (any, error) {
-	if ref == "uuid()" {
-		return sc.UUID()
-	}
-	return sc.Resolve(ref)
+	value, err = Render(value, lookup)
+	return format, value, err
 }

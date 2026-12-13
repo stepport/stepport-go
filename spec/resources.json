@@ -1,0 +1,33 @@
+[
+  {
+    "name":"precise JSON",
+    "file":"payment.json", "mediaType":"application/json", "format":"json",
+    "source":"{\"n\":[9007199254740993,0.10000000000000000001,1e500],\"id\":\"${id}\"}",
+    "values":{"id":"a\"b"},
+    "expected":{"n":[9007199254740993,0.10000000000000000001,1e500],"id":"a\"b"}
+  },
+  {
+    "name":"YAML plain and quoted scalars",
+    "file":"config.yml", "mediaType":"yaml", "format":"yaml",
+    "source":"date: 2026-12-01\nvalues: [true, false, null, ~, yes, on, \"42\", 1.2300, 9007199254740993]\n\"${key}\": \"${items}\"",
+    "values":{"key":"data","items":[1,2]},
+    "expected":{"date":"2026-12-01","values":[true,false,null,null,"yes","on","42",1.2300,9007199254740993],"data":[1,2]}
+  },
+  {
+    "name":"namespace and escaped XML values",
+    "file":"order.xml", "mediaType":"application/xml", "format":"xml",
+    "source":"<p:order xmlns:p=\"urn:shop\" p:id=\"${id}\">${label}</p:order>",
+    "values":{"id":"a&b","label":"A < B"},
+    "expected":"<p:order xmlns:p=\"urn:shop\" p:id=\"a&amp;b\">A &lt; B</p:order>"
+  },
+  {
+    "name":"text is always a string",
+    "file":"note.txt", "mediaType":"text/plain", "format":"text",
+    "source":"${id}\n$${literal}\n","values":{"id":128},"expected":"128\n${literal}\n"
+  },
+  {"name":"duplicate JSON key", "file":"dup.json", "mediaType":"json", "source":"{\"n\":1,\"\\u006e\":2}", "error":"duplicate_key"},
+  {"name":"duplicate YAML key", "file":"dup.yaml", "mediaType":"application/yaml", "source":"x: 1\nx: 2", "error":"duplicate_key"},
+  {"name":"ambiguous number", "file":"n.yaml", "mediaType":"yaml", "source":"id: 001", "error":"non_json_number"},
+  {"name":"undeclared prefix", "file":"tag.xml", "mediaType":"xml", "source":"<p:x/>", "error":"undeclared_prefix"},
+  {"name":"unsupported format", "file":"x.csv", "mediaType":"text/csv", "source":"a,b", "error":"unsupported_format"}
+]

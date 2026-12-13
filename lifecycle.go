@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/cucumber/godog"
 	"github.com/stepport/stepport-go/internal/pattern"
@@ -42,6 +43,8 @@ func (s *Suite) Register(sc *godog.ScenarioContext) {
 	var setupContext context.Context
 	sc.Before(func(ctx context.Context, pickle *godog.Scenario) (context.Context, error) {
 		state := newScenario(s.clock, s.random)
+		state.fixtures, state.functions = p.fixtures, p.functions
+		state.secrets = slices.Clip(p.secrets)
 		ctx = context.WithValue(ctx, scenarioKey{}, state)
 		defer func() { setupContext = ctx }()
 		for i, step := range pickle.Steps {
@@ -61,7 +64,7 @@ func (s *Suite) Register(sc *godog.ScenarioContext) {
 				ctx = next
 			}
 			if err != nil {
-				return ctx, p.safe.Error(fmt.Errorf("%s setup: %w", h.owner, err))
+				return ctx, state.protect(fmt.Errorf("%s setup: %w", h.owner, err))
 			}
 		}
 		return ctx, ctx.Err()
@@ -77,7 +80,8 @@ func (s *Suite) Register(sc *godog.ScenarioContext) {
 			}
 			err := d.invoke(ctx, step)
 			if err != nil {
-				return p.safe.Error(fmt.Errorf("%s: %w", d.ID, err))
+				state, _ := FromContext(setupContext)
+				return state.protect(fmt.Errorf("%s: %w", d.ID, err))
 			}
 			return ctx.Err()
 		})
@@ -96,7 +100,7 @@ func (s *Suite) Register(sc *godog.ScenarioContext) {
 			}
 		}
 		acquired.cleanups = nil
-		return ctx, p.safe.Error(errors.Join(failures...))
+		return ctx, acquired.protect(errors.Join(failures...))
 	})
 }
 
