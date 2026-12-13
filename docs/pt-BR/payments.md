@@ -1,13 +1,57 @@
 <a id="overview"></a>
-# Cenários de pagamento propostos
+# Cenários de pagamento
 
 Comece pelo [P01](../../acceptance/features/authorization.feature). Siga
-`create-payment` na [configuração proposta](../../acceptance/stepport.yaml)
+`create-payment` na [configuração executável](../../acceptance/stepport.yaml)
 até `POST /payments`. A [requisição](../../acceptance/fixtures/requests/payment.json)
 usa a menor unidade da moeda (1250 representa R$ 12,50).
 A [resposta](../../acceptance/fixtures/responses/payment-created.json)
 verifica cliente, valor e decisão e aceita um UUID gerado.
 A última asserção conta as chamadas ao banco independentemente da resposta.
+
+<a id="run"></a>
+## Execute os testes de aceitação
+
+Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
+com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/56413348d0a7b9f75087ce7945189a697b195071),
+compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
+com imagem fixada por digest. Usa portas locais temporárias e remove os
+recursos do próprio projeto Compose ao terminar.
+
+```sh
+python3 scripts/run_payment.py
+```
+
+Para obter a mesma revisão de um clone local, acrescente `../stepport-playground`
+ao comando. Para usar serviços existentes, dispense o script e ajuste as URLs
+e o token sintético abaixo. Use instâncias dedicadas com registro de requisições
+ativo e sem tráfego concorrente. Enquanto estiver ativo, o mock do banco aceita
+qualquer POST para `/authorizations`. Reinicie a aplicação para descartar os
+pagamentos.
+
+```sh
+export APP_URL=http://127.0.0.1:9090
+export CUSTOMER_URL=http://127.0.0.1:9091
+export BANK_URL=http://127.0.0.1:9092
+export PLAYGROUND_TOKEN=local-example
+go test -count=1 -race -v -tags=acceptance ./acceptance
+```
+
+O [teste](../../acceptance/authorization_test.go) executa P01 duas vezes e confere
+o ID salvo com um GET independente. Consulta os registros dos dois mocks para
+verificar cliente, valor e ID de correlação. Em seguida, P26 deve indicar em
+`$.amount` o valor esperado de 1251 e o recebido de 1250. Cada execução remove
+apenas os mapeamentos criados por ela e os registros das respectivas chamadas,
+inclusive em caso de falha.
+
+Use `httpclient.New()` e `httpmock.New()` dos pacotes `httpclient` e `httpmock`
+do módulo com o [exemplo de suíte](design.md#standalone). Os caminhos das
+fixtures são relativos à raiz configurada, que por sua vez é relativa ao
+diretório de execução do teste. O exemplo aceita arquivos e respostas JSON
+de até 1 MiB cada, comparação estrita, `#{uuid}` e extração de campos no
+primeiro nível com `$.field`. Não segue redirecionamentos. Os demais cenários
+continuam como propostas.
 
 <a id="contract"></a>
 ## O que o Playground precisa oferecer
@@ -16,8 +60,7 @@ Os resultados abaixo são propostas para a [revisão do contrato](https://github
 Cada `@Pnn` identifica um cenário. A tag herdada `@needs-…` indica o grupo
 abaixo. Consulte o Background e os steps Given para a preparação e os steps
 Then para os resultados observáveis. Execute cada exemplo com dados e histórico
-de mocks isolados. Ative o envio de notificações só em P14–P15. Use uma revisão
-fixa do Playground quando for possível executar os testes de aceitação.
+de mocks isolados. Ative o envio de notificações só em P14–P15.
 
 | Feature | Cenários e resultados esperados | Dependência do Playground |
 |---|---|---|
@@ -40,8 +83,7 @@ concluir as tarefas pendentes.
 <a id="diagnostics"></a>
 ## Falhas esperadas
 
-Separe `@expected-failure` da suíte de sucesso. O futuro executor deverá
-verificar de forma independente o step exato da falha e os
+Separe `@expected-failure` da suíte de sucesso. Verifique de forma independente o step exato da falha e os
 [campos esperados do diagnóstico](../../spec/diagnostics.json).
 Uma falha anterior ou um sucesso inesperado reprova o teste.
 Em P25, mantenha `requests/absent.json` ausente de propósito. Em P27, injete

@@ -2,7 +2,9 @@
 # Proposta de gramática dos steps e API Go
 
 O [guia do Core](core.md) descreve o registro e a execução disponíveis.
-As extensões HTTP e a suíte de pagamentos abaixo são propostas.
+As extensões HTTP permitem executar o [exemplo de pagamento](payments.md#run).
+O restante da gramática e a [proposta completa de YAML](../../acceptance/proposal.yaml)
+estão em revisão. Use o YAML executável para os testes de aceitação.
 Use as [verificações de cenários](index.md#checks) para validar a linguagem.
 
 <a id="grammar"></a>
@@ -45,7 +47,9 @@ concretos. O Godog verifica steps nativos na execução em modo estrito.
 
 O módulo é `github.com/stepport/stepport-go`. Escolha um ponto de
 entrada por suíte. Execute no diretório que contém `stepport.yaml` e
-`features/`. A suíte normal deve excluir os exemplos `@expected-failure`.
+`features/`. Para executar de forma independente, inclua apenas P01 e seu
+Background nesse diretório. Para selecionar P01 entre todos os cenários,
+use o executor do Godog abaixo.
 
 ```go
 func paymentSuite() *stepport.Suite {
@@ -79,7 +83,7 @@ func TestExistingSuite(t *testing.T) {
         },
         Options: &godog.Options{
             TestingT: t, Format: "progress", Paths: []string{"features"},
-            Concurrency: 1, Strict: true, Tags: "~@expected-failure",
+            Concurrency: 1, Strict: true, Tags: "@P01",
         },
     }
     if status := tests.Run(); status != 0 {

@@ -1,4 +1,3 @@
-# Design example only. Resolve variables when the endpoint or mock is used.
 fixtures: fixtures
 httpclient:
   baseURL: "${env.APP_URL}"
@@ -8,55 +7,16 @@ httpclient:
     X-Correlation-ID: "${uuid()}"
   endpoints:
     create-payment: {method: POST, path: /payments}
-    get-payment: {method: GET, path: "/payments/${paymentId}"}
-    list-payments: {method: GET, path: /payments}
-    update-payment: {method: PATCH, path: "/payments/${paymentId}"}
-    refund-payment: {method: POST, path: "/payments/${paymentId}/refund"}
-    delete-payment: {method: DELETE, path: "/payments/${paymentId}"}
-    echo-cookie: {method: GET, path: /test/cookies}
-    inspect-redirect: {method: GET, path: /test/redirect, followRedirects: false}
-    follow-redirect: {method: GET, path: /test/redirect, followRedirects: true}
-    echo-xml: {method: POST, path: /test/xml}
 httpmock:
   providers:
     customer: {type: wiremock, url: "${env.CUSTOMER_URL}"}
     bank: {type: wiremock, url: "${env.BANK_URL}"}
-    notification: {type: wiremock, url: "${env.NOTIFICATION_URL}"}
   mocks:
     get-customer:
       provider: customer
       request: {method: GET, path: "/customers/${customerId}"}
       response: {status: 200, json: {id: "${customerId}"}}
-    unknown-customer:
-      provider: customer
-      request: {method: GET, path: "/customers/${customerId}"}
-      response: {status: 404}
-    customer-recovers:
-      provider: customer
-      request: {method: GET, path: "/customers/${customerId}"}
-      responses:
-        - {status: 503}
-        - {status: 200, json: {id: "${customerId}"}}
-    customer-unavailable:
-      provider: customer
-      request: {method: GET, path: "/customers/${customerId}"}
-      response: {status: 503}
     authorize-payment:
       provider: bank
       request: {method: POST, path: /authorizations}
       response: {status: 200, json: {decision: AUTHORIZED}}
-    decline-payment:
-      provider: bank
-      request: {method: POST, path: /authorizations}
-      response: {status: 200, json: {decision: DECLINED}}
-    slow-bank:
-      provider: bank
-      request: {method: POST, path: /authorizations}
-      response: {delay: 2s, status: 200, json: {decision: AUTHORIZED}}
-    broken-bank:
-      provider: bank
-      request: {method: POST, path: /authorizations}
-    notify-customer:
-      provider: notification
-      request: {method: POST, path: /notifications}
-      response: {status: 204}
