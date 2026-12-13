@@ -2,10 +2,32 @@ package assertion
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
 )
+
+func FuzzPaymentTolerance(f *testing.F) {
+	f.Add(int64(0), int64(0), uint64(0))
+	f.Add(int64(-1), int64(99), uint64(100))
+	f.Add(int64(1<<53), int64(1<<53+1), uint64(0))
+	f.Add(int64(math.MaxInt64), int64(math.MinInt64), uint64(math.MaxUint64))
+	f.Fuzz(func(t *testing.T, expected, actual int64, cents uint64) {
+		// The distance fits uint64 even across zero. Subtract in unsigned
+		// arithmetic to avoid overflowing int64 at the extremes.
+		distance := uint64(max(expected, actual)) - uint64(min(expected, actual))
+		want := distance <= cents
+		got, err := closeNumber(
+			json.Number(fmt.Sprintf("%de-2", expected)),
+			json.Number(fmt.Sprintf("%dE-2", actual)),
+			json.Number(fmt.Sprintf("%d.%02d", cents/100, cents%100)),
+		)
+		if err != nil || got != want {
+			t.Fatalf("distance %d cents, tolerance %d cents: got %v, %v, want %v", distance, cents, got, err, want)
+		}
+	})
+}
 
 func TestNumberTypes(t *testing.T) {
 	for _, tc := range []struct {
