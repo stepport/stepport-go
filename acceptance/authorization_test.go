@@ -28,7 +28,11 @@ func TestAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := map[string]bool{}
-	for _, tag := range []string{"@P01", "@P01", "@P02", "@P26"} {
+	for _, tag := range []string{
+		"@P01", "@P01", "@P02", "@P08", "@P09",
+		"@P16", "@P17", "@P18", "@P19", "@P20",
+		"@P21", "@P22", "@P23", "@P24", "@P26", "@P28",
+	} {
 		t.Run(tag, func(t *testing.T) {
 			customer, bank := os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL")
 			before := snapshot(t, customer, bank)
@@ -61,34 +65,77 @@ func TestAuthorization(t *testing.T) {
 			} else if status != 0 {
 				t.Fatal(&report)
 			}
+			calls := observed.calls
+			switch tag {
+			case "@P21", "@P22", "@P23", "@P24", "@P28":
+				if len(calls[0])+len(calls[1]) != 0 || observed.customer != "" || observed.payment != "" {
+					t.Error("transport scenario made a dependency call or inherited payment state")
+				}
+				return
+			}
 			if observed.customer == "" || seen[observed.customer] {
 				t.Fatal("missing or reused customerId")
 			}
 			seen[observed.customer] = true
-			calls := observed.calls
 			if len(calls[0]) != 1 || len(calls[1]) != 1 {
 				t.Fatalf("customer calls = %d, bank calls = %d", len(calls[0]), len(calls[1]))
 			}
 			checkCalls(t, observed.customer, calls[0][0], calls[1][0])
-			if tag == "@P01" || tag == "@P02" {
+			if tag != "@P26" {
 				if observed.payment == "" || seen[observed.payment] {
 					t.Fatal("missing or reused paymentId")
 				}
 				seen[observed.payment] = true
-				var saved struct{ ID, CustomerID, Status string }
-				endpoint := os.Getenv("APP_URL") + "/payments/" + url.PathEscape(observed.payment)
-				if err := get(endpoint, os.Getenv("PLAYGROUND_TOKEN"), &saved); err != nil {
-					t.Fatal(err)
-				}
-				wantStatus := "AUTHORIZED"
-				if tag == "@P02" {
-					wantStatus = "DECLINED"
-				}
-				if saved.ID != observed.payment || saved.CustomerID != observed.customer || saved.Status != wantStatus {
-					t.Errorf("saved ID did not select the expected %s payment", wantStatus)
-				}
+				checkStoredPayment(t, tag, observed.payment, observed.customer)
 			}
 		})
+	}
+}
+
+type payment struct {
+	ID, CustomerID, Status, Description, Currency string
+	Amount                                        int64
+}
+
+func checkStoredPayment(t *testing.T, tag, id, customer string) {
+	t.Helper()
+	base, token := os.Getenv("APP_URL")+"/payments", os.Getenv("PLAYGROUND_TOKEN")
+	endpoint := base + "/" + url.PathEscape(id)
+	if tag == "@P20" {
+		var failure struct{ Code string }
+		if err := get(endpoint, token, http.StatusNotFound, &failure); err != nil {
+			t.Fatal(err)
+		}
+		if failure.Code != "PAYMENT_NOT_FOUND" {
+			t.Error("expected the deleted payment to be absent")
+		}
+		return
+	}
+	want := payment{ID: id, CustomerID: customer, Status: "AUTHORIZED", Amount: 1250, Currency: "BRL"}
+	switch tag {
+	case "@P02":
+		want.Status = "DECLINED"
+	case "@P18":
+		want.Description = "Order 714"
+	case "@P19":
+		want.Status = "REFUNDED"
+	}
+	var saved payment
+	if err := get(endpoint, token, http.StatusOK, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved != want {
+		t.Errorf("stored payment does not match the expected %s record", want.Status)
+	}
+	if tag == "@P08" || tag == "@P09" || tag == "@P17" {
+		// Replay or conflict must not create a second record for the customer.
+		var entries []payment
+		if err := get(base+"?customerId="+url.QueryEscape(customer), token, http.StatusOK, &entries); err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 1 || entries[0] != want {
+			t.Error("expected exactly the original payment for this customer")
+		}
 	}
 }
 
@@ -113,7 +160,7 @@ func (o *observation) record(ctx context.Context, _ *godog.Scenario, _ error) (c
 	for i, base := range o.providers {
 		var journal struct{ Requests []event }
 		endpoint := base + "/__admin/requests"
-		if err := get(endpoint, "", &journal); err != nil {
+		if err := get(endpoint, "", http.StatusOK, &journal); err != nil {
 			return ctx, err
 		}
 		for _, e := range journal.Requests {
@@ -172,7 +219,7 @@ func snapshot(t *testing.T, providers ...string) map[string]bool {
 		for _, kind := range []string{"mappings", "requests"} {
 			endpoint := base + "/__admin/" + kind
 			var result map[string]json.RawMessage
-			if err := get(endpoint, "", &result); err != nil {
+			if err := get(endpoint, "", http.StatusOK, &result); err != nil {
 				t.Fatal(err)
 			}
 			var entries []struct{ ID string }
@@ -187,7 +234,7 @@ func snapshot(t *testing.T, providers ...string) map[string]bool {
 	return ids
 }
 
-func get(endpoint, token string, out any) error {
+func get(endpoint, token string, wantStatus int, out any) error {
 	client := http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -202,8 +249,8 @@ func get(endpoint, token string, out any) error {
 		return err
 	}
 	defer res.Body.Close()
-	if res.StatusCode != 200 {
-		return fmt.Errorf("independent GET %s: status %d", req.URL.Path, res.StatusCode)
+	if res.StatusCode != wantStatus {
+		return fmt.Errorf("independent GET %s: expected status %d, got %d", req.URL.Path, wantStatus, res.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out)
 }
