@@ -14,7 +14,7 @@ A última asserção conta as chamadas ao banco independentemente da resposta.
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/56413348d0a7b9f75087ce7945189a697b195071),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/ab925306332bd6f4e729c81d9b45c8b8db363e99),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Usa portas locais temporárias e remove os
 recursos do próprio projeto Compose ao terminar.
@@ -38,20 +38,21 @@ export PLAYGROUND_TOKEN=local-example
 go test -count=1 -race -v -tags=acceptance ./acceptance
 ```
 
-O [teste](../../acceptance/authorization_test.go) executa P01 duas vezes e P02 uma vez.
-Um GET independente confere cada ID salvo e a decisão persistida,
-`AUTHORIZED` ou `DECLINED`. O teste consulta os registros dos dois mocks para
-verificar cliente, valor e ID de correlação. Em seguida, P26 deve indicar em
+O [teste](../../acceptance/authorization_test.go) executa P01 duas vezes e cobre
+P02, P08–P09, P16–P24, P26 e P28. Requisições GET independentes verificam
+decisões persistidas, atualizações, estornos, exclusões e ausência de duplicatas.
+Os registros dos dois mocks permitem conferir cliente, valor, ID de correlação
+e contagem de chamadas. Cenários de transporte devem manter ambos os registros
+inalterados. P26 deve indicar em
 `$.amount` o valor esperado de 1251 e o recebido de 1250. Cada execução remove
 apenas os mapeamentos criados por ela e os registros das respectivas chamadas,
 inclusive em caso de falha.
 
 Use `httpclient.New()` e `httpmock.New()` dos pacotes `httpclient` e `httpmock`
 do módulo com o [exemplo de suíte](design.md#standalone). Veja os [formatos de
-requisição](resources.md#formats) aceitos. O cliente limita as respostas
-a 1 MiB e não segue redirecionamentos. Use [asserções](assertions.md) para
-corpos JSON e campos individuais de JSON ou XML. P01, P02 e P25–P27 rodam
-em testes. Os demais cenários continuam como propostas.
+requisição](resources.md#formats) aceitos. Consulte o [guia do cliente HTTP](http-client.md)
+para respostas nomeadas, redirecionamentos e [asserções](assertions.md).
+P03–P07 e P10–P15 continuam como propostas.
 
 <a id="contract"></a>
 ## O que o Playground precisa oferecer
@@ -70,7 +71,7 @@ de mocks isolados. Ative o envio de notificações só em P14–P15.
 | [Resiliência](../../acceptance/features/resilience.feature) | P10 recuperar na segunda tentativa, P11 parar após duas consultas, P12 esgotar o prazo do banco, P13 rejeitar JSON malformado | [Tratamento de falhas](https://github.com/stepport/stepport-playground/issues/7) |
 | [Notificações](../../acceptance/features/notifications.feature) | P14 notificar após autorização, P15 observar ausência de notificações após recusa | [Envio assíncrono](https://github.com/stepport/stepport-playground/issues/7) |
 | [Ciclo de vida](../../acceptance/features/lifecycle.feature) | P16 consultar por ID, P17 filtrar por status repetido, P18 persistir alteração, P19 impedir segundo estorno, P20 excluir e confirmar ausência | [Operações sobre o recurso](https://github.com/stepport/stepport-playground/issues/6) |
-| [Transporte](../../acceptance/features/transport.feature) | P21 enviar e receber um cookie, P22 inspecionar redirecionamento, P23 segui-lo até o health check, P24 preservar texto XML | [Rotas exclusivas para testes](https://github.com/stepport/stepport-playground/issues/6) |
+| [Transporte](../../acceptance/features/transport.feature) | P21 enviar e receber um cookie, P22 inspecionar redirecionamento, P23 segui-lo até o health check, P24 preservar texto XML, P28 retomar uma resposta e conferir seu tempo | [Rotas exclusivas para testes](https://github.com/stepport/stepport-playground/issues/6) |
 | [Diagnósticos](../../acceptance/features/diagnostics.feature) | P25 falhar antes do envio, P26 localizar divergência, P27 ocultar token | P25 e P27 usam um servidor local. P26 usa a [criação de pagamento](https://github.com/stepport/stepport-playground/issues/4). |
 
 Uma recusa cria um registro de pagamento, por isso P02 espera 201 com `DECLINED`.

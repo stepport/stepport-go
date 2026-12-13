@@ -10,7 +10,8 @@ And the HTTP response field "$.status" should equal "AUTHORIZED"
 And I save the HTTP response field "$.id" as "paymentId"
 ```
 
-O step de corpo aceita expectativas em JSON e YAML. Por padrão, os objetos
+Para [corpos de resposta](http-client.md#response), o step aceita fixtures em JSON,
+YAML, XML e texto. JSON e YAML seguem as regras abaixo. Por padrão, os objetos
 devem ter as mesmas chaves, a ordem dos arrays importa e os tipos devem
 coincidir. A comparação usa o valor decimal exato, então `1` é igual a `1.00`
 e difere de `"1"`. A falha indica a primeira diferença na ordem das chaves
