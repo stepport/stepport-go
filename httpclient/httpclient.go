@@ -147,7 +147,7 @@ func (cfg config) validate() error {
 	}
 	seen := make(map[string]bool)
 	for key := range cfg.Headers {
-		if !validHeader(key) {
+		if !httpconfig.HeaderName(key) {
 			return errors.New("invalid or transport-managed HTTP header name")
 		}
 		name := http.CanonicalHeaderKey(key)
@@ -279,7 +279,7 @@ func checkEmpty(ctx context.Context, _ stepport.Arguments) error {
 
 func checkHeader(ctx context.Context, args stepport.Arguments) error {
 	last := ctx.Value(stateKey{}).(*state).last
-	if !headerName.MatchString(args.Values[0]) {
+	if !httpconfig.Token(args.Values[0]) {
 		return errors.New("invalid HTTP response header name")
 	}
 	return checkValue(ctx, args, "header", last.header.Values(args.Values[0]))
