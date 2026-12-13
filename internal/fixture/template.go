@@ -5,19 +5,26 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 )
+
+var simpleKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
+
+// Literal marks a resolved template in an expectation. None of its strings
+// may be interpreted as matcher expressions, even in nested containers.
+type Literal struct{ Value any }
 
 // Lookup returns data, never another template.
 type Lookup func(string) (any, error)
 
 // Render builds a fresh tree. Each occurrence resolves once in stable key order.
 func Render(value any, lookup Lookup) (any, error) {
-	return render(value, lookup, 0)
+	return render(value, lookup, 0, false)
 }
 
-func render(value any, lookup Lookup, depth int) (any, error) {
+func render(value any, lookup Lookup, depth int, expectation bool) (any, error) {
 	if depth > maxDocumentDepth {
 		return nil, fmt.Errorf("cyclic template or nesting exceeds %d", maxDocumentDepth)
 	}
@@ -35,7 +42,7 @@ func render(value any, lookup Lookup, depth int) (any, error) {
 			if _, exists := result[name]; exists {
 				return nil, errors.New("duplicate object key after template resolution")
 			}
-			result[name], err = render(v[key], lookup, depth+1)
+			result[name], err = render(v[key], lookup, depth+1, expectation)
 			if err != nil {
 				if simpleKey.MatchString(key) {
 					return nil, fmt.Errorf("field %q: %w", key, err)
@@ -47,7 +54,7 @@ func render(value any, lookup Lookup, depth int) (any, error) {
 	case []any:
 		result := make([]any, len(v))
 		for i, item := range v {
-			resolved, err := render(item, lookup, depth+1)
+			resolved, err := render(item, lookup, depth+1, expectation)
 			if err != nil {
 				return nil, fmt.Errorf("index %d: %w", i, err)
 			}
@@ -55,6 +62,10 @@ func render(value any, lookup Lookup, depth int) (any, error) {
 		}
 		return result, nil
 	case string:
+		if expectation && strings.Contains(v, "${") {
+			result, err := render(v, lookup, depth, false)
+			return Literal{result}, err
+		}
 		if rest, ok := strings.CutPrefix(v, "${"); ok {
 			if ref, tail, found := strings.Cut(rest, "}"); found && tail == "" {
 				return lookup(ref)
