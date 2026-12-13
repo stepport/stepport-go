@@ -1,6 +1,7 @@
 package stepport
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -15,12 +16,11 @@ import (
 
 func readVectors(t *testing.T, filename string, dest any) {
 	t.Helper()
-	f, err := os.Open(filepath.Join("spec", filename))
+	data, err := os.ReadFile(filepath.Join("spec", filename))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
-	dec := json.NewDecoder(f)
+	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	dec.UseNumber()
 	if err := dec.Decode(dest); err != nil {

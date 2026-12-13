@@ -72,7 +72,7 @@ func TestHTTPTransport(t *testing.T) {
 			w.Header().Add("X-Value", "other")
 			http.SetCookie(w, &http.Cookie{Name: "session", Value: secret})
 			w.Header().Set("X-Private", secret)
-			io.WriteString(w, " ")
+			writeResponse(t, w, " ")
 		default:
 			t.Error("unexpected route")
 			w.WriteHeader(http.StatusNotFound)

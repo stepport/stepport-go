@@ -151,7 +151,7 @@ func TestWireWaitOnlyRetriesJournalReads(t *testing.T) {
 			http.Error(w, "PRIVATE", http.StatusServiceUnavailable)
 			return
 		}
-		fmt.Fprint(w, `{"requests":[{"id":"11111111-1111-4111-8111-111111111111","stubMapping":{"id":"mine"}}]}`)
+		writeAdminResponse(t, w, `{"requests":[{"id":"11111111-1111-4111-8111-111111111111","stubMapping":{"id":"mine"}}]}`)
 	}))
 	defer srv.Close()
 	stub := wireStub{server: wiremock(srv.URL), ids: []string{"mine"}}
@@ -182,7 +182,7 @@ func TestWireTransientJournalErrors(t *testing.T) {
 				w.Header().Set("Content-Length", "512")
 			}
 			w.WriteHeader(tc.status)
-			fmt.Fprint(w, "PRIVATE")
+			writeAdminResponse(t, w, "PRIVATE")
 		}))
 		var journal any
 		err := wiremock(srv.URL).admin(t.Context(), tc.method, "requests", nil, &journal)

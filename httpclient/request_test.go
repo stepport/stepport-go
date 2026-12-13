@@ -33,7 +33,7 @@ func TestRequestResources(t *testing.T) {
 			r.Header.Get("Content-Type"), string(body), r.Header.Get("X-Limit"), r.Header.Get("X-Flag"),
 		})
 		mu.Unlock()
-		io.WriteString(w, `{"id":9007199254740993}`)
+		writeResponse(t, w, `{"id":9007199254740993}`)
 	}))
 	defer server.Close()
 

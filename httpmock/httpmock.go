@@ -138,7 +138,7 @@ func (c catalogue) resolve(sc *stepport.Scenario, src source, args stepport.Argu
 		var err error
 		doc, err = fixture.Document(args.DocString.MediaType, []byte(args.DocString.Content))
 		if err != nil {
-			return d, fmt.Errorf("Doc String: %w", err)
+			return d, fmt.Errorf("parse Doc String: %w", err)
 		}
 	}
 	if src == inlineDefinition {

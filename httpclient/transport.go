@@ -178,7 +178,7 @@ func (c client) execute(ctx context.Context, args stepport.Arguments, withBody b
 	if err != nil {
 		return transportError(label, "send request", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(res.Body, maxResponseBytes+1))
 	elapsed := time.Since(started)
 	if err != nil {

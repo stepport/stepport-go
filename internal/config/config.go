@@ -41,7 +41,7 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	d := yaml.NewDecoder(file)
 	var doc yaml.Node
 	if err := d.Decode(&doc); err != nil {

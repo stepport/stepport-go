@@ -33,7 +33,7 @@ func (s *Scenario) Inline(args Arguments) (Resource, error) {
 	if doc := args.DocString; doc != nil {
 		format, value, err := fixture.Parse(doc.MediaType, []byte(doc.Content), s.lookup)
 		if err != nil {
-			return Resource{}, s.protect(fmt.Errorf("Doc String: %w", err))
+			return Resource{}, s.protect(fmt.Errorf("parse Doc String: %w", err))
 		}
 		return Resource{format, value}, nil
 	}
@@ -43,7 +43,7 @@ func (s *Scenario) Inline(args Arguments) (Resource, error) {
 	}
 	value, err := s.Render(rows)
 	if err != nil {
-		return Resource{}, fmt.Errorf("Data Table: %w", err)
+		return Resource{}, fmt.Errorf("render Data Table: %w", err)
 	}
 	return Resource{"table", value}, nil
 }
@@ -52,28 +52,28 @@ func (s *Scenario) Inline(args Arguments) (Resource, error) {
 // must not invoke functions or consume random values in an earlier row.
 func tableRows(t *godog.Table) ([]any, error) {
 	if len(t.Rows) < 2 || t.Rows[0] == nil || len(t.Rows[0].Cells) == 0 {
-		return nil, errors.New("Data Table requires headers and at least one data row")
+		return nil, errors.New("expected a Data Table with headers and at least one data row")
 	}
 	seen := map[string]bool{}
 	headers := t.Rows[0].Cells
 	for i, cell := range headers {
 		if cell == nil || strings.TrimSpace(cell.Value) == "" || strings.Contains(cell.Value, "$") {
-			return nil, fmt.Errorf("Data Table column %d: expected a nonempty, literal header", i+1)
+			return nil, fmt.Errorf("invalid Data Table column %d: expected a nonempty, literal header", i+1)
 		}
 		if seen[cell.Value] {
-			return nil, fmt.Errorf("Data Table column %d: duplicate header", i+1)
+			return nil, fmt.Errorf("invalid Data Table column %d: duplicate header", i+1)
 		}
 		seen[cell.Value] = true
 	}
 	rows := make([]any, 0, len(t.Rows)-1)
 	for index, row := range t.Rows[1:] {
 		if row == nil || len(row.Cells) != len(headers) {
-			return nil, fmt.Errorf("Data Table row %d: expected %d cells", index+2, len(headers))
+			return nil, fmt.Errorf("invalid Data Table row %d: expected %d cells", index+2, len(headers))
 		}
 		fields := make(map[string]any, len(headers))
 		for i, cell := range row.Cells {
 			if cell == nil {
-				return nil, fmt.Errorf("Data Table row %d, column %d: missing cell", index+2, i+1)
+				return nil, fmt.Errorf("invalid Data Table row %d, column %d: missing cell", index+2, i+1)
 			}
 			fields[headers[i].Value] = cell.Value
 		}
