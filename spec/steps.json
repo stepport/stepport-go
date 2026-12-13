@@ -1,5 +1,8 @@
 [
   {"id": "context.uuid", "pattern": "I generate a UUID as {string}"},
+  {"id": "httpclient.name", "pattern": "I name the next HTTP request {string}"},
+  {"id": "httpclient.select", "pattern": "I select the HTTP response for {string}"},
+  {"id": "httpclient.elapsed", "pattern": "the HTTP response time should be within {string}"},
   {"id": "httpclient.headers", "pattern": "I set the HTTP request headers", "argument": "table", "columns": ["name", "value"]},
   {"id": "httpclient.removeHeader", "pattern": "I remove the HTTP request header {string}"},
   {"id": "httpclient.query", "pattern": "I set the HTTP request query parameters", "argument": "table", "columns": ["name", "value"]},

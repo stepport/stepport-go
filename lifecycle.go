@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/cucumber/godog"
 	"github.com/stepport/stepport-go/internal/pattern"
+	"github.com/stepport/stepport-go/internal/redact"
 )
 
 type scenarioKey struct{}
@@ -82,7 +84,13 @@ func (s *Suite) Register(sc *godog.ScenarioContext) {
 			err := d.invoke(ctx, step)
 			if err != nil {
 				state, _ := FromContext(setupContext)
-				return state.protect(fmt.Errorf("%s: %w", d.ID, err))
+				// A step ending in a credential name can look like a header.
+				// Delimit its ID so redaction still checks the actual message.
+				label := d.ID
+				if redact.SensitiveKey(label[strings.LastIndexByte(label, '.')+1:]) {
+					label = "[" + label + "]"
+				}
+				return state.protect(fmt.Errorf("%s: %w", label, err))
 			}
 			return ctx.Err()
 		})

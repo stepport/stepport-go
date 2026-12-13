@@ -1,19 +1,16 @@
-// Package httpclient provides StepPort steps for requests to named endpoints.
+// Package httpclient provides StepPort steps for HTTP requests and response checks.
 package httpclient
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/stepport/stepport-go"
-	"github.com/stepport/stepport-go/internal/fixture"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
 
@@ -25,32 +22,37 @@ type extension struct{}
 func (extension) Name() string { return "httpclient" }
 
 type endpoint struct {
-	Method string
-	Path   string `stepport:"template"`
+	Method          string
+	Path            string `stepport:"template"`
+	FollowRedirects *bool  `yaml:"followRedirects"`
+	Timeout         time.Duration
 }
 
 type config struct {
-	BaseURL   string `yaml:"baseURL"`
-	Timeout   time.Duration
-	Headers   map[string]string `stepport:"template"`
-	Endpoints map[string]endpoint
+	BaseURL         string `yaml:"baseURL"`
+	Timeout         time.Duration
+	FollowRedirects bool              `yaml:"followRedirects"`
+	Headers         map[string]string `stepport:"template"`
+	Endpoints       map[string]endpoint
 }
 
 type client struct {
-	cfg  config
-	http *http.Client
+	cfg config
 }
 
 type stateKey struct{}
 
 type state struct {
-	headers map[string]string
-	last    response
+	pending requestOptions
+	history
+	last response
 }
 
 type response struct {
-	status int
-	body   []byte
+	status  int
+	body    []byte
+	header  http.Header
+	elapsed time.Duration
 }
 
 func (extension) Register(r *stepport.Registry) error {
@@ -61,10 +63,7 @@ func (extension) Register(r *stepport.Registry) error {
 	if err := cfg.validate(); err != nil {
 		return err
 	}
-	c := client{cfg: cfg, http: &http.Client{
-		Timeout:       cfg.Timeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}
+	c := client{cfg: cfg}
 	r.Before(func(ctx context.Context) (context.Context, error) {
 		return context.WithValue(ctx, stateKey{}, &state{}), nil
 	})
@@ -73,20 +72,60 @@ func (extension) Register(r *stepport.Registry) error {
 		Usage: "Set headers for the next request with a name and value table.", Example: "I set the HTTP request headers",
 	}, setHeaders)
 	r.Step(stepport.Step{
+		ID: "httpclient.name", Pattern: "I name the next HTTP request {string}",
+		Usage: "Assign a unique name to the next request.", Example: `I name the next HTTP request "health"`,
+	}, nameRequest)
+	r.Step(stepport.Step{
+		ID: "httpclient.removeHeader", Pattern: "I remove the HTTP request header {string}",
+		Usage: "Omit a default header on the next send.", Example: `I remove the HTTP request header "Authorization"`,
+	}, removeHeader)
+	r.Step(stepport.Step{
+		ID: "httpclient.query", Pattern: "I set the HTTP request query parameters",
+		Usage: "Supply one or more values per key on the next send.", Example: `I set the HTTP request query parameters`,
+	}, setQuery)
+	r.Step(stepport.Step{
+		ID: "httpclient.cookies", Pattern: "I set the HTTP request cookies",
+		Usage: "Supply a name and value table of request cookies.", Example: `I set the HTTP request cookies`,
+	}, setCookies)
+	r.Step(stepport.Step{
+		ID: "httpclient.send", Pattern: "I send an HTTP request to {string}",
+		Usage: "Send a request without a body to an endpoint or method and URL.", Example: `I send an HTTP request to "GET /health"`,
+	}, c.sendEmpty)
+	r.Step(stepport.Step{
+		ID: "httpclient.select", Pattern: "I select the HTTP response for {string}",
+		Usage: "Select a completed request by its scenario-local name.", Example: `I select the HTTP response for "health"`,
+	}, selectResponse)
+	r.Step(stepport.Step{
+		ID: "httpclient.elapsed", Pattern: "the HTTP response time should be within {string}",
+		Usage: "Check total time through reading the selected response.", Example: `the HTTP response time should be within "5s"`,
+	}, checkElapsed)
+	r.Step(stepport.Step{
+		ID: "httpclient.header", Pattern: "the HTTP response header {string} should equal {string}",
+		Usage: "Compare a single response header value.", Example: `the HTTP response header "Location" should equal "/health"`,
+	}, checkHeader)
+	r.Step(stepport.Step{
+		ID: "httpclient.cookie", Pattern: "the HTTP response cookie {string} should equal {string}",
+		Usage: "Compare a single response cookie value.", Example: `the HTTP response cookie "locale" should equal "pt-BR"`,
+	}, checkCookie)
+	r.Step(stepport.Step{
+		ID: "httpclient.empty", Pattern: "the HTTP response body should be empty",
+		Usage: "Require a zero-byte response body.", Example: `the HTTP response body should be empty`,
+	}, checkEmpty)
+	r.Step(stepport.Step{
 		ID: "httpclient.sendFile", Pattern: "I send an HTTP request to {string} using {string}",
-		Usage: "Send a fixture to a named endpoint.", Example: `I send an HTTP request to "create-payment" using "requests/payment.json"`,
+		Usage: "Send a fixture to an endpoint or method and URL.", Example: `I send an HTTP request to "create-payment" using "requests/payment.json"`,
 	}, c.send)
 	r.Step(stepport.Step{
 		ID: "httpclient.sendInline", Pattern: "I send an HTTP request to {string} with body",
-		Usage: "Send a Doc String with a media type to a named endpoint.", Example: `I send an HTTP request to "create-payment" with body`,
+		Usage: "Send a typed Doc String to an endpoint or method and URL.", Example: `I send an HTTP request to "create-payment" with body`,
 	}, c.send)
 	r.Step(stepport.Step{
 		ID: "httpclient.status", Pattern: "the HTTP response status should be {int}",
-		Usage: "Check the latest HTTP status.", Example: "the HTTP response status should be 201",
+		Usage: "Check the selected HTTP status.", Example: "the HTTP response status should be 201",
 	}, status)
 	r.Step(stepport.Step{
 		ID: "httpclient.body", Pattern: "the HTTP response body should match {string}",
-		Usage: "Compare the latest JSON response with a JSON or YAML fixture.", Example: `the HTTP response body should match "responses/payment-created.json"`,
+		Usage: "Compare the selected structured or text response with a fixture.", Example: `the HTTP response body should match "responses/payment-created.json"`,
 	}, match)
 	r.Step(stepport.Step{
 		ID: "httpclient.field", Pattern: "the HTTP response field {string} should equal {string}",
@@ -118,6 +157,9 @@ func (cfg config) validate() error {
 		seen[name] = true
 	}
 	for name, ep := range cfg.Endpoints {
+		if ep.Timeout < 0 {
+			return fmt.Errorf("endpoints.%s.timeout must not be negative", name)
+		}
 		if !httpconfig.Path(ep.Path) {
 			return fmt.Errorf("endpoints.%s.path must start with a single / and contain no query or fragment", name)
 		}
@@ -125,54 +167,6 @@ func (cfg config) validate() error {
 			return fmt.Errorf("endpoints.%s: invalid HTTP method or path", name)
 		}
 	}
-	return nil
-}
-
-const maxResponseBytes = 1 << 20
-
-func (c client) send(ctx context.Context, args stepport.Arguments) error {
-	s := ctx.Value(stateKey{}).(*state)
-	headers := s.headers
-	*s = state{}
-	name := args.Values[0]
-	ep, ok := c.cfg.Endpoints[name]
-	if !ok {
-		return fmt.Errorf("unknown HTTP endpoint %q", name)
-	}
-	sc, _ := stepport.FromContext(ctx)
-	path, err := sc.Interpolate(ep.Path)
-	if err != nil {
-		return fmt.Errorf("endpoints.%s.path: %w", name, err)
-	}
-	if !httpconfig.Path(path) {
-		return fmt.Errorf("invalid resolved path for %q", name)
-	}
-	body, mediaType, err := requestBody(sc, args)
-	if err != nil {
-		return err
-	}
-	target := strings.TrimRight(c.cfg.BaseURL, "/") + path
-	req, err := http.NewRequestWithContext(ctx, ep.Method, target, bytes.NewReader(body))
-	if err != nil {
-		return fmt.Errorf("invalid request to %q", name)
-	}
-	req.Header.Set("Content-Type", mediaType)
-	if err := applyHeaders(sc, req.Header, c.cfg.Headers, headers); err != nil {
-		return err
-	}
-	res, err := c.http.Do(req)
-	if err != nil {
-		return transportError(name, "send request", err)
-	}
-	defer res.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxResponseBytes+1))
-	if err != nil {
-		return transportError(name, "read response", err)
-	}
-	if len(data) > maxResponseBytes {
-		return fmt.Errorf("HTTP response from %q exceeds %d bytes", name, maxResponseBytes)
-	}
-	s.last = response{status: res.StatusCode, body: data}
 	return nil
 }
 
@@ -211,32 +205,11 @@ func responseBody(ctx context.Context) ([]byte, error) {
 	return last.body, nil
 }
 
-func responseJSON(ctx context.Context) (any, error) {
-	body, err := responseBody(ctx)
-	if err != nil {
-		return nil, err
-	}
-	value, err := fixture.Decode(body)
-	if err != nil {
-		return nil, fmt.Errorf("invalid HTTP response JSON: %w", err)
-	}
-	return value, nil
-}
-
-func match(ctx context.Context, args stepport.Arguments) error {
-	actual, err := responseJSON(ctx)
-	if err != nil {
-		return err
-	}
-	sc, _ := stepport.FromContext(ctx)
-	return sc.MatchFixture(args.Values[0], actual)
-}
-
 func responseField(ctx context.Context, path string) (any, error) {
 	var values []any
 	switch {
 	case strings.HasPrefix(path, "$"):
-		value, err := responseJSON(ctx)
+		value, err := structuredResponse(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -291,4 +264,53 @@ func save(ctx context.Context, args stepport.Arguments) error {
 	}
 	sc, _ := stepport.FromContext(ctx)
 	return sc.Set(args.Values[1], item)
+}
+
+func checkEmpty(ctx context.Context, _ stepport.Arguments) error {
+	body, err := responseBody(ctx)
+	if err != nil {
+		return err
+	}
+	if len(body) != 0 {
+		return fmt.Errorf("expected an empty HTTP response body, size in bytes was %d", len(body))
+	}
+	return nil
+}
+
+func checkHeader(ctx context.Context, args stepport.Arguments) error {
+	last := ctx.Value(stateKey{}).(*state).last
+	if !headerName.MatchString(args.Values[0]) {
+		return errors.New("invalid HTTP response header name")
+	}
+	return checkValue(ctx, args, "header", last.header.Values(args.Values[0]))
+}
+
+func checkCookie(ctx context.Context, args stepport.Arguments) error {
+	last := ctx.Value(stateKey{}).(*state).last
+	res := &http.Response{Header: last.header}
+	var values []string
+	for _, cookie := range res.Cookies() {
+		if cookie.Name == args.Values[0] {
+			values = append(values, cookie.Value)
+		}
+	}
+	return checkValue(ctx, args, "cookie", values)
+}
+
+func checkValue(ctx context.Context, args stepport.Arguments, kind string, values []string) error {
+	if ctx.Value(stateKey{}).(*state).last.status == 0 {
+		return errors.New("no HTTP response in this scenario")
+	}
+	if len(values) != 1 {
+		return fmt.Errorf("HTTP response %s %q: expected one value, got %d", kind, args.Values[0], len(values))
+	}
+	sc, _ := stepport.FromContext(ctx)
+	want, err := sc.Interpolate(args.Values[1])
+	if err != nil {
+		return err
+	}
+	if values[0] != want {
+		return fmt.Errorf("HTTP response %s %q: value mismatch", kind, args.Values[0])
+	}
+	return nil
 }

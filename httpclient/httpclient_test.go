@@ -27,7 +27,7 @@ func TestConfiguration(t *testing.T) {
 		{"http://example.test", "POST", "//other.test/items"},
 		{"http://example.test", "POST", "https://other.test/items"},
 	} {
-		cfg := config{Timeout: 1, BaseURL: tc.base, Endpoints: map[string]endpoint{"list": {tc.method, tc.path}}}
+		cfg := config{Timeout: 1, BaseURL: tc.base, Endpoints: map[string]endpoint{"list": {Method: tc.method, Path: tc.path}}}
 		if err := cfg.validate(); err == nil || strings.Contains(err.Error(), "secret") {
 			t.Errorf("invalid or unsafe result for %q %q: %v", tc.method, tc.path, err)
 		}
