@@ -146,7 +146,8 @@ func quotedMember(s string) (name, rest string, ok bool) {
 			}
 			return v.(string), s[i+1:], true
 		}
-		if c == '\\' {
+		switch c {
+		case '\\':
 			i++
 			if i == len(s) {
 				return "", "", false
@@ -158,7 +159,7 @@ func quotedMember(s string) (name, rest string, ok bool) {
 			if c != '\'' {
 				buf = append(buf, '\\')
 			}
-		} else if c == '"' {
+		case '"':
 			buf = append(buf, '\\')
 		}
 		buf = append(buf, c)

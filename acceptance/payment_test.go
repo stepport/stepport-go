@@ -3,8 +3,10 @@ package acceptance_test
 import (
 	"encoding/json"
 	"os"
+	"regexp"
 	"testing"
 
+	"github.com/cucumber/godog"
 	"github.com/stepport/stepport-go"
 	"github.com/stepport/stepport-go/httpclient"
 	"github.com/stepport/stepport-go/httpmock"
@@ -18,6 +20,42 @@ func configuredSuite(path string) *stepport.Suite {
 	suite := stepport.New(stepport.WithConfig(path))
 	suite.Use(httpclient.New(), httpmock.New())
 	return suite
+}
+
+// The Compose runner compares these subtests with completed scenario tests.
+// Derive the expected stage from inherited tags, independently of Go's -run filter.
+func TestPaymentInventory(t *testing.T) {
+	features, err := godog.TestSuite{Options: &godog.Options{Paths: []string{"features"}}}.RetrieveFeatures()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := regexp.MustCompile(`^@P[0-9]{2}$`)
+	seen := make(map[string]string)
+	for _, feature := range features {
+		for _, scenario := range feature.Pickles {
+			stage, tag := "base", ""
+			for _, candidate := range scenario.Tags {
+				if candidate.Name == "@needs-notifications" {
+					stage = "notifications"
+				}
+				if id.MatchString(candidate.Name) {
+					if tag != "" {
+						t.Fatalf("%q has multiple @Pnn tags", scenario.Name)
+					}
+					tag = candidate.Name
+				}
+			}
+			if tag == "" {
+				t.Fatalf("%q has no @Pnn tag", scenario.Name)
+			}
+			t.Run(stage+"/"+tag, func(t *testing.T) {
+				if other, ok := seen[tag]; ok {
+					t.Errorf("%s identifies both %q and %q", tag, other, scenario.Name)
+				}
+				seen[tag] = scenario.Name
+			})
+		}
+	}
 }
 
 // Check the real catalogue and configuration without starting any services.

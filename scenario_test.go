@@ -14,11 +14,10 @@ import (
 )
 
 func TestScenarioVectors(t *testing.T) {
-	file, err := os.Open("spec/context.json")
+	data, err := os.ReadFile("spec/context.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer file.Close()
 	var vectors struct {
 		Values  map[string]any
 		Lookups []struct {
@@ -27,7 +26,7 @@ func TestScenarioVectors(t *testing.T) {
 			Error    string
 		}
 	}
-	dec := json.NewDecoder(file)
+	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	if err := dec.Decode(&vectors); err != nil {
 		t.Fatal(err)

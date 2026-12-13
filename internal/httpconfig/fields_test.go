@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -27,6 +29,35 @@ func TestRequestPath(t *testing.T) {
 			t.Errorf("accepted %q", input)
 		}
 	}
+}
+
+func FuzzRequestPath(f *testing.F) {
+	for _, id := range []string{"", ".", "..", "a/b?c#d", "%2F", "€ + 1", "${other}", "\r\n"} {
+		f.Add(id)
+	}
+	f.Fuzz(func(t *testing.T, id string) {
+		if len(id) > 4096 {
+			return
+		}
+		path, err := RequestPath(func(string) (string, error) { return id, nil }, "/payments/${id}/refund")
+		if id == "" || id == "." || id == ".." {
+			if err == nil {
+				t.Fatalf("accepted invalid segment %q", id)
+			}
+			return
+		}
+		// Split the wire path before unescaping. An embedded slash belongs
+		// to the ID and must never introduce another route segment.
+		parts := strings.Split(path, "/")
+		if err != nil || len(parts) != 4 || parts[0] != "" || parts[1] != "payments" ||
+			parts[3] != "refund" || strings.ContainsAny(path, "?#\r\n") {
+			t.Fatalf("payment route changed: %q, %v", path, err)
+		}
+		got, err := url.PathUnescape(parts[2])
+		if err != nil || got != id {
+			t.Fatalf("decoded ID = %q, %v, want %q", got, err, id)
+		}
+	})
 }
 
 func TestFields(t *testing.T) {

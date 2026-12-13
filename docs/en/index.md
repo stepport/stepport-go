@@ -2,8 +2,9 @@
 # StepPort Go
 
 StepPort Go runs Gherkin component tests with Godog. Try the
-[core guide](core.md) with Go 1.26. The example includes a typed extension
-and an existing Godog suite. No Docker environment is required.
+[core guide](core.md) with the latest Go 1.26 patch (at least 1.26.12 for
+the `net/http` security fixes). The example includes a typed extension and
+an existing Godog suite. No Docker environment is required.
 
 <a id="design"></a>
 ## Run an HTTP payment
@@ -16,6 +17,15 @@ to compare responses and save fields.
 See the [grammar](design.md) and [notification examples](http-mock.md#waiting)
 for asynchronous checks.
 
+<a id="compatibility"></a>
+## Check compatibility
+
+Pin the StepPort Go revision in your module. The API can change before
+v1.0.0. When upgrading, compare the exported Go API, [step patterns](../../spec/steps.json),
+YAML settings, fixture formats and matching rules. Run your existing features
+and [custom steps](core.md#existing) against the candidate. The Playground
+has its own version and the [acceptance runner](payments.md#run) pins its commit.
+
 <a id="checks"></a>
 ## Check a contribution
 
@@ -25,7 +35,7 @@ The Python virtual environment is only needed for the design checks.
 
 ```sh
 go vet ./...
-go test -race -cover ./...
+go test -race -shuffle=on -cover ./...
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'
@@ -33,8 +43,9 @@ python3 -m venv .venv
 python3 scripts/check_docs.py --base origin/main
 ```
 
-The scenario check parses Gherkin, expands backgrounds and checks step
-matching. Go tests run P25 and P27 locally. The separate acceptance job
-covers all 29 scenarios, including the expected failures.
-Follow the [contribution guide](../../CONTRIBUTING.md) and review both
-translations for meaning before submitting a pull request.
+The scenario check parses Gherkin, expands backgrounds and verifies step
+matching. Go tests require every registered example in a success scenario
+and check P25 and P27 locally. The [payment runner](payments.md#run) verifies
+the full corpus. Use the [contribution guide](../../CONTRIBUTING.md) for
+lint, vulnerability checks and fuzzing. Review both translations for meaning
+before submitting a pull request.

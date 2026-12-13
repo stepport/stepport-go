@@ -38,7 +38,7 @@ func registerChecks(r *stepport.Registry) {
 	}, noCallsFor)
 	r.Step(stepport.Step{
 		ID: "httpmock.count", Pattern: "the HTTP mock {string} should have been called {int} times",
-		Usage: "Check the exact number of requests served by the active mock.", Example: `the HTTP mock "get-customer" should have been called 2 times`,
+		Usage: "Check the exact number of requests served by the active mock.", Example: `the HTTP mock "customer-recovers" should have been called 2 times`,
 	}, func(ctx context.Context, args stepport.Arguments) error {
 		n, err := strconv.Atoi(args.Values[1])
 		if err != nil {
@@ -59,11 +59,11 @@ func registerChecks(r *stepport.Registry) {
 	}, inspectOne(checkField))
 	r.Step(stepport.Step{
 		ID: "httpmock.save", Pattern: "I save the HTTP mock {string} request field {string} as {string}",
-		Usage: "Save one JSONPath or XPath result from the only recorded request.", Example: `I save the HTTP mock "authorize-payment" request field "$.amount" as "amount"`,
+		Usage: "Save one JSONPath or XPath result from the only recorded request.", Example: `I save the HTTP mock "probe" request field "$.amount" as "capturedAmount"`,
 	}, inspectOne(saveField))
 	r.Step(stepport.Step{
 		ID: "httpmock.request", Pattern: "the HTTP mock {string} request should match {string}",
-		Usage: "Compare the only recorded request with a JSON or YAML fixture.", Example: `the HTTP mock "authorize-payment" request should match "requests/authorization.json"`,
+		Usage: "Compare the only recorded request with a JSON or YAML fixture.", Example: `the HTTP mock "probe" request should match "requests/bank-probe.yaml"`,
 	}, inspectOne(checkRequest))
 }
 

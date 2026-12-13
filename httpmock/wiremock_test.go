@@ -79,12 +79,12 @@ func TestWireSequence(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
-			fmt.Fprintf(w, `{"requests":[{"id":"00000000-0000-4000-8000-00000000000%d",
+			writeAdminResponse(t, w, fmt.Sprintf(`{"requests":[{"id":"00000000-0000-4000-8000-00000000000%d",
    "stubMapping":{"id":%q},
    "request":{"method":"POST","url":"/a%%2Fb?p=v&p=z+a",
     "headers":{"cookie":"c=1","x-trace":["abc","d"]},
     "bodyAsBase64":"eyJhIjoxfQ==","body":"ignored"}
-   }],"meta":{"total":1}}`, index, id)
+   }],"meta":{"total":1}}`, index, id))
 		case r.Method == "DELETE":
 			deleted = append(deleted, strings.TrimPrefix(r.URL.Path, "/base/__admin/"))
 		default:
@@ -154,7 +154,7 @@ func TestWireSequenceRollsBackAcceptedMappings(t *testing.T) {
 		case "DELETE /__admin/mappings/" + first:
 			deleted = true
 		case "GET /__admin/requests?matchingStub=" + first:
-			fmt.Fprint(w, `{"requests":[]}`)
+			writeAdminResponse(t, w, `{"requests":[]}`)
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 			w.WriteHeader(400)
@@ -210,7 +210,7 @@ func TestWireJournalRejectsPartialCounts(t *testing.T) {
         "stubMapping":{"id":"mine"},"request":{"method":"GET","url":"/?key=%SECRET"}}]}`,
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			fmt.Fprint(w, journal)
+			writeAdminResponse(t, w, journal)
 		}))
 		stub := wireStub{server: wiremock(srv.URL), ids: []string{"mine"}}
 		got, err := stub.calls(t.Context())

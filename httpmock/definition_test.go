@@ -126,7 +126,7 @@ func TestEnableValidatesBeforeInstalling(t *testing.T) {
 		case "DELETE":
 			removed.Add(1)
 		case "GET":
-			fmt.Fprint(w, `{"requests":[]}`)
+			writeAdminResponse(t, w, `{"requests":[]}`)
 		}
 	}))
 	defer srv.Close()

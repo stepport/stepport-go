@@ -39,6 +39,13 @@ func suite(t *testing.T, yaml string) *stepport.Suite {
 	return s
 }
 
+func writeAdminResponse(t *testing.T, w http.ResponseWriter, body string) {
+	t.Helper()
+	if _, err := fmt.Fprint(w, body); err != nil {
+		t.Errorf("write test admin response: %v", err)
+	}
+}
+
 func TestInvalidConfig(t *testing.T) {
 	t.Setenv("MOCK_URL", "http://localhost")
 	for _, tc := range []struct{ old, replacement, want string }{
@@ -113,7 +120,7 @@ Scenario: lookup
 					for i := range tc.calls {
 						calls = append(calls, fmt.Sprintf(`{"id":"%d%s","stubMapping":{"id":"%s"}}`, i, event[1:], id))
 					}
-					fmt.Fprintf(w, `{"requests":[%s]}`, strings.Join(calls, ","))
+					writeAdminResponse(t, w, fmt.Sprintf(`{"requests":[%s]}`, strings.Join(calls, ",")))
 				case "DELETE /__admin/mappings/" + id:
 					deleted = append(deleted, id)
 				case "DELETE /__admin/requests/0" + event[1:], "DELETE /__admin/requests/" + event:
@@ -164,7 +171,7 @@ func TestJournalCleanupRejectsUntrustedEvents(t *testing.T) {
 			switch r.Method + " " + r.URL.RequestURI() {
 			case "DELETE /__admin/mappings/mine":
 			case "GET /__admin/requests?matchingStub=mine":
-				fmt.Fprint(w, journal)
+				writeAdminResponse(t, w, journal)
 			default:
 				t.Errorf("unexpected deletion or lookup: %s %s", r.Method, r.URL)
 			}
@@ -185,7 +192,7 @@ func TestAdminRejectsRedirects(t *testing.T) {
 		}
 		w.Header().Set("Location", "/elsewhere")
 		w.WriteHeader(http.StatusTemporaryRedirect)
-		fmt.Fprint(w, "SECRET")
+		writeAdminResponse(t, w, "SECRET")
 	}))
 	defer srv.Close()
 	_, err := wiremock(srv.URL).enable(t.Context(), route{Method: "GET", Path: "/path"}, []reply{{Status: 200}})
@@ -211,7 +218,7 @@ func TestCleanupOnLostCreateResponse(t *testing.T) {
 		case "DELETE /__admin/mappings/" + created:
 			deleted = created
 		case "GET /__admin/requests?matchingStub=" + created:
-			fmt.Fprint(w, `{"requests":[]}`)
+			writeAdminResponse(t, w, `{"requests":[]}`)
 		default:
 			t.Errorf("unexpected operation: %s %s", r.Method, r.URL)
 		}

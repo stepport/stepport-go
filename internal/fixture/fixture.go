@@ -41,7 +41,7 @@ func read(root, name string) (string, []byte, error) {
 	if err != nil {
 		return "", nil, fmt.Errorf("open fixture %q: %w", name, err)
 	}
-	defer tree.Close()
+	defer func() { _ = tree.Close() }()
 	info, err := tree.Stat(name)
 	if err != nil {
 		return "", nil, fmt.Errorf("open fixture %q: %w", name, err)
@@ -53,7 +53,7 @@ func read(root, name string) (string, []byte, error) {
 	if err != nil {
 		return "", nil, fmt.Errorf("open fixture %q: %w", name, err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	data, err := io.ReadAll(io.LimitReader(file, maxSize+1))
 	if err != nil {
 		return "", nil, fmt.Errorf("read fixture %q: %w", name, err)

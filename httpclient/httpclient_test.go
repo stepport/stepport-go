@@ -49,6 +49,13 @@ func TestTransportErrors(t *testing.T) {
 	}
 }
 
+func writeResponse(t *testing.T, w http.ResponseWriter, body string) {
+	t.Helper()
+	if _, err := io.WriteString(w, body); err != nil {
+		t.Errorf("write test response: %v", err)
+	}
+}
+
 func TestRequests(t *testing.T) {
 	const secret = "sensitive-test-marker"
 	const reply = `{"id":9007199254740993,"note":null}`
@@ -64,19 +71,19 @@ func TestRequests(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/items":
 			w.WriteHeader(201)
-			io.WriteString(w, reply)
+			writeResponse(t, w, reply)
 		case "/api/list":
-			io.WriteString(w, `{"items":[`+reply+`,{"id":9007199254740992}],"status":"DECLINED","marker":"#{ignore}","token":73718246}`)
+			writeResponse(t, w, `{"items":[`+reply+`,{"id":9007199254740992}],"status":"DECLINED","marker":"#{ignore}","token":73718246}`)
 		case "/api/receipt":
 			w.Header().Set("Content-Type", "application/xml")
-			io.WriteString(w, `<receipt code="OK"><line>A &amp; B</line><line>ABC</line></receipt>`)
+			writeResponse(t, w, `<receipt code="OK"><line>A &amp; B</line><line>ABC</line></receipt>`)
 		case "/api/redirect":
-			http.Redirect(w, r, "/unexpected", 307)
+			http.Redirect(w, r, "/unexpected", http.StatusTemporaryRedirect)
 		case "/api/large":
-			io.WriteString(w, strings.Repeat("a", maxResponseBytes+1))
+			writeResponse(t, w, strings.Repeat("a", maxResponseBytes+1))
 		case "/api/denied":
 			w.WriteHeader(401)
-			io.WriteString(w, "private-body")
+			writeResponse(t, w, "private-body")
 		default:
 			t.Errorf("unexpected request to %s", r.URL.Path)
 		}

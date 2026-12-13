@@ -3,7 +3,6 @@ package httpclient
 import (
 	"bytes"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,7 +34,7 @@ func TestResponseBodies(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", tc.media)
-				io.WriteString(w, tc.body)
+				writeResponse(t, w, tc.body)
 			}))
 			defer server.Close()
 			dir := t.TempDir()

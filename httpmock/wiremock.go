@@ -280,7 +280,7 @@ func (w wiremock) admin(ctx context.Context, method, path string, body, target a
 		}
 		return fmt.Errorf("%s %s: %w", method, path, errNoResponse)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if method == http.MethodGet {
 			switch resp.StatusCode {

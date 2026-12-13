@@ -24,6 +24,13 @@ at the end.
 python3 scripts/run_payment.py
 ```
 
+The runner compares completed Go tests with the scenarios discovered by
+Godog. Each scenario must pass in its assigned stage, with one extra run of
+P01. A skipped test, missing scenario or unexpected repetition fails the run.
+For P25–P27, success means observing the [specified failure](../../spec/diagnostics.json).
+The tests check the failing step, diagnostic details and credential masking
+independently of the StepPort matchers.
+
 To fetch the same revision from a local clone, append `../stepport-playground`
 to the command. For existing services, skip the script and set the actual URLs
 and synthetic token below. Use dedicated instances with request journals
@@ -37,7 +44,7 @@ export APP_URL=http://127.0.0.1:9090
 export CUSTOMER_URL=http://127.0.0.1:9091
 export BANK_URL=http://127.0.0.1:9092
 export PLAYGROUND_TOKEN=local-example
-go test -count=1 -race -v -tags=acceptance ./acceptance
+go test -count=1 -race -v -tags=acceptance -skip '^TestNotifications$' ./acceptance
 ```
 
 The [test](../../acceptance/authorization_test.go) runs P01 twice and exercises

@@ -9,9 +9,15 @@ import (
 	"testing"
 )
 
+const inlineMockTag = "@P29"
+
 // P29 contacts the bank directly. Check the original journal independently
 // of the request representation exposed by the mock steps.
 func TestInlineMock(t *testing.T) {
+	t.Run(inlineMockTag, checkInlineMock)
+}
+
+func checkInlineMock(t *testing.T) {
 	suite := paymentSuite()
 	if err := suite.Validate(); err != nil {
 		t.Fatal(err)
@@ -22,7 +28,7 @@ func TestInlineMock(t *testing.T) {
 		providers: []string{customer, bank},
 		before:    snapshot(t, customer, bank),
 	}
-	if status, report := runScenario(t, suite, "@P29", &observed); status != 0 {
+	if status, report := runScenario(t, suite, inlineMockTag, &observed); status != 0 {
 		t.Fatal(report)
 	}
 	if len(observed.calls[0]) != 0 || len(observed.calls[1]) != 1 {

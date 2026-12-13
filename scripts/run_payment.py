@@ -1,6 +1,8 @@
 """Run the payment acceptance tests against a disposable Playground stack."""
 
 import argparse
+from collections import Counter
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -30,6 +32,42 @@ def checkout(directory, source):
         raise RuntimeError("Playground checkout does not match the pinned revision")
 
 
+def passed_tests(result):
+    """Keep the Go log readable and count only completed tests."""
+    passed, skipped = [], []
+    for line in result.stdout.splitlines():
+        event = json.loads(line)
+        if "Output" in event:
+            print(event["Output"], end="")
+        if event["Action"] == "pass" and "Test" in event:
+            passed.append(event["Test"])
+        if event["Action"] == "skip":
+            skipped.append(event.get("Test", "package"))
+    result.check_returncode()
+    if skipped:
+        raise RuntimeError(f"unexpected acceptance skips: {skipped}")
+    return passed
+
+
+def check_coverage(base, notifications):
+    """Match actual executions against Godog's inventory, including the P01 replay."""
+    expected, actual = Counter(), Counter()
+    for stage, tests in (("base", base), ("notifications", notifications)):
+        for test in tests:
+            suite, _, name = test.partition("/")
+            if suite == "TestPaymentInventory" and name:
+                expected[name] += 1
+            elif name.startswith("@P"):
+                # Go appends a numeric suffix to repeated subtest names.
+                actual[stage + "/" + name.partition("#")[0]] += 1
+    if not expected:
+        raise RuntimeError("missing payment scenario inventory")
+    expected["base/@P01"] += 1
+    if actual != expected:
+        raise RuntimeError(f"scenario coverage mismatch: missing {expected - actual}, extra {actual - expected}")
+    print(f"Verified {len(expected)} scenarios across {actual.total()} executions, including the P01 replay.")
+
+
 def run(directory):
     project = "stepport-" + uuid.uuid4().hex
     # Local overrides must never redirect this test to a shared environment.
@@ -55,20 +93,22 @@ def run(directory):
             if not address:
                 raise RuntimeError(f"missing published port for {service}")
             test_env[key] = "http://" + address
-        subprocess.run(
-            ["go", "test", "-count=1", "-race", "-v", "-tags=acceptance", *selection, "./acceptance"],
-            cwd=ROOT, env=test_env, check=True,
+        result = subprocess.run(
+            ["go", "test", "-count=1", "-race", "-json", "-tags=acceptance", *selection, "./acceptance"],
+            cwd=ROOT, env=test_env, text=True, stdout=subprocess.PIPE,
         )
+        return passed_tests(result)
 
     try:
         compose("up", "--build", "--wait", "--wait-timeout", "90")
-        test()
+        base = test("-skip", "^TestNotifications$")
         # Recreate the application with delivery enabled only for P14/P15.
         # Re-read all ports after Compose applies the overlay.
         files.extend(["-f", "compose.notifications.yaml"])
         services["notification"] = "NOTIFICATION_URL"
         compose("up", "--no-build", "--wait", "--wait-timeout", "90")
-        test("-run", "^TestNotifications$")
+        notifications = test("-run", "^TestNotifications$")
+        check_coverage(base, notifications)
     finally:
         compose("down", "--volumes", "--rmi", "local")
 

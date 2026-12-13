@@ -10,25 +10,20 @@ import (
 
 	"github.com/cucumber/godog"
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/httpclient"
+	"github.com/stepport/stepport-go/httpmock"
 )
 
-// Register only the draft vocabulary. No HTTP behavior is under test here.
-type corpusExtension struct {
-	name  string
-	forms []stepport.Step
-}
+type customPattern string
 
-func (e corpusExtension) Name() string { return e.name }
+func (customPattern) Name() string { return "custom" }
 
-func (e corpusExtension) Register(r *stepport.Registry) error {
+func (p customPattern) Register(r *stepport.Registry) error {
 	example := strings.NewReplacer("{string}", `"example"`, "{int}", "2")
-	for _, form := range e.forms {
-		if strings.HasPrefix(form.ID, e.name+".") {
-			form.Usage = form.Pattern
-			form.Example = example.Replace(form.Pattern)
-			r.Step(form, func(context.Context, stepport.Arguments) error { return nil })
-		}
-	}
+	r.Step(stepport.Step{
+		ID: "custom.id", Pattern: string(p),
+		Usage: "Check a custom registration.", Example: example.Replace(string(p)),
+	}, func(context.Context, stepport.Arguments) error { return nil })
 	return nil
 }
 
@@ -43,17 +38,16 @@ func readCorpus(t *testing.T, path string, target any) {
 	}
 }
 
-func corpusSuite(forms []stepport.Step) *stepport.Suite {
-	s := stepport.New() // context.uuid comes from the built-in extension.
-	s.Use(corpusExtension{"httpclient", forms}, corpusExtension{"httpmock", forms})
+func corpusSuite() *stepport.Suite {
+	s := stepport.New()
+	s.Use(httpclient.New(), httpmock.New())
 	return s
 }
 
 func TestPaymentCorpus(t *testing.T) {
-	var forms []stepport.Step
-	readCorpus(t, "spec/steps.json", &forms)
-	suite := corpusSuite(forms)
-	if err := suite.Validate(); err != nil {
+	suite := corpusSuite()
+	steps, err := suite.Catalogue()
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -68,6 +62,13 @@ func TestPaymentCorpus(t *testing.T) {
 	for _, feature := range features {
 		scenarios += len(feature.Pickles)
 		for _, scenario := range feature.Pickles {
+			expectedFailure := false
+			for _, tag := range scenario.Tags {
+				if tag.Name == "@expected-failure" {
+					expectedFailure = true
+					break
+				}
+			}
 			for _, step := range scenario.Steps {
 				matched, err := suite.Match(step.Text)
 				if err != nil {
@@ -75,16 +76,20 @@ func TestPaymentCorpus(t *testing.T) {
 					t.Errorf("%s:%d (%s): %v", scenario.Uri, line, scenario.Name, err)
 					continue
 				}
-				covered[matched.ID] = true
+				// Require each published example verbatim in a passing scenario.
+				// The acceptance run exercises its actual fixtures, tables and Doc Strings.
+				if !expectedFailure && step.Text == matched.Example {
+					covered[matched.ID] = true
+				}
 			}
 		}
 	}
-	if scenarios < 27 {
-		t.Errorf("expected at least 27 payment scenarios, got %d", scenarios)
+	if scenarios < 29 {
+		t.Errorf("expected at least 29 payment scenarios, got %d", scenarios)
 	}
-	for _, form := range forms {
-		if !covered[form.ID] {
-			t.Errorf("no payment scenario covers %s", form.ID)
+	for _, step := range steps {
+		if !covered[step.ID] {
+			t.Errorf("%s (%s): no passing payment scenario uses %q", step.ID, step.Source, step.Example)
 		}
 	}
 }
@@ -103,9 +108,9 @@ func TestStepMatchingVectors(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.Text, func(t *testing.T) {
-			s := corpusSuite(forms)
+			s := corpusSuite()
 			if c.Custom != "" {
-				s.Use(corpusExtension{"custom", []stepport.Step{{ID: "custom.id", Pattern: c.Custom}}})
+				s.Use(customPattern(c.Custom))
 				if patterns[c.Custom] {
 					// Exact duplicates must fail earlier than other overlaps.
 					err := s.Validate()
