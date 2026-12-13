@@ -1,4 +1,5 @@
 fixtures: fixtures
+assertions: {fixtures: {requests/bank-probe.yaml: {allowExtraFields: true}}}
 httpclient:
   baseURL: "${env.APP_URL}"
   timeout: 5s
@@ -21,15 +22,36 @@ httpmock:
     customer: {type: wiremock, url: "${env.CUSTOMER_URL}"}
     bank: {type: wiremock, url: "${env.BANK_URL}"}
   mocks:
-    get-customer:
+    get-customer: {file: mocks/get-customer.yaml}
+    unknown-customer:
       provider: customer
       request: {method: GET, path: "/customers/${customerId}"}
-      response: {status: 200, json: {id: "${customerId}"}}
+      response: {status: 404}
+    customer-recovers:
+      provider: customer
+      request: {method: GET, path: "/customers/${customerId}"}
+      responses:
+        - {status: 503}
+        - {status: 200, json: {id: "${customerId}"}}
+    customer-unavailable:
+      provider: customer
+      request: {method: GET, path: "/customers/${customerId}"}
+      response: {status: 503}
     authorize-payment:
       provider: bank
       request: {method: POST, path: /authorizations}
-      response: {status: 200, json: {decision: AUTHORIZED}}
+      response:
+        status: 200
+        headers: {Content-Type: application/json}
+        bodyFile: responses/authorized.json
     decline-payment:
       provider: bank
       request: {method: POST, path: /authorizations}
       response: {status: 200, json: {decision: DECLINED}}
+    slow-bank:
+      provider: bank
+      request: {method: POST, path: /authorizations}
+      response: {delay: 2s, status: 200, json: {decision: AUTHORIZED}}
+    broken-bank:
+      provider: bank
+      request: {method: POST, path: /authorizations}

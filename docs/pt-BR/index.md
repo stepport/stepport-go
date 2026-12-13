@@ -10,7 +10,7 @@ Dispensa Docker.
 ## Execute um pagamento via HTTP
 
 Siga o [guia de pagamentos](payments.md#run) para autorizar um pagamento com
-`httpclient` e duas instâncias do WireMock gerenciadas por `httpmock`.
+`httpclient` e duas instâncias do WireMock controladas pelos [mocks HTTP](http-mock.md).
 Veja o [guia de fixtures e templates](resources.md) para corpos de requisição
 e headers. Configure o [cliente HTTP](http-client.md) e use [asserções](assertions.md)
 para comparar respostas e salvar campos. A [proposta de design](design.md) cobre a gramática mais ampla planejada.
@@ -34,6 +34,6 @@ python3 scripts/check_docs.py --base origin/main
 
 A verificação dos cenários analisa o Gherkin, expande os passos de preparação
 e verifica a correspondência dos steps. Os testes Go executam P25 e P27
-localmente. O job de aceitação acrescenta P01–P02, P08–P09, P16–P24, P26 e P28.
+localmente. O job de aceitação acrescenta P01–P13, P16–P24, P26 e P28–P29.
 Siga o [guia de contribuição](../../CONTRIBUTING.md) e confira se as traduções
 têm o mesmo sentido antes de enviar um pull request.

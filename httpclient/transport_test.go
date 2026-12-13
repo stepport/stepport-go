@@ -195,14 +195,6 @@ Then the HTTP response status should be 201`, ""},
 	}
 }
 
-func TestPathEscaping(t *testing.T) {
-	t.Setenv("FILENAME", "a/b?c#d%20")
-	path, err := requestPath(new(stepport.Scenario), "/files/report%20${env.FILENAME}/%24%7Bx%7D")
-	if err != nil || path != "/files/report%20a%2Fb%3Fc%23d%2520/%24%7Bx%7D" {
-		t.Errorf("unexpected path %q, %v", path, err)
-	}
-}
-
 func TestDirectTargets(t *testing.T) {
 	sc := new(stepport.Scenario)
 	client := client{cfg: config{Timeout: time.Second}}

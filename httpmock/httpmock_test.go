@@ -86,17 +86,19 @@ Scenario: lookup
 						ID       string
 						Request  struct{ Method, URLPath string }
 						Response struct {
-							Status   int
-							JSONBody struct {
-								ID, Date string
-								Amount   json.Number
-							}
+							Status int
+							Body   string
 						}
+					}
+					var body struct {
+						ID, Date string
+						Amount   json.Number
 					}
 					if err := json.NewDecoder(r.Body).Decode(&m); err != nil ||
 						m.ID == "" || m.ID == id || m.ID == customer || m.Request.Method != "GET" ||
-						m.Request.URLPath != "/customers/"+customer || m.Response.Status != 200 || m.Response.JSONBody.ID != customer ||
-						m.Response.JSONBody.Amount != "0.10000000000000000001" || m.Response.JSONBody.Date != "2026-01-01" {
+						m.Request.URLPath != "/customers/"+customer || m.Response.Status != 200 ||
+						json.Unmarshal([]byte(m.Response.Body), &body) != nil || body.ID != customer ||
+						body.Amount != "0.10000000000000000001" || body.Date != "2026-01-01" {
 						t.Errorf("unexpected mapping %+v: %v", m, err)
 					}
 					id = m.ID
@@ -160,7 +162,7 @@ func TestJournalCleanupRejectsUntrustedEvents(t *testing.T) {
 				t.Errorf("unexpected deletion or lookup: %s %s", r.Method, r.URL)
 			}
 		}))
-		stub := wireStub{base: srv.URL + "/__admin/", id: "mine"}
+		stub := wireStub{server: wiremock(srv.URL), ids: []string{"mine"}}
 		err := stub.remove(t.Context())
 		srv.Close()
 		if err == nil || strings.Contains(err.Error(), "SECRET") {
@@ -179,7 +181,7 @@ func TestAdminRejectsRedirects(t *testing.T) {
 		fmt.Fprint(w, "SECRET")
 	}))
 	defer srv.Close()
-	err := newWireStub(srv.URL).create(t.Context(), "GET", "/path", 200, nil)
+	_, err := wiremock(srv.URL).enable(t.Context(), route{Method: "GET", Path: "/path"}, []reply{{Status: 200}})
 	if err == nil || !strings.Contains(err.Error(), "307") || strings.Contains(err.Error(), "SECRET") {
 		t.Errorf("expected a safe redirect error, got %v", err)
 	}
@@ -208,7 +210,7 @@ func TestCleanupOnLostCreateResponse(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	err := newWireStub(srv.URL).create(t.Context(), "GET", "/path", 200, nil)
+	_, err := wiremock(srv.URL).enable(t.Context(), route{Method: "GET", Path: "/path"}, []reply{{Status: 200}})
 	mu.Lock()
 	defer mu.Unlock()
 	if !errors.Is(err, errNoResponse) || created == "" || deleted != created {

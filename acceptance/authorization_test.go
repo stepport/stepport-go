@@ -5,6 +5,7 @@ package acceptance_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -27,43 +29,27 @@ func TestAuthorization(t *testing.T) {
 	if err := suite.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	customer, bank := os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL")
+	seedProbe(t, customer)
+	seedProbe(t, bank)
+	before := snapshot(t, customer, bank)
 	seen := map[string]bool{}
 	for _, tag := range []string{
-		"@P01", "@P01", "@P02", "@P08", "@P09",
+		"@P01", "@P01", "@P02", "@P03", "@P04", "@P05", "@P06", "@P07",
+		"@P08", "@P09", "@P10", "@P11", "@P12", "@P13",
 		"@P16", "@P17", "@P18", "@P19", "@P20",
 		"@P21", "@P22", "@P23", "@P24", "@P26", "@P28",
 	} {
 		t.Run(tag, func(t *testing.T) {
-			customer, bank := os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL")
-			before := snapshot(t, customer, bank)
-			var report bytes.Buffer
 			observed := observation{providers: [2]string{customer, bank}, before: before}
-			runner := godog.TestSuite{
-				Name: "payments",
-				ScenarioInitializer: func(sc *godog.ScenarioContext) {
-					// Observe the actual requests just before StepPort's cleanup hook.
-					sc.After(observed.record)
-					suite.Register(sc)
-				},
-				Options: &godog.Options{
-					Paths: []string{"features"}, Tags: tag, Strict: true, Concurrency: 1,
-					Format: "progress", NoColors: true, Output: &report, DefaultContext: t.Context(),
-				},
-			}
-			status := runner.Run()
-			if !maps.Equal(before, snapshot(t, customer, bank)) {
-				t.Error("cleanup changed the original WireMock mappings or journal")
-			}
-			if observed.runs != 1 {
-				t.Fatalf("expected one scenario, got %d", observed.runs)
-			}
+			status, report := runScenario(t, suite, tag, &observed)
 			if tag == "@P26" {
 				const diagnostic = "httpclient.body: $.amount: expected 1251, got 1250"
-				if status == 0 || !strings.Contains(report.String(), diagnostic) || strings.Contains(report.String(), "cleanup:") {
-					t.Fatalf("expected only the amount mismatch, got %s", &report)
+				if status == 0 || !strings.Contains(report, diagnostic) || strings.Contains(report, "cleanup:") {
+					t.Fatalf("expected only the amount mismatch, got %s", report)
 				}
 			} else if status != 0 {
-				t.Fatal(&report)
+				t.Fatal(report)
 			}
 			calls := observed.calls
 			switch tag {
@@ -77,19 +63,41 @@ func TestAuthorization(t *testing.T) {
 				t.Fatal("missing or reused customerId")
 			}
 			seen[observed.customer] = true
-			if len(calls[0]) != 1 || len(calls[1]) != 1 {
-				t.Fatalf("customer calls = %d, bank calls = %d", len(calls[0]), len(calls[1]))
-			}
-			checkCalls(t, observed.customer, calls[0][0], calls[1][0])
-			if tag != "@P26" {
-				if observed.payment == "" || seen[observed.payment] {
-					t.Fatal("missing or reused paymentId")
+			observed.checkCalls(t, tag)
+			id := checkStoredPayment(t, tag, observed.payment, observed.customer)
+			if id != "" {
+				if seen[id] {
+					t.Fatal("reused paymentId")
 				}
-				seen[observed.payment] = true
-				checkStoredPayment(t, tag, observed.payment, observed.customer)
+				seen[id] = true
 			}
 		})
 	}
+}
+
+func runScenario(t *testing.T, suite *stepport.Suite, tag string, observed *observation) (int, string) {
+	t.Helper()
+	var report bytes.Buffer
+	runner := godog.TestSuite{
+		Name: "payments",
+		ScenarioInitializer: func(sc *godog.ScenarioContext) {
+			// Observe the actual requests just before StepPort's cleanup hook.
+			sc.After(observed.record)
+			suite.Register(sc)
+		},
+		Options: &godog.Options{
+			Paths: []string{"features"}, Tags: tag, Strict: true, Concurrency: 1,
+			Format: "progress", NoColors: true, Output: &report, DefaultContext: t.Context(),
+		},
+	}
+	status := runner.Run()
+	if !maps.Equal(observed.before, snapshot(t, observed.providers[:]...)) {
+		t.Error("cleanup changed the original WireMock mappings, scenarios or journal")
+	}
+	if observed.runs != 1 {
+		t.Fatalf("expected one scenario, got %d", observed.runs)
+	}
+	return status, report.String()
 }
 
 type payment struct {
@@ -97,19 +105,42 @@ type payment struct {
 	Amount                                        int64
 }
 
-func checkStoredPayment(t *testing.T, tag, id, customer string) {
+func checkStoredPayment(t *testing.T, tag, id, customer string) string {
 	t.Helper()
 	base, token := os.Getenv("APP_URL")+"/payments", os.Getenv("PLAYGROUND_TOKEN")
+	var entries []payment
+	if err := get(base+"?customerId="+url.QueryEscape(customer), token, http.StatusOK, &entries); err != nil {
+		t.Fatal(err)
+	}
+	if entries == nil {
+		t.Fatal("expected a payment list")
+	}
+	switch tag {
+	case "@P03", "@P05", "@P06", "@P07", "@P11", "@P12", "@P13":
+		if len(entries) != 0 || id != "" {
+			t.Error("failed creation left a payment behind")
+		}
+		return ""
+	case "@P04", "@P10", "@P26":
+		// These scenarios do not save the ID, even though creation succeeded.
+		if len(entries) != 1 {
+			t.Fatal("expected one payment")
+		}
+		id = entries[0].ID
+	}
+	if id == "" {
+		t.Fatal("missing paymentId")
+	}
 	endpoint := base + "/" + url.PathEscape(id)
 	if tag == "@P20" {
 		var failure struct{ Code string }
 		if err := get(endpoint, token, http.StatusNotFound, &failure); err != nil {
 			t.Fatal(err)
 		}
-		if failure.Code != "PAYMENT_NOT_FOUND" {
+		if failure.Code != "PAYMENT_NOT_FOUND" || len(entries) != 0 {
 			t.Error("expected the deleted payment to be absent")
 		}
-		return
+		return id
 	}
 	want := payment{ID: id, CustomerID: customer, Status: "AUTHORIZED", Amount: 1250, Currency: "BRL"}
 	switch tag {
@@ -127,24 +158,19 @@ func checkStoredPayment(t *testing.T, tag, id, customer string) {
 	if saved != want {
 		t.Errorf("stored payment does not match the expected %s record", want.Status)
 	}
-	if tag == "@P08" || tag == "@P09" || tag == "@P17" {
-		// Replay or conflict must not create a second record for the customer.
-		var entries []payment
-		if err := get(base+"?customerId="+url.QueryEscape(customer), token, http.StatusOK, &entries); err != nil {
-			t.Fatal(err)
-		}
-		if len(entries) != 1 || entries[0] != want {
-			t.Error("expected exactly the original payment for this customer")
-		}
+	if len(entries) != 1 || entries[0] != want {
+		t.Error("expected exactly one matching payment for this customer")
 	}
+	return id
 }
 
 type observation struct {
-	providers         [2]string
-	before            map[string]bool
-	runs              int
-	customer, payment string
-	calls             [2][]request
+	providers                [2]string
+	before                   map[string]bool
+	runs                     int
+	customer, payment, trace string
+	capturedAmount           json.Number
+	calls                    [2][]event
 }
 
 func (o *observation) record(ctx context.Context, _ *godog.Scenario, _ error) (context.Context, error) {
@@ -157,6 +183,10 @@ func (o *observation) record(ctx context.Context, _ *godog.Scenario, _ error) (c
 	payment, _ := state.Get("paymentId")
 	o.customer, _ = customer.(string)
 	o.payment, _ = payment.(string)
+	trace, _ := state.Get("traceId")
+	o.trace, _ = trace.(string)
+	amount, _ := state.Get("capturedAmount")
+	o.capturedAmount, _ = amount.(json.Number)
 	for i, base := range o.providers {
 		var journal struct{ Requests []event }
 		endpoint := base + "/__admin/requests"
@@ -165,7 +195,7 @@ func (o *observation) record(ctx context.Context, _ *godog.Scenario, _ error) (c
 		}
 		for _, e := range journal.Requests {
 			if !o.before[endpoint+"/"+e.ID] {
-				o.calls[i] = append(o.calls[i], e.Request)
+				o.calls[i] = append(o.calls[i], e)
 			}
 		}
 	}
@@ -173,8 +203,10 @@ func (o *observation) record(ctx context.Context, _ *godog.Scenario, _ error) (c
 }
 
 type event struct {
-	ID      string
-	Request request
+	ID                 string
+	Request            request
+	ResponseDefinition struct{ Status int }
+	StubMapping        struct{ ID string }
 }
 
 type request struct {
@@ -182,33 +214,75 @@ type request struct {
 	Headers           map[string]json.RawMessage
 }
 
-func checkCalls(t *testing.T, id string, customer, bank request) {
+func (r request) header(name string) string {
+	var value string
+	for key, raw := range r.Headers {
+		if strings.EqualFold(key, name) && (value != "" || json.Unmarshal(raw, &value) != nil) {
+			return ""
+		}
+	}
+	return value
+}
+
+func (r request) checkTrace(t *testing.T, want string) string {
 	t.Helper()
-	if customer.Method != "GET" || customer.URL != "/customers/"+id || bank.Method != "POST" || bank.URL != "/authorizations" {
-		t.Error("unexpected integration method or path")
+	for key := range r.Headers {
+		if strings.EqualFold(key, "Authorization") {
+			t.Error("Playground forwarded credentials")
+		}
+	}
+	trace := r.header("X-Correlation-ID")
+	if trace == "" || want != "" && trace != want {
+		t.Error("missing or inconsistent correlation ID")
+	}
+	return trace
+}
+
+func (o observation) checkCalls(t *testing.T, tag string) {
+	t.Helper()
+	customers, banks := o.calls[0], o.calls[1]
+	wantCustomer, wantBank := []int{200}, 1
+	switch tag {
+	case "@P03":
+		wantCustomer, wantBank = []int{404}, 0
+	case "@P05", "@P06", "@P07":
+		wantCustomer, wantBank = nil, 0
+	case "@P10":
+		wantCustomer = []int{503, 200}
+	case "@P11":
+		wantCustomer, wantBank = []int{503, 503}, 0
+	}
+	if len(customers) != len(wantCustomer) || len(banks) != wantBank {
+		t.Fatalf("customer calls = %d, bank calls = %d, expected %d and %d", len(customers), len(banks), len(wantCustomer), wantBank)
+	}
+	trace := o.trace
+	if tag == "@P04" && trace == "" {
+		t.Error("missing explicit traceId")
+	}
+	for i, status := range wantCustomer {
+		// WireMock returns the most recent event first.
+		call := customers[len(customers)-1-i]
+		customer := call.Request
+		if customer.Method != "GET" || customer.URL != "/customers/"+o.customer || call.ResponseDefinition.Status != status {
+			t.Errorf("unexpected customer request or status for attempt %d", i+1)
+		}
+		trace = customer.checkTrace(t, trace)
+	}
+	if wantBank == 0 {
+		return
+	}
+	bank := banks[0].Request
+	if bank.Method != "POST" || bank.URL != "/authorizations" {
+		t.Error("unexpected bank method or path")
 	}
 	var body struct {
 		CustomerID, Currency string
 		Amount               int64
 	}
-	if err := json.Unmarshal([]byte(bank.Body), &body); err != nil || body.CustomerID != id || body.Amount != 1250 || body.Currency != "BRL" {
+	if err := json.Unmarshal([]byte(bank.Body), &body); err != nil || body.CustomerID != o.customer || body.Amount != 1250 || body.Currency != "BRL" {
 		t.Error("bank did not receive the expected customer, amount and currency")
 	}
-	header := func(r request, key string) string {
-		for name, value := range r.Headers {
-			if strings.EqualFold(name, key) {
-				return string(value)
-			}
-		}
-		return ""
-	}
-	trace := header(customer, "X-Correlation-ID")
-	if trace == "" || trace == `""` || trace != header(bank, "X-Correlation-ID") {
-		t.Error("missing or inconsistent correlation ID")
-	}
-	if header(customer, "Authorization") != "" || header(bank, "Authorization") != "" {
-		t.Error("Playground forwarded credentials")
-	}
+	bank.checkTrace(t, trace)
 }
 
 // Compare IDs, not just counts, so replacing an unrelated resource fails too.
@@ -216,18 +290,22 @@ func snapshot(t *testing.T, providers ...string) map[string]bool {
 	t.Helper()
 	ids := map[string]bool{}
 	for _, base := range providers {
-		for _, kind := range []string{"mappings", "requests"} {
+		for _, kind := range []string{"mappings", "requests", "scenarios"} {
 			endpoint := base + "/__admin/" + kind
 			var result map[string]json.RawMessage
 			if err := get(endpoint, "", http.StatusOK, &result); err != nil {
 				t.Fatal(err)
 			}
-			var entries []struct{ ID string }
+			var entries []struct{ ID, State string }
 			if err := json.Unmarshal(result[kind], &entries); err != nil {
 				t.Fatal(err)
 			}
 			for _, entry := range entries {
-				ids[endpoint+"/"+entry.ID] = true
+				key := endpoint + "/" + entry.ID
+				if kind == "scenarios" {
+					key += "/" + entry.State
+				}
+				ids[key] = true
 			}
 		}
 	}
@@ -235,10 +313,17 @@ func snapshot(t *testing.T, providers ...string) map[string]bool {
 }
 
 func get(endpoint, token string, wantStatus int, out any) error {
+	return exchange(http.MethodGet, endpoint, token, nil, wantStatus, out)
+}
+
+func exchange(method, endpoint, token string, body io.Reader, wantStatus int, out any) error {
 	client := http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	req, err := http.NewRequest(method, endpoint, body)
 	if err != nil {
 		return err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -250,7 +335,50 @@ func get(endpoint, token string, wantStatus int, out any) error {
 	}
 	defer res.Body.Close()
 	if res.StatusCode != wantStatus {
-		return fmt.Errorf("independent GET %s: expected status %d, got %d", req.URL.Path, wantStatus, res.StatusCode)
+		return fmt.Errorf("independent %s %s: expected status %d, got %d", method, req.URL.Path, wantStatus, res.StatusCode)
+	}
+	if out == nil {
+		return nil
 	}
 	return json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out)
+}
+
+// A separate owner advances a stateful mapping on each instance. The mapping,
+// its current state and the event must survive even the intentional failure.
+func seedProbe(t *testing.T, base string) {
+	t.Helper()
+	name := rand.Text()
+	path := "/stepport-probe/" + name
+	admin := base + "/__admin/"
+	mapping := fmt.Sprintf(`{
+		"scenarioName": %q, "requiredScenarioState": "Started", "newScenarioState": "Observed",
+		"request": {"method":"GET","urlPath":%q}, "response": {"status":204}
+	}`, name, path)
+	var stub struct{ ID string }
+	if err := exchange(http.MethodPost, admin+"mappings", "", strings.NewReader(mapping), http.StatusCreated, &stub); err != nil {
+		t.Fatal(err)
+	}
+	own := func(kind, id string) {
+		t.Helper()
+		if ok, _ := regexp.MatchString(`^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$`, id); !ok {
+			t.Fatal("invalid WireMock probe ID")
+		}
+		t.Cleanup(func() {
+			if err := exchange(http.MethodDelete, admin+kind+"/"+id, "", nil, http.StatusOK, nil); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	own("mappings", stub.ID)
+	if err := get(base+path, "", http.StatusNoContent, nil); err != nil {
+		t.Fatal(err)
+	}
+	var journal struct{ Requests []event }
+	if err := get(admin+"requests?matchingStub="+stub.ID, "", http.StatusOK, &journal); err != nil {
+		t.Fatal(err)
+	}
+	if len(journal.Requests) != 1 || journal.Requests[0].StubMapping.ID != stub.ID || journal.Requests[0].Request.URL != path {
+		t.Fatal("missing or unrelated WireMock probe event")
+	}
+	own("requests", journal.Requests[0].ID)
 }

@@ -3,8 +3,10 @@ package httpmock
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"net/http"
+	"maps"
+	"slices"
 
 	"github.com/stepport/stepport-go"
 	"github.com/stepport/stepport-go/internal/fixture"
@@ -20,115 +22,147 @@ func (extension) Name() string { return "httpmock" }
 
 type config struct {
 	Providers map[string]struct{ Type, URL string }
-	Mocks     map[string]mock
-}
-
-type mock struct {
-	Provider string
-	Request  struct {
-		Method string
-		Path   string `stepport:"template"`
-	}
-	Response struct {
-		Status int
-		JSON   fixture.YAMLValue `stepport:"template"`
-	}
+	Mocks     map[string]fixture.YAMLValue `stepport:"template"`
 }
 
 type activeKey struct{}
-type activeMocks map[string]wireStub
+type activeMocks map[string]activation
 
 func (extension) Register(r *stepport.Registry) error {
 	var cfg config
 	if err := r.Config(&cfg); err != nil {
 		return err
 	}
-	for name, provider := range cfg.Providers {
-		if provider.Type != "wiremock" {
+	providers := make(map[string]provider)
+	for _, name := range slices.Sorted(maps.Keys(cfg.Providers)) {
+		p := cfg.Providers[name]
+		if p.Type != "wiremock" {
 			return fmt.Errorf("providers.%s.type: expected wiremock", name)
 		}
-		if !httpconfig.BaseURL(provider.URL) {
+		if !httpconfig.BaseURL(p.URL) {
 			return fmt.Errorf("providers.%s.url: expected an HTTP(S) base URL without credentials, query or fragment", name)
 		}
+		providers[name] = wiremock(p.URL)
 	}
-	for name, m := range cfg.Mocks {
-		if _, ok := cfg.Providers[m.Provider]; !ok {
-			return fmt.Errorf("mocks.%s.provider: unknown provider %q", name, m.Provider)
+	definitions := make(map[string]map[string]any)
+	for _, name := range slices.Sorted(maps.Keys(cfg.Mocks)) {
+		value := cfg.Mocks[name].Value
+		_, err := parseDefinition(value, providers, nil)
+		if err != nil {
+			return fmt.Errorf("mocks.%s.%w", name, err)
 		}
-		if _, err := http.NewRequest(m.Request.Method, "http://example.test", nil); m.Request.Method == "" || err != nil {
-			return fmt.Errorf("mocks.%s.request.method: expected an HTTP method", name)
-		}
-		if !httpconfig.Path(m.Request.Path) {
-			return fmt.Errorf("mocks.%s.request.path: expected an absolute path without query or fragment", name)
-		}
-		if m.Response.Status < 100 || m.Response.Status > 599 {
-			return fmt.Errorf("mocks.%s.response.status: expected an HTTP status from 100 to 599", name)
-		}
+		definitions[name] = value.(map[string]any)
 	}
 
 	r.Before(func(ctx context.Context) (context.Context, error) {
 		return context.WithValue(ctx, activeKey{}, make(activeMocks)), nil
 	})
+	mocks := catalogue{providers, definitions, r.Fixtures()}
 	r.Step(stepport.Step{
 		ID: "httpmock.enable", Pattern: "the HTTP mock {string} is enabled",
-		Usage: "Enable a named mock for this scenario.", Example: `the HTTP mock "get-customer" is enabled`,
-	}, cfg.enable)
+		Usage: "Enable a configured mock for this scenario.", Example: `the HTTP mock "get-customer" is enabled`,
+	}, mocks.enable(configured))
 	r.Step(stepport.Step{
-		ID: "httpmock.once", Pattern: "the HTTP mock {string} should have been called once",
-		Usage: "Check that the active mock served exactly one request.", Example: `the HTTP mock "authorize-payment" should have been called once`,
-	}, once)
+		ID: "httpmock.enableInline", Pattern: "the HTTP mock {string} is enabled with response",
+		Usage: "Supply a response Doc String for a configured request.", Example: `the HTTP mock "broken-bank" is enabled with response`,
+	}, mocks.enable(inlineResponse))
+	r.Step(stepport.Step{
+		ID: "httpmock.define", Pattern: "the HTTP mock {string} is enabled with definition",
+		Usage: "Enable a complete mock from a JSON or YAML Doc String.", Example: `the HTTP mock "probe" is enabled with definition`,
+	}, mocks.enable(inlineDefinition))
+	registerChecks(r)
 	return nil
 }
 
-func (c config) enable(ctx context.Context, args stepport.Arguments) error {
-	name := args.Values[0]
-	m, ok := c.Mocks[name]
-	if !ok {
-		return fmt.Errorf("unknown HTTP mock %q", name)
-	}
-	active := ctx.Value(activeKey{}).(activeMocks)
-	if _, exists := active[name]; exists {
-		return fmt.Errorf("HTTP mock %q already enabled", name)
-	}
-	sc, _ := stepport.FromContext(ctx)
-	path, err := sc.Interpolate(m.Request.Path)
-	if err != nil {
-		return fmt.Errorf("mocks.%s.request.path: %w", name, err)
-	}
-	if !httpconfig.Path(path) {
-		return fmt.Errorf("mocks.%s.request.path: invalid resolved path", name)
-	}
-	body, err := sc.Render(m.Response.JSON.Value)
-	if err != nil {
-		return fmt.Errorf("mocks.%s.response.json: %w", name, err)
-	}
+type catalogue struct {
+	providers   map[string]provider
+	definitions map[string]map[string]any
+	fixtures    string
+}
 
-	stub := newWireStub(c.Providers[m.Provider].URL)
-	if err := stub.create(ctx, m.Request.Method, path, m.Response.Status, body); err != nil {
-		return fmt.Errorf("enable HTTP mock %q: %w", name, err)
-	}
-	active[name] = stub
-	sc.Cleanup(func(ctx context.Context) error {
-		if err := stub.remove(ctx); err != nil {
-			return fmt.Errorf("remove HTTP mock %q: %w", name, err)
+type source int
+
+const (
+	configured source = iota
+	inlineResponse
+	inlineDefinition
+)
+
+func (c catalogue) enable(src source) func(context.Context, stepport.Arguments) error {
+	return func(ctx context.Context, args stepport.Arguments) error {
+		name := args.Values[0]
+		active := ctx.Value(activeKey{}).(activeMocks)
+		if _, exists := active[name]; exists {
+			return fmt.Errorf("HTTP mock %q already enabled", name)
 		}
+		sc, _ := stepport.FromContext(ctx)
+		d, err := c.resolve(sc, src, args)
+		if err != nil {
+			return fmt.Errorf("mocks.%s: %w", name, err)
+		}
+		handle, err := d.provider.enable(ctx, d.route, d.replies)
+		if err != nil {
+			return fmt.Errorf("enable HTTP mock %q: %w", name, err)
+		}
+		active[name] = handle
+		sc.Cleanup(func(ctx context.Context) error {
+			if err := handle.remove(ctx); err != nil {
+				return fmt.Errorf("remove HTTP mock %q: %w", name, err)
+			}
+			return nil
+		})
 		return nil
-	})
-	return nil
+	}
 }
 
-func once(ctx context.Context, args stepport.Arguments) error {
+func (c catalogue) resolve(sc *stepport.Scenario, src source, args stepport.Arguments) (definition, error) {
 	name := args.Values[0]
-	stub, ok := ctx.Value(activeKey{}).(activeMocks)[name]
-	if !ok {
-		return fmt.Errorf("HTTP mock %q is not enabled", name)
+	var d definition
+	raw, ok := c.definitions[name]
+	if src == inlineDefinition && ok {
+		return d, errors.New("inline definition would shadow a configured mock")
 	}
-	calls, err := stub.calls(ctx)
-	if err != nil {
-		return fmt.Errorf("inspect HTTP mock %q: %w", name, err)
+	if src != inlineDefinition && !ok {
+		return d, fmt.Errorf("unknown HTTP mock %q", name)
 	}
-	if len(calls) != 1 {
-		return fmt.Errorf("HTTP mock %q: expected 1 call, got %d", name, len(calls))
+
+	var doc any
+	if src == configured {
+		if args.DocString != nil || args.Table != nil {
+			return d, errors.New("unexpected argument for a configured mock")
+		}
+	} else {
+		if args.DocString == nil || args.Table != nil {
+			return d, errors.New("expected a JSON or YAML Doc String")
+		}
+		var err error
+		doc, err = fixture.Document(args.DocString.MediaType, []byte(args.DocString.Content))
+		if err != nil {
+			return d, fmt.Errorf("Doc String: %w", err)
+		}
 	}
-	return nil
+	if src == inlineDefinition {
+		return parseDefinition(doc, c.providers, sc)
+	}
+
+	if path, ok := raw["file"].(string); ok {
+		value, err := fixture.Structured(c.fixtures, path)
+		if err != nil {
+			return d, err
+		}
+		raw, ok = value.(map[string]any)
+		if !ok {
+			return d, errors.New("expected a mock definition object")
+		}
+	}
+	if src == inlineResponse {
+		_, single := raw["response"]
+		_, multiple := raw["responses"]
+		if single || multiple {
+			return d, errors.New("inline response requires a request without a configured response")
+		}
+		raw = maps.Clone(raw)
+		raw["response"] = doc
+	}
+	return parseDefinition(raw, c.providers, sc)
 }

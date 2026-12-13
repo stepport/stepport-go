@@ -1,0 +1,43 @@
+@needs-mocks
+Feature: Inspect the request served by an inline HTTP mock
+
+  @P29
+  Scenario: Check both query values after routing on one of them
+    Given I generate a UUID as "customerId"
+    And the HTTP mock "probe" is enabled with definition
+      """yaml
+      provider: bank
+      request:
+        method: POST
+        path: "/probe/${customerId}"
+        headers: {X-Channel: mobile}
+        cookies: {locale: pt-BR}
+        query: {tag: trial}
+        json: {amount: 1250, customerId: "${customerId}"}
+      response:
+        status: 201
+        headers: {X-Receipt: "${customerId}"}
+        cookies: {region: BR}
+        json: {acceptedAmount: 1250}
+      """
+    And I set the HTTP request headers
+      | name      | value  |
+      | X-Channel | mobile |
+    And I set the HTTP request cookies
+      | name   | value |
+      | locale | pt-BR |
+    And I set the HTTP request query parameters
+      | name | value   |
+      | tag  | payment |
+      | tag  | trial   |
+    When I send an HTTP request to "POST ${env.BANK_URL}/probe/${customerId}" with body
+      """json
+      {"customerId":"${customerId}","amount":1250}
+      """
+    Then the HTTP response status should be 201
+    And the HTTP response header "X-Receipt" should equal "${customerId}"
+    And the HTTP response cookie "region" should equal "BR"
+    And the HTTP mock "probe" should have been called once
+    And the HTTP mock "probe" request should match "requests/bank-probe.yaml"
+    And I save the HTTP mock "probe" request field "$.amount" as "capturedAmount"
+    And the HTTP response field "$.acceptedAmount" should equal "${capturedAmount}"

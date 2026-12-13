@@ -27,13 +27,13 @@ identificador de formato para um corpo inline e `using` com caminho relativo
 usar o recurso. Um placeholder que ocupa o valor inteiro preserva o tipo.
 Um seletor de campo deve retornar um valor da resposta mais recente.
 
-Ative apenas os mocks necessários ao cenário. O roteamento escolhe a resposta
-pelo método e caminho. As asserções posteriores inspecionam a requisição
+Ative apenas os mocks necessários ao cenário. O [roteamento](http-mock.md#routing)
+usa método, caminho e critérios adicionais da requisição. As asserções posteriores inspecionam a requisição
 registrada de forma independente. Uma asserção sobre uma requisição no
 singular exige exatamente uma chamada. Conte desde a ativação do mock,
 incluindo chamadas anteriores ao início da asserção. Use a forma negativa
 para zero, `once` para uma e `{int} times` para duas ou mais. A contagem
-imediata reflete aquele instante. A espera positiva pode terminar antes
+imediata reflete aquele instante. Nos steps de espera propostos, a espera positiva pode terminar antes
 do prazo. A negativa deve observar a janela inteira e falhar se houver
 qualquer chamada correspondente.
 

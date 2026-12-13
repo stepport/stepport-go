@@ -14,7 +14,7 @@ A última asserção conta as chamadas ao banco independentemente da resposta.
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/79d4eec6a910279a57b5e1d5463fb987d8cedf2c),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/02f2fb170cc5d99e35ec44c7051916db2e5698f3),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Usa portas locais temporárias e remove os
 recursos do próprio projeto Compose ao terminar.
@@ -27,8 +27,8 @@ Para obter a mesma revisão de um clone local, acrescente `../stepport-playgroun
 ao comando. Para usar serviços existentes, dispense o script e ajuste as URLs
 e o token sintético abaixo. Use instâncias dedicadas com registro de requisições
 ativo e sem tráfego concorrente. Enquanto estiver ativo, o mock do banco aceita
-qualquer POST para `/authorizations`. Reinicie a aplicação para descartar os
-pagamentos.
+qualquer POST para `/authorizations`. Defina `BANK_TIMEOUT=500ms` e mantenha as notificações
+desativadas. Reinicie a aplicação para descartar os pagamentos.
 
 ```sh
 export APP_URL=http://127.0.0.1:9090
@@ -39,25 +39,29 @@ go test -count=1 -race -v -tags=acceptance ./acceptance
 ```
 
 O [teste](../../acceptance/authorization_test.go) executa P01 duas vezes e cobre
-P02, P08–P09, P16–P24, P26 e P28. Requisições GET independentes verificam
+P02–P13, P16–P24, P26 e P28. Requisições GET independentes verificam
 decisões persistidas, atualizações, estornos, exclusões e ausência de duplicatas.
 Os registros dos dois mocks permitem conferir cliente, valor, ID de correlação
 e contagem de chamadas. Cenários de transporte devem manter ambos os registros
 inalterados. P26 deve indicar em
 `$.amount` o valor esperado de 1251 e o recebido de 1250. Cada execução remove
 apenas os mapeamentos criados por ela e os registros das respectivas chamadas,
-inclusive em caso de falha.
+inclusive em caso de falha. Os testes preparam outros mapeamentos, chamadas
+e estados de sequência e verificam se permanecem intactos.
+O [P29](../../acceptance/mocks_test.go) chama o WireMock diretamente para
+verificar o roteamento e a inspeção sem depender do serviço de pagamentos.
 
 Use `httpclient.New()` e `httpmock.New()` dos pacotes `httpclient` e `httpmock`
 do módulo com o [exemplo de suíte](design.md#standalone). Veja os [formatos de
 requisição](resources.md#formats) aceitos. Consulte o [guia do cliente HTTP](http-client.md)
 para respostas nomeadas, redirecionamentos e [asserções](assertions.md).
-P03–P07 e P10–P15 continuam como propostas.
+Consulte o [guia de mocks](http-mock.md) para roteamento, inspeção e isolamento.
+P14–P15 ainda dependem dos steps de espera planejados.
 
 <a id="contract"></a>
 ## O que o Playground precisa oferecer
 
-Os resultados abaixo são propostas para a [revisão do contrato](https://github.com/stepport/stepport-playground/issues/2).
+O [contrato de pagamentos](https://github.com/stepport/stepport-playground/issues/2) cobre os resultados a seguir.
 Cada `@Pnn` identifica um cenário. A tag herdada `@needs-…` indica o grupo
 abaixo. Consulte o Background e os steps Given para a preparação e os steps
 Then para os resultados observáveis. Execute cada exemplo com dados e histórico
@@ -73,6 +77,7 @@ de mocks isolados. Ative o envio de notificações só em P14–P15.
 | [Ciclo de vida](../../acceptance/features/lifecycle.feature) | P16 consultar por ID, P17 filtrar por status repetido, P18 persistir alteração, P19 impedir segundo estorno, P20 excluir e confirmar ausência | [Operações sobre o recurso](https://github.com/stepport/stepport-playground/issues/6) |
 | [Transporte](../../acceptance/features/transport.feature) | P21 enviar e receber um cookie, P22 inspecionar redirecionamento, P23 segui-lo até o health check, P24 preservar texto XML, P28 retomar uma resposta e conferir seu tempo | [Rotas exclusivas para testes](https://github.com/stepport/stepport-playground/issues/6) |
 | [Diagnósticos](../../acceptance/features/diagnostics.feature) | P25 falhar antes do envio, P26 localizar divergência, P27 ocultar token | P25 e P27 usam um servidor local. P26 usa a [criação de pagamento](https://github.com/stepport/stepport-playground/issues/4). |
+| [Mocks](../../acceptance/features/mocks.feature) | P29 rotear por um valor de consulta, conferir os dois valores e reutilizar o valor monetário extraído | Chamada direta ao WireMock do banco |
 
 Uma recusa cria um registro de pagamento, por isso P02 espera 201 com `DECLINED`.
 P03 não cria registro. Repita o GET de cliente uma vez em caso de 503. Não

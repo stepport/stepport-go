@@ -1,0 +1,96 @@
+<a id="overview"></a>
+# Simule uma dependência HTTP
+
+Registre `httpmock.New()` na [suíte](design.md#standalone). Aponte a aplicação
+para a mesma instância do WireMock que os testes controlam. No
+[ambiente de pagamentos](payments.md#run), a aplicação acessa o serviço de
+clientes pela rede do Compose e o teste usa a porta publicada em loopback.
+
+```yaml
+fixtures: fixtures
+httpmock:
+  providers:
+    customer: {type: wiremock, url: "${env.CUSTOMER_URL}"}
+  mocks:
+    get-customer: {file: mocks/get-customer.yaml}
+    customer-recovers:
+      provider: customer
+      request: {method: GET, path: "/customers/${customerId}"}
+      responses:
+        - {status: 503}
+        - {status: 200, json: {id: "${customerId}"}}
+```
+
+O [arquivo](../../acceptance/fixtures/mocks/get-customer.yaml) contém uma
+definição. Use um caminho literal de JSON ou YAML relativo à raiz das fixtures.
+Ative só uma dessas rotas por vez. Cada cenário tem seus próprios nomes de mock.
+Os steps a seguir usam o banco e o endpoint da
+[configuração executável](../../acceptance/stepport.yaml).
+
+```gherkin
+Given I generate a UUID as "customerId"
+And the HTTP mock "customer-recovers" is enabled
+And the HTTP mock "authorize-payment" is enabled
+When I send an HTTP request to "create-payment" using "requests/payment.json"
+Then the HTTP response status should be 201
+And the HTTP mock "customer-recovers" should have been called 2 times
+And the HTTP mock "authorize-payment" should have been called once
+```
+
+<a id="routing"></a>
+## Escolha uma resposta
+
+O provider usa método e caminho, além dos pares de strings configurados em
+`headers`, `query` e `cookies`. Cada par exige um valor correspondente.
+Quando uma chave de consulta se repete, basta um dos valores coincidir.
+Use `json` para correspondência estrutural de JSON ou `bodyText` para texto
+exato. Os placeholders são resolvidos na ativação do mock. Forneça os parâmetros
+de caminho sem codificação, como no [cliente HTTP](http-client.md).
+Uma barra inserida vira `%2F`.
+
+Use `response` para uma única resposta ou `responses` para uma sequência.
+Depois da última entrada, as chamadas seguintes recebem a mesma resposta.
+Cada resposta exige um `status` numérico e aceita `headers` e `cookies`
+com valores em string. Escolha no máximo um entre `json`, `bodyText` e
+`bodyFile`. Arquivos de corpo JSON e YAML produzem JSON. XML e texto preservam
+seus formatos. Um Content-Type explícito substitui o padrão. Use `delay: 250ms`
+para um atraso em milissegundos inteiros. Para simular uma falha de conexão,
+use `fault: connectionReset` ou `fault: emptyResponse` apenas com o atraso opcional.
+
+Para fornecer só a resposta em uma Doc String JSON ou YAML, configure apenas o
+provider e a requisição do mock nomeado, como em [P13](../../acceptance/features/resilience.feature).
+O [P29](../../acceptance/features/mocks.feature) fornece uma definição completa
+no próprio cenário com um nome novo.
+
+<a id="inspection"></a>
+## Confira o que chegou
+
+Conte as chamadas atendidas pelo mock desde a ativação, somando todas as respostas.
+Uma verificação negativa imediata consulta o registro naquele instante.
+Verificar um header, um campo ou a requisição inteira e extrair um valor exigem
+exatamente uma chamada. Use JSONPath ou XPath para um campo do corpo.
+Ao salvar um campo, o tipo é preservado.
+
+A [fixture do P29](../../acceptance/fixtures/requests/bank-probe.yaml)
+confere os dois valores de consulta na ordem, embora o roteamento exija apenas um.
+Ela usa [allowExtraFields](assertions.md) para aceitar headers adicionais.
+Uma fixture de requisição compara método, caminho codificado, parâmetros de
+consulta, headers, cookies e corpo. Os valores de consulta, headers e cookies
+são arrays de strings. Os nomes de headers usam a grafia canônica do Go.
+O tipo de mídia determina a decodificação do corpo em JSON ou YAML.
+Os demais corpos são texto. Use dados sintéticos nos mocks e registros.
+
+<a id="isolation"></a>
+## Isole os cenários
+
+Use instâncias dedicadas do WireMock com registro de requisições ativo,
+retenção suficiente e sem tráfego simultâneo nas rotas correspondentes.
+Os IDs identificam os recursos de cada cenário, mas rotas sobrepostas podem
+atender outro cliente. Se o registro descartar chamadas, a contagem pode
+ficar abaixo do total. Conclua as tarefas em segundo plano antes de encerrar o cenário.
+
+O StepPort remove os próprios mapeamentos e os respectivos eventos, inclusive
+em caso de falha. Nunca reinicia a instância nem apaga todos os seus dados.
+Se o registro estiver indisponível, inválido ou acima do limite de 4 MiB por
+consulta de mapeamento, a inspeção falha e podem restar eventos. Confira o erro
+de limpeza antes de reutilizar a instância.

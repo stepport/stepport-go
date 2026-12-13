@@ -2,17 +2,18 @@ package httpclient
 
 import (
 	"context"
-	"encoding/json"
+
 	"errors"
 	"fmt"
 	"maps"
 	"net/http"
 	"net/url"
-	"regexp"
+
 	"slices"
 	"strings"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/httpconfig"
 )
 
 func requestBody(sc *stepport.Scenario, args stepport.Arguments) ([]byte, string, error) {
@@ -33,41 +34,7 @@ func requestBody(sc *stepport.Scenario, args stepport.Arguments) ([]byte, string
 		return nil, "", err
 	}
 
-	switch body.Format {
-	case "json", "yaml":
-		// YAML is an alternative source for a structured JSON request.
-		data, err := json.Marshal(body.Value)
-		if err != nil {
-			return nil, "", errors.New("cannot encode JSON request")
-		}
-		return data, "application/json", nil
-	case "xml":
-		return []byte(body.Value.(string)), "application/xml", nil
-	case "text":
-		return []byte(body.Value.(string)), "text/plain; charset=utf-8", nil
-	default:
-		return nil, "", errors.New("unsupported HTTP request body format")
-	}
-}
-
-// RFC 9110 field names are tokens. Values may contain tabs, but no other controls.
-var (
-	headerName    = regexp.MustCompile(`^[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+$`)
-	headerControl = regexp.MustCompile(`[\x00-\x08\x0a-\x1f\x7f]`)
-)
-
-func validHeader(name string) bool {
-	switch http.CanonicalHeaderKey(name) {
-	case "Host", "Content-Length", "Transfer-Encoding", "Trailer":
-		// net/http handles these outside Request.Header.
-		return false
-	}
-	return headerName.MatchString(name)
-}
-
-func validHeaderValue(value string) bool {
-	// Leading or trailing space and tab bytes are stripped by net/http.
-	return !headerControl.MatchString(value) && strings.Trim(value, " \t") == value
+	return httpconfig.EncodeBody(body.Format, body.Value)
 }
 
 // A new set of options is collected for each send. Header overrides include
@@ -123,14 +90,14 @@ func optionRows(ctx context.Context, args stepport.Arguments, add func(string, s
 }
 
 func (o *requestOptions) header(name, value string) error {
-	if !validHeader(name) {
+	if !httpconfig.HeaderName(name) {
 		return errors.New("invalid or transport-managed HTTP header name")
 	}
 	name = http.CanonicalHeaderKey(name)
 	if _, exists := o.headers[name]; exists {
 		return errors.New("duplicate HTTP header")
 	}
-	if !validHeaderValue(value) {
+	if !httpconfig.HeaderValue(value) {
 		return errors.New("invalid HTTP header value")
 	}
 	if o.headers == nil {
@@ -217,7 +184,7 @@ func applyHeaders(sc *stepport.Scenario, dst http.Header, defaults, overrides ma
 		if err != nil {
 			return fmt.Errorf("header %q: %w", key, err)
 		}
-		if !validHeaderValue(value) {
+		if !httpconfig.HeaderValue(value) {
 			return errors.New("invalid HTTP header value")
 		}
 		dst.Set(key, value)

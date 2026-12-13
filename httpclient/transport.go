@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
-	"github.com/stepport/stepport-go/internal/fixture"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
 
@@ -36,7 +35,7 @@ func (c client) target(sc *stepport.Scenario, name string) (target, error) {
 		if ep.Timeout > 0 {
 			t.timeout = ep.Timeout
 		}
-		path, err := requestPath(sc, ep.Path)
+		path, err := httpconfig.RequestPath(sc.Interpolate, ep.Path)
 		if err != nil {
 			return t, fmt.Errorf("endpoints.%s.path: %w", name, err)
 		}
@@ -87,7 +86,7 @@ func directAddress(sc *stepport.Scenario, base, raw string) (string, error) {
 		return "", errors.New("a relative HTTP target requires baseURL")
 	}
 	if path != "" {
-		resolved, err := requestPath(sc, path)
+		resolved, err := httpconfig.RequestPath(sc.Interpolate, path)
 		if err != nil {
 			return "", err
 		}
@@ -97,36 +96,6 @@ func directAddress(sc *stepport.Scenario, base, raw string) (string, error) {
 		base += "?" + query
 	}
 	return base, nil
-}
-
-// Expand each dynamic segment independently. A slash in a value belongs to
-// the parameter, and cannot change the number of segments on the wire.
-func requestPath(sc *stepport.Scenario, path string) (string, error) {
-	if !httpconfig.Path(path) {
-		return "", errors.New("expected a single leading slash and no query or fragment")
-	}
-	// Escape only inserted data, preserving percent escapes in the
-	// template. Never decode the path before recognising placeholders.
-	resolved, err := fixture.String(path, func(ref string) (any, error) {
-		value, err := sc.Interpolate("${" + ref + "}")
-		if err != nil {
-			return nil, err
-		}
-		if value == "" {
-			return nil, errors.New("empty HTTP path parameter")
-		}
-		return url.PathEscape(value), nil
-	})
-	if err != nil {
-		return "", err
-	}
-	for part := range strings.SplitSeq(resolved, "/") {
-		v, err := url.PathUnescape(part)
-		if err != nil || v == "." || v == ".." {
-			return "", errors.New("invalid HTTP path segment")
-		}
-	}
-	return resolved, nil
 }
 
 func sameOrigin(a, b *url.URL) bool {

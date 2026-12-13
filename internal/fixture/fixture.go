@@ -65,27 +65,42 @@ func read(root, name string) (string, []byte, error) {
 	return strings.ToLower(ext), data, nil
 }
 
-// Expectation preserves the boundary between fixture matchers and data
-// substituted at runtime, including values taken from previous responses.
-func Expectation(root, name string, lookup Lookup) (any, error) {
+// Structured reads a JSON or YAML fixture before placeholder expansion.
+func Structured(root, name string) (any, error) {
 	label, data, err := read(root, name)
 	if err != nil {
 		return nil, err
 	}
-	var value any
-	switch {
-	case len(data) > maxSize:
-		err = fmt.Errorf("resource exceeds %d bytes", maxSize)
-	case label == "json":
-		value, err = decodeJSON(data)
-	case label == "yaml" || label == "yml":
-		value, err = decodeYAML(data)
+	value, err := Document(label, data)
+	if err != nil {
+		return nil, fmt.Errorf("fixture %q: %w", name, err)
+	}
+	return value, nil
+}
+
+// Document preserves templates for fields that require context-specific escaping.
+func Document(label string, data []byte) (any, error) {
+	if len(data) > maxSize {
+		return nil, fmt.Errorf("resource exceeds %d bytes", maxSize)
+	}
+	switch strings.ToLower(strings.TrimSpace(label)) {
+	case "json", "application/json":
+		return decodeJSON(data)
+	case "yaml", "yml", "application/yaml", "text/yaml":
+		return decodeYAML(data)
 	default:
-		err = errors.New("expected a JSON or YAML fixture for a JSON response")
+		return nil, errors.New("expected a JSON or YAML document")
 	}
-	if err == nil {
-		value, err = render(value, lookup, 0, true)
+}
+
+// Expectation preserves the boundary between fixture matchers and data
+// substituted at runtime, including values taken from previous responses.
+func Expectation(root, name string, lookup Lookup) (any, error) {
+	value, err := Structured(root, name)
+	if err != nil {
+		return nil, err
 	}
+	value, err = render(value, lookup, 0, true)
 	if err != nil {
 		return nil, fmt.Errorf("fixture %q: %w", name, err)
 	}
