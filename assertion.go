@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stepport/stepport-go/internal/assertion"
 	"github.com/stepport/stepport-go/internal/fixture"
@@ -71,11 +72,31 @@ func (s *Scenario) Match(expected, actual any, options MatchOptions) error {
 	return s.compare(want, actual, options)
 }
 
-// MatchFixture compares a JSON or YAML expectation against a decoded value.
+// MatchFixture accepts a decoded value for JSON or YAML and a string for
+// XML or text. XML uses structural comparison and text uses exact equality.
 // Only matcher expressions written in the file are active. All placeholder
 // results are literal data, including objects and arrays. The fixture path
 // selects its options from assertions.fixtures in the suite configuration.
 func (s *Scenario) MatchFixture(name string, actual any) error {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".xml", ".txt", ".text":
+		text, ok := actual.(string)
+		if !ok || !utf8.ValidString(text) {
+			return fmt.Errorf("invalid UTF-8 or non-string input for a text or XML fixture")
+		}
+		resource, err := s.Load(name)
+		if err != nil {
+			return err
+		}
+		want := resource.Value.(string)
+		if resource.Format == "xml" {
+			return s.protect(assertion.MatchXML(want, text))
+		}
+		if text != want {
+			return fmt.Errorf("text mismatch")
+		}
+		return nil
+	}
 	want, err := fixture.Expectation(s.fixtures, name, s.lookup)
 	if err != nil {
 		return s.protect(err)
