@@ -1,7 +1,8 @@
 # StepPort Go
 
-StepPort Go is a component testing library for Godog. Try the core with
-`go test ./examples/core -v` using Go 1.26. To exercise a real HTTP payment,
-run `python3 scripts/run_payment.py` with Git and Docker Compose v2. The public API may change before the first release.
+StepPort Go is a component testing library for Godog. With the latest
+Go 1.26 patch, run `go test -v ./examples/http` to check an HTTP response.
+The [quickstart](docs/en/getting-started.md) runs in a clean consumer module
+without Docker. Try [payments](docs/en/payments.md) for a complete WireMock example.
 
 [English](docs/en/index.md) · [Português brasileiro](docs/pt-BR/index.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)

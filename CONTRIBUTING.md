@@ -67,9 +67,12 @@ revision explicit and check the WireMock digest when updating it.
 1. Review changes to the [public contracts](docs/en/index.md#compatibility).
    Follow SemVer and describe incompatible changes and migration steps, including
    pre-v1 changes. Keep the Playground version independent.
-2. On the candidate commit, run all local checks, `go test -v ./examples/core`
+2. On the candidate commit, run all local checks,
+   `go test -count=1 -v ./examples/core ./examples/http`
    and `python3 scripts/run_payment.py`. Confirm the standalone and existing
    Godog suites both run. Check expected failures, isolation and coverage.
-3. Verify the bilingual instructions from a clean consumer module. Record
+3. Follow the [quickstart](docs/en/getting-started.md#consumer) with the
+   full candidate SHA in a clean module. CI uses a local replacement for
+   unmerged changes. Verify the public install without a replacement too. Record
    the tested commits, checks, limitations and any blockers in the PR.
    Obtain explicit maintainer approval before tagging or publishing.
