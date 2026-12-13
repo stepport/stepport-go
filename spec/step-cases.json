@@ -1,4 +1,9 @@
 [
+  {"text": "the HTTP mock \"notify-customer\" should receive a call within \"2s\"", "expected": "httpmock.eventually"},
+  {"text": "the HTTP mock \"notify-customer\" should receive no calls for \"${window}\"", "expected": "httpmock.never"},
+  {"text": "the HTTP mock \"bank\" should receive a call for \"2s\"", "expected": "undefined"},
+  {"text": "the HTTP mock \"bank\" should receive no calls within \"2s\"", "expected": "undefined"},
+  {"text": "the HTTP mock \"bank\" should receive a call within 2s", "expected": "undefined"},
   {"text": "the HTTP mock \"probe\" is enabled with definition", "expected": "httpmock.define"},
   {"text": "the HTTP mock \"probe\" is enabled with response", "expected": "httpmock.enableInline"},
   {"text": "the HTTP mock \"probe\" request should match \"requests/probe.yaml\"", "expected": "httpmock.request"},

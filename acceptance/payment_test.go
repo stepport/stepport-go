@@ -11,17 +11,24 @@ import (
 )
 
 func paymentSuite() *stepport.Suite {
-	suite := stepport.New(stepport.WithConfig("stepport.yaml"))
+	return configuredSuite("stepport.yaml")
+}
+
+func configuredSuite(path string) *stepport.Suite {
+	suite := stepport.New(stepport.WithConfig(path))
 	suite.Use(httpclient.New(), httpmock.New())
 	return suite
 }
 
 // Check the real catalogue and configuration without starting any services.
 func TestPaymentCatalogue(t *testing.T) {
-	for _, name := range []string{"APP_URL", "BANK_URL", "CUSTOMER_URL"} {
+	for _, name := range []string{"APP_URL", "BANK_URL", "CUSTOMER_URL", "NOTIFICATION_URL"} {
 		t.Setenv(name, "http://example.test")
 	}
 	t.Setenv("PLAYGROUND_TOKEN", "synthetic")
+	if err := configuredSuite("notifications.yaml").Validate(); err != nil {
+		t.Fatal(err)
+	}
 	steps, err := paymentSuite().Catalogue()
 	if err != nil {
 		t.Fatal(err)
@@ -33,6 +40,9 @@ func TestPaymentCatalogue(t *testing.T) {
 	var spec []stepport.Step
 	if err := json.Unmarshal(data, &spec); err != nil {
 		t.Fatal(err)
+	}
+	if len(steps) != len(spec) {
+		t.Fatalf("catalogue contains %d steps, expected %d from spec/steps.json", len(steps), len(spec))
 	}
 	expected := make(map[string]string)
 	for _, s := range spec {

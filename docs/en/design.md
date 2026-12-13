@@ -1,16 +1,17 @@
 <a id="overview"></a>
-# Proposed step grammar and Go API
+# Step grammar and Go API
 
-The [core guide](core.md) covers working registration and execution.
-The HTTP extensions support the [payment example](payments.md#run).
-The remaining grammar and [full YAML proposal](../../acceptance/proposal.yaml)
-are for review. Use the runnable YAML for acceptance tests.
+The [core guide](core.md) covers registration and execution.
+The [payment tests](payments.md#run) use separate configurations for
+[ordinary requests](../../acceptance/stepport.yaml) and
+[notifications](../../acceptance/notifications.yaml).
+The [combined example](../../acceptance/proposal.yaml) is for design review.
 Use the [scenario checks](index.md#checks) to verify the language.
 
 <a id="grammar"></a>
 ## How a step matches
 
-The [draft catalogue](../../spec/steps.json) pairs each stable operation ID
+The [catalogue](../../spec/steps.json) pairs each stable operation ID
 with a pattern and any required argument. The prefix identifies the owner.
 The step text must match exactly after Gherkin removes the keyword.
 `{string}` accepts nonempty double-quoted text with `\"` and `\\` escapes.
@@ -30,8 +31,8 @@ path and any additional request criteria. Later assertions inspect the recorded 
 A singular request assertion requires exactly one call. Count from mock
 activation, including calls before an assertion starts. Use the negative
 form for zero, `once` for one and `{int} times` for two or more. An immediate
-count is a snapshot. In the proposed waiting steps, a positive wait may finish early. A negative wait
-must observe the whole window and fail on any matching call.
+count is a snapshot. A [positive wait](http-mock.md#waiting) may finish early.
+A negative check requires silence over the entire window.
 
 [Matching examples](../../spec/step-cases.json) include invalid syntax and
 custom conflicts. A step with two candidates is ambiguous even if one is

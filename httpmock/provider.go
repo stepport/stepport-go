@@ -2,6 +2,7 @@ package httpmock
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"time"
@@ -17,6 +18,9 @@ type activation interface {
 	calls(context.Context) ([]recordedRequest, error)
 	remove(context.Context) error
 }
+
+// Only a positive wait may retry an explicitly transient journal read.
+var errTransientJournal = errors.New("temporary journal read failure")
 
 type route struct {
 	Method, Path     string

@@ -41,7 +41,7 @@ func TestAuthorization(t *testing.T) {
 		"@P21", "@P22", "@P23", "@P24", "@P26", "@P28",
 	} {
 		t.Run(tag, func(t *testing.T) {
-			observed := observation{providers: [2]string{customer, bank}, before: before}
+			observed := observation{providers: []string{customer, bank}, before: before}
 			status, report := runScenario(t, suite, tag, &observed)
 			if tag == "@P26" {
 				const diagnostic = "httpclient.body: $.amount: expected 1251, got 1250"
@@ -81,6 +81,10 @@ func runScenario(t *testing.T, suite *stepport.Suite, tag string, observed *obse
 	runner := godog.TestSuite{
 		Name: "payments",
 		ScenarioInitializer: func(sc *godog.ScenarioContext) {
+			sc.StepContext().Before(func(ctx context.Context, _ *godog.Step) (context.Context, error) {
+				observed.stepStarted = time.Now()
+				return ctx, nil
+			})
 			// Observe the actual requests just before StepPort's cleanup hook.
 			sc.After(observed.record)
 			suite.Register(sc)
@@ -91,7 +95,7 @@ func runScenario(t *testing.T, suite *stepport.Suite, tag string, observed *obse
 		},
 	}
 	status := runner.Run()
-	if !maps.Equal(observed.before, snapshot(t, observed.providers[:]...)) {
+	if !maps.Equal(observed.before, snapshot(t, observed.providers...)) {
 		t.Error("cleanup changed the original WireMock mappings, scenarios or journal")
 	}
 	if observed.runs != 1 {
@@ -121,7 +125,7 @@ func checkStoredPayment(t *testing.T, tag, id, customer string) string {
 			t.Error("failed creation left a payment behind")
 		}
 		return ""
-	case "@P04", "@P10", "@P26":
+	case "@P04", "@P10", "@P15", "@P26":
 		// These scenarios do not save the ID, even though creation succeeded.
 		if len(entries) != 1 {
 			t.Fatal("expected one payment")
@@ -144,7 +148,7 @@ func checkStoredPayment(t *testing.T, tag, id, customer string) string {
 	}
 	want := payment{ID: id, CustomerID: customer, Status: "AUTHORIZED", Amount: 1250, Currency: "BRL"}
 	switch tag {
-	case "@P02":
+	case "@P02", "@P15":
 		want.Status = "DECLINED"
 	case "@P18":
 		want.Description = "Order 714"
@@ -165,15 +169,18 @@ func checkStoredPayment(t *testing.T, tag, id, customer string) string {
 }
 
 type observation struct {
-	providers                [2]string
+	stepStarted              time.Time
+	finalStepDuration        time.Duration
+	providers                []string
 	before                   map[string]bool
 	runs                     int
 	customer, payment, trace string
 	capturedAmount           json.Number
-	calls                    [2][]event
+	calls                    [][]event
 }
 
 func (o *observation) record(ctx context.Context, _ *godog.Scenario, _ error) (context.Context, error) {
+	o.finalStepDuration = time.Since(o.stepStarted)
 	o.runs++
 	state, ok := stepport.FromContext(ctx)
 	if !ok {
@@ -187,6 +194,7 @@ func (o *observation) record(ctx context.Context, _ *godog.Scenario, _ error) (c
 	o.trace, _ = trace.(string)
 	amount, _ := state.Get("capturedAmount")
 	o.capturedAmount, _ = amount.(json.Number)
+	o.calls = make([][]event, len(o.providers))
 	for i, base := range o.providers {
 		var journal struct{ Requests []event }
 		endpoint := base + "/__admin/requests"

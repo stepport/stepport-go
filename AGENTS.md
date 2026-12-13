@@ -5,12 +5,13 @@ in any language. Read the [English guide](docs/en/index.md) and its
 [Portuguese counterpart](docs/pt-BR/index.md). Keep the Gherkin corpus
 and portable matching examples aligned with public step changes.
 Use the [payment guide](docs/en/payments.md) to trace features to Playground
-dependencies and the [design proposal](docs/en/design.md) for API review.
+dependencies and the [grammar guide](docs/en/design.md) for API review.
 Follow the [resource guide](docs/en/resources.md) for fixtures and templates.
 Follow the [HTTP client guide](docs/en/http-client.md) for transport and history.
 Follow the [HTTP mock guide](docs/en/http-mock.md) for routing and isolation.
-Use the [assertion guide](docs/en/assertions.md) for comparisons and selectors.
-Keep the portable resource, template, assertion and selector cases in `spec/`
+Use the [assertion guide](docs/en/assertions.md) for comparisons, selectors and
+[bounded observations](docs/en/assertions.md#wait).
+Keep the portable resource, template, assertion, selector and timing cases in `spec/`
 aligned with contract changes.
 
 - Keep one module `github.com/stepport/stepport-go`, package `stepport`, and
@@ -46,7 +47,8 @@ aligned with contract changes.
   runnable in both standalone and existing Godog suites without Docker.
 - For HTTP changes, run `python3 scripts/run_payment.py` with Docker Compose v2
   or use the [external service instructions](docs/en/payments.md#run).
-  Keep the runnable YAML separate from the wider vocabulary proposal.
+  Run the notification overlay only for P14 and P15. Keep writes outside
+  observation loops and exercise timing contracts with `testing/synctest`.
 
 ```sh
 gofmt -l .

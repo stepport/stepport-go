@@ -104,6 +104,54 @@ não há resultados. Expressões inválidas retornam erros. Ambos aceitam até
 4096 bytes e 128 passos de filhos. JSONPath limita as seleções acumuladas
 a 1.048.576 nós.
 
+<a id="wait"></a>
+## Espere por uma condição
+
+Estes padrões valem para [esperas de mocks HTTP](http-mock.md#waiting) e
+steps personalizados. As duas configurações exigem durações positivas.
+O intervalo começa ao fim de cada leitura. Uma duração explícita substitui
+o padrão naquela espera.
+
+```yaml
+assertions:
+  wait:
+    timeout: 5s
+    interval: 50ms
+```
+
+Em um step personalizado, execute a ação uma vez. Coloque no callback apenas
+uma leitura que possa ser repetida. Aqui, `countReceipts` consulta a quantidade
+atual de recibos no seu serviço. Um recibo ausente ainda pode chegar.
+Um recibo extra causa falha imediata.
+
+```go
+return sc.Eventually(ctx, 0, func(readCtx context.Context) error {
+    count, err := countReceipts(readCtx)
+    if err != nil {
+        return err
+    }
+    if count == 0 {
+        return stepport.Pending(errors.New("receipt not available"))
+    }
+    return sc.Match(1, count, stepport.MatchOptions{})
+})
+```
+
+- `Eventually` faz a primeira leitura imediatamente. Só o retorno direto de
+  `stepport.Pending(err)` solicita outra leitura. `Pending(nil)` indica sucesso.
+  O prazo inclui as leituras. Ao esgotá-lo, o diagnóstico mostra a última
+  diferença observada com as credenciais ocultas.
+- `Consistently` recebe os mesmos argumentos. Toda leitura deve ter sucesso,
+  inclusive a que começa ao fim da janela. O timeout configurado limita cada
+  leitura e o tempo que a verificação final pode acrescentar à janela.
+- Em Go, zero seleciona a duração padrão. Passe o contexto do callback às
+  operações de E/S. O cancelamento é cooperativo e prevalece o prazo mais
+  curto do chamador. `WithClock` controla os dados do cenário sem afetar
+  a medição do tempo decorrido.
+
+Mantenha escritas e leituras destrutivas, como o consumo de uma mensagem,
+fora dos dois callbacks. Consulte os [casos portáveis de espera](../../spec/waits.json).
+
 <a id="extensions"></a>
 ## Estenda as verificações
 

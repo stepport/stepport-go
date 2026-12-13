@@ -9,7 +9,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAYGROUND = "https://github.com/stepport/stepport-playground.git"
-REVISION = "02f2fb170cc5d99e35ec44c7051916db2e5698f3"
+REVISION = "f2738779986140762c87f18410f1fc26f1a4fb38"
 
 
 def checkout(directory, source):
@@ -34,26 +34,41 @@ def run(directory):
     project = "stepport-" + uuid.uuid4().hex
     # Local overrides must never redirect this test to a shared environment.
     env = {k: v for k, v in os.environ.items() if not k.startswith("STEPPORT_")}
-    env.update(PLAYGROUND_PORT="0", CUSTOMER_PORT="0", BANK_PORT="0",
+    env.pop("NOTIFICATION_URL", None)
+    env.update(NOTIFICATION_PORT="0", PLAYGROUND_PORT="0", CUSTOMER_PORT="0", BANK_PORT="0",
                PLAYGROUND_TOKEN=uuid.uuid4().hex, BANK_TIMEOUT="500ms")
+
+    files = ["-f", "compose.yaml"]
+    services = {"playground": "APP_URL", "customer": "CUSTOMER_URL", "bank": "BANK_URL"}
 
     def compose(*args, capture=False):
         return subprocess.run(
-            ["docker", "compose", "-f", "compose.yaml", "-p", project, *args],
+            ["docker", "compose", *files, "-p", project, *args],
             cwd=directory, env=env, check=True, text=True,
             stdout=subprocess.PIPE if capture else None,
         ).stdout
 
+    def test(*selection):
+        test_env = env.copy()
+        for service, key in services.items():
+            address = compose("port", service, "8080", capture=True).strip()
+            if not address:
+                raise RuntimeError(f"missing published port for {service}")
+            test_env[key] = "http://" + address
+        subprocess.run(
+            ["go", "test", "-count=1", "-race", "-v", "-tags=acceptance", *selection, "./acceptance"],
+            cwd=ROOT, env=test_env, check=True,
+        )
+
     try:
         compose("up", "--build", "--wait", "--wait-timeout", "90")
-        for service, key in (("playground", "APP_URL"), ("customer", "CUSTOMER_URL"),
-                             ("bank", "BANK_URL")):
-            address = compose("port", service, "8080", capture=True).strip()
-            env[key] = "http://" + address
-        subprocess.run(
-            ["go", "test", "-count=1", "-race", "-v", "-tags=acceptance", "./acceptance"],
-            cwd=ROOT, env=env, check=True,
-        )
+        test()
+        # Recreate the application with delivery enabled only for P14/P15.
+        # Re-read all ports after Compose applies the overlay.
+        files.extend(["-f", "compose.notifications.yaml"])
+        services["notification"] = "NOTIFICATION_URL"
+        compose("up", "--no-build", "--wait", "--wait-timeout", "90")
+        test("-run", "^TestNotifications$")
     finally:
         compose("down", "--volumes", "--rmi", "local")
 

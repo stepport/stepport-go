@@ -68,10 +68,14 @@ Scenario: lookup
 	for _, tc := range []struct {
 		name, want string
 		calls      int
+		wait       string
 	}{
-		{"success", "", 1},
-		{"missing", "expected 1 call, got 0", 0},
-		{"duplicate", "expected 1 call, got 2", 2},
+		{"success", "", 1, ""},
+		{"missing", "expected 1 call, got 0", 0, ""},
+		{"duplicate", "expected 1 call, got 2", 2, ""},
+		{"arrival", "", 1, `should receive a call within "2s"`},
+		{"forbidden", "expected 0 calls, got 1", 1, `should receive no calls for "2s"`},
+		{"timeout", "condition not met", 0, `should receive a call within "100ms"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var mu sync.Mutex
@@ -127,6 +131,9 @@ Scenario: lookup
 			}
 			var report bytes.Buffer
 			feature := "Feature: mocks\n" + scenario + scenario
+			if tc.wait != "" {
+				feature = strings.ReplaceAll(feature, "should have been called once", tc.wait)
+			}
 			status := godog.TestSuite{
 				ScenarioInitializer: s.Register,
 				Options: &godog.Options{

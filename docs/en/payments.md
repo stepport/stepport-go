@@ -14,9 +14,11 @@ The last assertion counts bank calls independently of the response.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/02f2fb170cc5d99e35ec44c7051916db2e5698f3),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/f2738779986140762c87f18410f1fc26f1a4fb38),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
-It uses temporary loopback ports and removes its own stack at the end.
+For P14 and P15 it adds a third instance and recreates the Playground with
+notifications enabled. It uses temporary loopback ports and removes its stack
+at the end.
 
 ```sh
 python3 scripts/run_payment.py
@@ -30,6 +32,7 @@ enabled and no other traffic. The bank mock matches any POST to
 Restart your service to discard its payments.
 
 ```sh
+unset NOTIFICATION_URL
 export APP_URL=http://127.0.0.1:9090
 export CUSTOMER_URL=http://127.0.0.1:9091
 export BANK_URL=http://127.0.0.1:9092
@@ -53,7 +56,26 @@ and `httpmock` packages with the [suite example](design.md#standalone).
 See [request formats](resources.md#formats) for supported inputs.
 See the [HTTP client guide](http-client.md) for named responses, redirects
 and [assertions](assertions.md). See the [mock guide](http-mock.md)
-for routing, inspection and isolation. P14–P15 still require the planned waiting steps.
+for routing, inspection and isolation.
+
+<a id="notifications"></a>
+## Verify notifications
+
+For external services, first finish the run above. Start the Playground
+with its [notification overlay](https://github.com/stepport/stepport-playground/blob/f2738779986140762c87f18410f1fc26f1a4fb38/docs/en/index.md#notifications).
+Keep the other environment variables and update any changed ports.
+Run just the [notification tests](../../acceptance/notifications_test.go)
+using [notifications.yaml](../../acceptance/notifications.yaml).
+
+```sh
+export NOTIFICATION_URL=http://127.0.0.1:9093
+go test -count=1 -race -v -tags=acceptance -run '^TestNotifications$' ./acceptance
+```
+
+P14 verifies delivery with the saved payment ID. P15 observes a declined
+payment for two seconds. Independent reads check all three request journals,
+correlation IDs, the stored decision and cleanup. The tests also measure the
+negative step duration. Without `NOTIFICATION_URL` this group is skipped.
 
 <a id="contract"></a>
 ## What the Playground needs to provide

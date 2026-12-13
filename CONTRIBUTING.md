@@ -39,7 +39,7 @@ python3 scripts/check_docs.py --base origin/main
 ```
 
 The scenario check parses the [features](acceptance/features), compiles
-Background steps and checks the [draft grammar](spec/steps.json). Keep each
+Background steps and checks the [grammar](spec/steps.json). Keep each
 scenario ID stable. Give each example one prerequisite tag and describe
 intentional failures in [diagnostics](spec/diagnostics.json). This check
 does not run a service or execute steps.

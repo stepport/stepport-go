@@ -29,6 +29,14 @@ func registerChecks(r *stepport.Registry) {
 		return checkCount(ctx, args, 0)
 	})
 	r.Step(stepport.Step{
+		ID: "httpmock.eventually", Pattern: "the HTTP mock {string} should receive a call within {string}",
+		Usage: "Wait for at least one call since activation.", Example: `the HTTP mock "notify-customer" should receive a call within "2s"`,
+	}, callWithin)
+	r.Step(stepport.Step{
+		ID: "httpmock.never", Pattern: "the HTTP mock {string} should receive no calls for {string}",
+		Usage: "Require zero calls since activation through the end of the observation window.", Example: `the HTTP mock "notify-customer" should receive no calls for "2s"`,
+	}, noCallsFor)
+	r.Step(stepport.Step{
 		ID: "httpmock.count", Pattern: "the HTTP mock {string} should have been called {int} times",
 		Usage: "Check the exact number of requests served by the active mock.", Example: `the HTTP mock "get-customer" should have been called 2 times`,
 	}, func(ctx context.Context, args stepport.Arguments) error {
