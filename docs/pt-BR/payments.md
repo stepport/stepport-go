@@ -46,12 +46,11 @@ apenas os mapeamentos criados por ela e os registros das respectivas chamadas,
 inclusive em caso de falha.
 
 Use `httpclient.New()` e `httpmock.New()` dos pacotes `httpclient` e `httpmock`
-do módulo com o [exemplo de suíte](design.md#standalone). Os caminhos das
-fixtures são relativos à raiz configurada, que por sua vez é relativa ao
-diretório de execução do teste. O exemplo aceita arquivos e respostas JSON
-de até 1 MiB cada, comparação estrita, `#{uuid}` e extração de campos no
-primeiro nível com `$.field`. Não segue redirecionamentos. Os demais cenários
-continuam como propostas.
+do módulo com o [exemplo de suíte](design.md#standalone). Veja os [formatos de
+requisição](resources.md#formats) aceitos. O cliente limita as respostas
+a 1 MiB, compara JSON de forma estrita, reconhece `#{uuid}` e extrai campos
+do primeiro nível com `$.field`. Não segue redirecionamentos. P01 e P25–P27
+rodam em testes. Os demais cenários continuam como propostas.
 
 <a id="contract"></a>
 ## O que o Playground precisa oferecer
@@ -71,7 +70,7 @@ de mocks isolados. Ative o envio de notificações só em P14–P15.
 | [Notificações](../../acceptance/features/notifications.feature) | P14 notificar após autorização, P15 observar ausência de notificações após recusa | [Envio assíncrono](https://github.com/stepport/stepport-playground/issues/7) |
 | [Ciclo de vida](../../acceptance/features/lifecycle.feature) | P16 consultar por ID, P17 filtrar por status repetido, P18 persistir alteração, P19 impedir segundo estorno, P20 excluir e confirmar ausência | [Operações sobre o recurso](https://github.com/stepport/stepport-playground/issues/6) |
 | [Transporte](../../acceptance/features/transport.feature) | P21 enviar e receber um cookie, P22 inspecionar redirecionamento, P23 segui-lo até o health check, P24 preservar texto XML | [Rotas exclusivas para testes](https://github.com/stepport/stepport-playground/issues/6) |
-| [Diagnósticos](../../acceptance/features/diagnostics.feature) | P25 falhar antes do envio, P26 localizar divergência, P27 ocultar token | P25 dispensa o serviço. P26–P27 usam [criação e autenticação](https://github.com/stepport/stepport-playground/issues/4). |
+| [Diagnósticos](../../acceptance/features/diagnostics.feature) | P25 falhar antes do envio, P26 localizar divergência, P27 ocultar token | P25 e P27 usam um servidor local. P26 usa a [criação de pagamento](https://github.com/stepport/stepport-playground/issues/4). |
 
 Uma recusa cria um registro de pagamento, por isso P02 espera 201 com `DECLINED`.
 P03 não cria registro. Repita o GET de cliente uma vez em caso de 503. Não
@@ -83,10 +82,10 @@ concluir as tarefas pendentes.
 <a id="diagnostics"></a>
 ## Falhas esperadas
 
-Separe `@expected-failure` da suíte de sucesso. Verifique de forma independente o step exato da falha e os
-[campos esperados do diagnóstico](../../spec/diagnostics.json).
-Uma falha anterior ou um sucesso inesperado reprova o teste.
-Em P25, mantenha `requests/absent.json` ausente de propósito. Em P27, injete
-o token inválido sintético do caso de teste e verifique todas as saídas,
-inclusive logs e relatórios, para detectar vazamentos. Mantenha credenciais
-reais fora das fixtures.
+Mantenha `@expected-failure` fora da suíte de sucesso. Execute
+`go test -v ./acceptance` para testar [P25 e P27](../../acceptance/diagnostics_test.go)
+com um servidor HTTP local. Uma fixture ausente deve impedir qualquer envio.
+O servidor verifica se o token sintético chega no header. O teste verifica
+se o relatório indica a divergência de status 401 sem revelar o token.
+Consulte os [diagnósticos esperados](../../spec/diagnostics.json).
+Mantenha credenciais fora das fixtures.
