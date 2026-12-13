@@ -1,24 +1,27 @@
 <a id="overview"></a>
 # StepPort Go
 
-StepPort aims to let teams describe component tests in Gherkin, YAML and
-fixtures. The proposed Go suite uses Godog. The service under test can
-use any language.
+StepPort Go runs Gherkin component tests with Godog. Try the
+[core guide](core.md) with Go 1.26. The example includes a typed extension
+and an existing Godog suite. No Docker environment is required.
 
 <a id="design"></a>
-## Review the design
+## Review the HTTP design
 
-Read the [payment scenarios](payments.md) and [draft step grammar and Go API](design.md).
-The examples are proposals. There is no Go package to install or service to run yet.
+The [payment scenarios](payments.md) and [HTTP proposal](design.md)
+describe the intended extensions. HTTP client and mock steps are still
+under design. The Go tests check their grammar using test doubles.
 
 <a id="checks"></a>
 ## Check a contribution
 
-Use Git and Python 3.12. From the repository root on Linux or macOS,
+Use Go 1.26, Git and Python 3.12. From the repository root on Linux or macOS,
 refresh `origin/main`, stage new files and run the following commands.
-Only the first two commands set up the environment.
+The Python environment is only needed for the design checks.
 
 ```sh
+go vet ./...
+go test -race -cover ./...
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'
