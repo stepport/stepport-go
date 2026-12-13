@@ -4,6 +4,8 @@ Build a modular Go library for reusable Godog component tests against services
 in any language. Read the [English guide](docs/en/index.md) and its
 [Portuguese counterpart](docs/pt-BR/index.md). Design the 20–30 reference
 scenarios and review their grammar before implementing the framework.
+Use the [payment guide](docs/en/payments.md) to trace features to Playground
+dependencies and the [design proposal](docs/en/design.md) for API review.
 
 - Keep one module `github.com/stepport/stepport-go`, package `stepport`, and
   a small public API. Prefer Go composition, explicit registration, standard
@@ -38,7 +40,10 @@ scenarios and review their grammar before implementing the framework.
   after staging new files and refreshing origin/main.
 
 ```sh
-python3 -B -m unittest discover -s scripts -p 'test_*.py'
+python3 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
+.venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'
+.venv/bin/python -B scripts/check_scenarios.py
 python3 scripts/check_docs.py --base origin/main
 ```
 

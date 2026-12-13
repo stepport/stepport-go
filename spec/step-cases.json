@@ -1,0 +1,16 @@
+[
+  {"text": "the HTTP response status should be 201", "expected": "httpclient.status"},
+  {"text": "the HTTP response field \"$.id\" should equal \"${paymentId}\"", "expected": "httpclient.field"},
+  {"text": "I send an HTTP request to \"get-payment\"", "expected": "httpclient.send"},
+  {"text": "I send an HTTP request to \"create-payment\" using \"requests/payment.json\"", "expected": "httpclient.sendFile"},
+  {"text": "the HTTP mock \"bank\" should have been called once", "expected": "httpmock.once"},
+  {"text": "the HTTP mock \"bank\" should receive no calls for \"2s\"", "expected": "httpmock.never"},
+  {"text": "the HTTP mock \"\" is enabled", "expected": "undefined"},
+  {"text": "I send an HTTP request to create-payment", "expected": "undefined"},
+  {"text": "the HTTP response status should be \"201\"", "expected": "undefined"},
+  {"text": "the HTTP response status should be -1", "expected": "undefined"},
+  {"text": "the HTTP response status should be 201 extra", "expected": "undefined"},
+  {"text": "the HTTP mock \"bank\" is enabled", "custom": "the HTTP mock \"bank\" is enabled", "expected": "ambiguous"},
+  {"text": "the HTTP response status should be 201", "custom": "the HTTP response status should be {int}", "expected": "ambiguous"},
+  {"text": "I verify my ledger", "custom": "I verify my ledger", "expected": "custom"}
+]
