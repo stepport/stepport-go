@@ -9,6 +9,7 @@ an existing Godog suite. No Docker environment is required.
 [Run your first HTTP scenario](getting-started.md) in a clean Go module
 or against an external service. Read the [candidate notes](getting-started.md#candidate)
 before adopting a revision.
+[Check a selection offline](check.md) before starting services.
 
 <a id="design"></a>
 ## Run an HTTP payment

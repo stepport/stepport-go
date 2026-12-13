@@ -10,6 +10,7 @@ Dispensa Docker.
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
 limpo ou contra um serviço externo. Leia as [notas da versão candidata](getting-started.md#candidate)
 antes de adotar uma revisão.
+[Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.
 
 <a id="design"></a>
 ## Execute um pagamento via HTTP
