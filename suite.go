@@ -61,9 +61,12 @@ func (s *Suite) Use(extensions ...Extension) {
 }
 
 type plan struct {
-	steps []definition
-	hooks []hook
-	safe  *redact.Redactor
+	steps     []definition
+	fixtures  string
+	functions map[string]func(*Scenario) (any, error)
+	hooks     []hook
+	secrets   []string
+	safe      *redact.Redactor
 }
 
 // Validate prepares the suite once, without starting scenarios or making requests.
@@ -87,7 +90,10 @@ func (s *Suite) prepare() (err error) {
 	if err != nil {
 		return err
 	}
-	s.plan.safe = redact.New(cfg.Secrets())
+	s.plan.secrets = cfg.Secrets()
+	s.plan.safe = redact.New(s.plan.secrets)
+	s.plan.fixtures = cfg.Fixtures
+	s.plan.functions = make(map[string]func(*Scenario) (any, error))
 	core := &Registry{owner: "context", cfg: cfg, plan: s.plan}
 	core.Step(Step{
 		ID: "context.uuid", Pattern: "I generate a UUID as {string}",

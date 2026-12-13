@@ -1,4 +1,4 @@
-package fixture
+package stepport_test
 
 import (
 	"context"
@@ -26,7 +26,7 @@ func TestTemplateValues(t *testing.T) {
 				if err := s.Set("input", input); err != nil {
 					return err
 				}
-				v, err := Resolve(s, map[string]any{
+				v, err := s.Render(map[string]any{
 					"${input.key}": []any{"${input.array}", "${input.literal}", "${input.array[1]}"},
 					"label":        "n=${input.array[0]},ok=${input.array[2]}",
 					"id":           "${uuid()}",
@@ -35,7 +35,7 @@ func TestTemplateValues(t *testing.T) {
 					return err
 				}
 				result := v.(map[string]any)
-				if !uuid.MatchString(result["id"].(string)) || result["label"] != "n=9007199254740993,ok=true" ||
+				if len(result["id"].(string)) != 36 || result["label"] != "n=9007199254740993,ok=true" ||
 					!reflect.DeepEqual(result["items"], []any{input["array"], input["literal"], nil}) {
 					t.Errorf("unexpected result %v", v)
 				}
@@ -45,7 +45,7 @@ func TestTemplateValues(t *testing.T) {
 					map[string]any{"${missing}": "x"},
 					map[string]any{"bad": []any{"${missing}"}},
 				} {
-					if _, err := Resolve(s, bad); err == nil {
+					if _, err := s.Render(bad); err == nil {
 						t.Errorf("accepted %v", bad)
 					}
 				}

@@ -25,7 +25,7 @@ const settings = `httpmock:
     lookup:
       provider: customer
       request: {method: GET, path: "/customers/${id}"}
-      response: {status: 200, json: {id: "${id}"}}
+      response: {status: 200, json: {id: "${id}", amount: 0.10000000000000000001, date: 2026-01-01}}
 `
 
 func suite(t *testing.T, yaml string) *stepport.Suite {
@@ -87,12 +87,16 @@ Scenario: lookup
 						Request  struct{ Method, URLPath string }
 						Response struct {
 							Status   int
-							JSONBody struct{ ID string }
+							JSONBody struct {
+								ID, Date string
+								Amount   json.Number
+							}
 						}
 					}
 					if err := json.NewDecoder(r.Body).Decode(&m); err != nil ||
 						m.ID == "" || m.ID == id || m.ID == customer || m.Request.Method != "GET" ||
-						m.Request.URLPath != "/customers/"+customer || m.Response.Status != 200 || m.Response.JSONBody.ID != customer {
+						m.Request.URLPath != "/customers/"+customer || m.Response.Status != 200 || m.Response.JSONBody.ID != customer ||
+						m.Response.JSONBody.Amount != "0.10000000000000000001" || m.Response.JSONBody.Date != "2026-01-01" {
 						t.Errorf("unexpected mapping %+v: %v", m, err)
 					}
 					id = m.ID

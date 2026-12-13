@@ -101,6 +101,7 @@ func TestConfigSecrets(t *testing.T) {
 func TestConfigurationDiagnostics(t *testing.T) {
 	const sentinel = "SENSITIVE_SENTINEL"
 	t.Setenv("STEPPORT_PROBE__HEADERS__X_API", sentinel)
+	t.Setenv("PROBE_NAME", sentinel)
 	for _, tc := range []struct{ text, location string }{
 		{"probe: [SENSITIVE_SENTINEL", "line"},
 		{"probe: {}\n---\nprobe: {}", "single"},
@@ -110,6 +111,7 @@ func TestConfigurationDiagnostics(t *testing.T) {
 		{"probe:\n  attempts: null", "probe.attempts"},
 		{"probe:\n  name: 42", "probe.name"},
 		{"probe:\n  name: '${env.}'", "probe.name"},
+		{"probe:\n  name: '${${env.PROBE_NAME}}'", "nested environment reference"},
 		{"probe:\n  headers:\n    x-api: SENSITIVE_SENTINEL\n    x_api: ignored", "ambiguous"},
 		{"probe:\n  headers: {count: 42}", "probe.headers.count"},
 		{"probe:\n  names: [a, 3]", "probe.names[1]"},
@@ -131,5 +133,56 @@ func TestConfigurationDiagnostics(t *testing.T) {
 				t.Fatalf("expected safe diagnostic at %s, got %v", tc.location, err)
 			}
 		})
+	}
+}
+
+func TestTemplateFieldsPreserveEnvironmentData(t *testing.T) {
+	t.Setenv("PROBE_VALUE", "${env.OTHER}/$${uuid()}")
+	t.Setenv("PROBE_DOLLAR", "$")
+	t.Setenv("STEPPORT_PROBE__PATH", "/${uuid()}")
+	cfg, err := config.Load(file(t, `probe:
+  raw: "${env.PROBE_VALUE}"
+  literal: "prefix/$${env.UNKNOWN}/suffix"
+  path: "${env.UNUSED}"
+  headers:
+    Trace: "a/${env.PROBE_VALUE}/${requestId}/b"
+    Literal: "$${env.UNKNOWN}"
+    Edge: "${env.PROBE_DOLLAR}${requestId}"
+    Normal: "${requestId}"
+  calls:
+    - json:
+        data: ["${env.PROBE_VALUE}", "${env.PROBE_DOLLAR}{uuid()}", true]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var target struct {
+		Raw, Literal string
+		Path         string            `stepport:"template"`
+		Headers      map[string]string `stepport:"template"`
+		Calls        []struct {
+			JSON any `stepport:"template"`
+		}
+	}
+	if err := cfg.Decode("probe", &target); err != nil {
+		t.Fatal(err)
+	}
+	if target.Raw != "${env.OTHER}/$${uuid()}" || target.Literal != "prefix/${env.UNKNOWN}/suffix" {
+		t.Fatal("unexpected expansion of plain fields")
+	}
+	const quoted = "$${env.OTHER}/$$$${uuid()}"
+	if target.Path != "/$${uuid()}" || target.Headers["Trace"] != "a/"+quoted+"/${requestId}/b" ||
+		target.Headers["Literal"] != "$${env.UNKNOWN}" || target.Headers["Normal"] != "${requestId}" ||
+		target.Headers["Edge"] != "$$${requestId}" {
+		t.Fatal("environment data changed the template")
+	}
+	items := target.Calls[0].JSON.(map[string]any)["data"].([]any)
+	if items[0] != quoted || items[1] != "$${uuid()}" || items[2] != true {
+		t.Fatal("template tag did not reach the nested array")
+	}
+	for _, value := range []string{target.Raw, quoted, "/${uuid()}", "/$${uuid()}"} {
+		if !slices.Contains(cfg.Secrets(), value) {
+			t.Error("missing raw or escaped environment secret")
+		}
 	}
 }

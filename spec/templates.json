@@ -1,0 +1,35 @@
+[
+  {
+    "name": "whole values retain types",
+    "values": {"order": {"amount": 9007199254740993, "lines": [true, null, {"quantity": 1.2500}]}},
+    "template": ["${order}", "${order.lines}", "${order.lines[1]}", "${order.lines[2].quantity}"],
+    "expected": [{"amount": 9007199254740993, "lines": [true, null, {"quantity": 1.2500}]}, [true, null, {"quantity": 1.2500}], null, 1.2500]
+  },
+  {
+    "name": "embedded fields and dynamic keys",
+    "values": {"field": "customer", "products": [{"id": "p-1"}], "active": true},
+    "template": {"${field}Id": "${products[0].id}", "label": "${products[0].id}/${active}"},
+    "expected": {"customerId": "p-1", "label": "p-1/true"}
+  },
+  {
+    "name": "literal dollars and single pass",
+    "values": {"ref": "${missing}"},
+    "environment": {"TEMPLATE_LITERAL": "${uuid()}"},
+    "template": ["$$", "$${missing}", "$$${ref}", "${env.TEMPLATE_LITERAL}", "${ref}"],
+    "expected": ["$", "${missing}", "$${missing}", "${uuid()}", "${missing}"]
+  },
+  {
+    "name": "clock and UUID v4 from sixteen zero bytes",
+    "clock": "2026-01-01T00:00:00.123-03:00",
+    "randomHex": "00000000000000000000000000000000",
+    "template": ["${now()}", "${uuid()}"],
+    "expected": ["2026-01-01T03:00:00.123Z", "00000000-0000-4000-8000-000000000000"]
+  },
+  {"name":"missing reference", "template":"${missing}", "error":"missing_reference"},
+  {"name":"invalid interpolation", "values":{"x":null}, "template":"prefix-${x}", "error":"not_scalar"},
+  {"name":"object in text", "values":{"x":{}}, "template":"prefix-${x}", "error":"not_scalar"},
+  {"name":"duplicate resolved keys", "values":{"key":"a"}, "template":{"${key}":1,"a":2}, "error":"duplicate_key"},
+  {"name":"empty resolved key", "values":{"key":""}, "template":{"${key}":1}, "error":"empty_key"},
+  {"name":"unknown function", "template":"${missing()}", "error":"unknown_function"},
+  {"name":"unclosed placeholder", "template":"${customer", "error":"unclosed_placeholder"}
+]

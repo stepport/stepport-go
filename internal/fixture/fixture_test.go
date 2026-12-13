@@ -29,14 +29,14 @@ func TestLoadConfinesReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"../outside.json", outside, "link.json", "missing.json", "broken.json", "large.json"} {
-		if _, err := Load(nil, root, name); err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), "private") {
+		if _, _, err := Load(root, name, nil); err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), "private") {
 			t.Errorf("%s: unexpected diagnostic %v", name, err)
 		}
 	}
-	if _, err := Load(nil, "", "ok.json"); err == nil {
+	if _, _, err := Load("", "ok.json", nil); err == nil {
 		t.Error("missing fixture root accepted")
 	}
-	if v, err := Load(nil, root, "ok.json"); err != nil || v != json.Number("9007199254740993") {
+	if _, v, err := Load(root, "ok.json", nil); err != nil || v != json.Number("9007199254740993") {
 		t.Fatalf("got %v, %v", v, err)
 	}
 }

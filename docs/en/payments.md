@@ -44,10 +44,10 @@ it created and their recorded calls, including after failure.
 
 Use `httpclient.New()` and `httpmock.New()` from the module's `httpclient`
 and `httpmock` packages with the [suite example](design.md#standalone).
-Fixture paths are relative to the configured root, itself relative to the
-test working directory. This example supports JSON files and responses up
-to 1 MiB each, strict comparison, `#{uuid}` and top-level `$.field` extraction.
-It does not follow redirects. The other scenarios remain proposals.
+See [request formats](resources.md#formats) for supported inputs.
+The client limits responses to 1 MiB, compares JSON strictly, recognises
+`#{uuid}` and extracts top-level fields with `$.field`. It does not follow
+redirects. P01 and P25–P27 run in tests. Other scenarios remain proposals.
 
 <a id="contract"></a>
 ## What the Playground needs to provide
@@ -67,7 +67,7 @@ Enable notification delivery only for P14–P15.
 | [Notifications](../../acceptance/features/notifications.feature) | P14 notify after authorization, P15 observe silence after decline | [Async dispatch](https://github.com/stepport/stepport-playground/issues/7) |
 | [Lifecycle](../../acceptance/features/lifecycle.feature) | P16 look up by ID, P17 filter by repeated status, P18 persist an edit, P19 prevent a second refund, P20 delete and confirm absence | [Resource operations](https://github.com/stepport/stepport-playground/issues/6) |
 | [Transport](../../acceptance/features/transport.feature) | P21 round trip a cookie, P22 inspect a redirect, P23 follow it to health, P24 preserve XML text | [Test-only routes](https://github.com/stepport/stepport-playground/issues/6) |
-| [Diagnostics](../../acceptance/features/diagnostics.feature) | P25 fail before sending, P26 locate a mismatch, P27 hide a token | P25 needs no service. P26–P27 use [creation and authentication](https://github.com/stepport/stepport-playground/issues/4). |
+| [Diagnostics](../../acceptance/features/diagnostics.feature) | P25 fail before sending, P26 locate a mismatch, P27 hide a token | P25 and P27 use a local receiver. P26 uses [payment creation](https://github.com/stepport/stepport-playground/issues/4). |
 
 A decline creates a payment record, so P02 expects 201 with `DECLINED`.
 P03 creates nothing. Retry a customer GET once on 503. Do not replay a
@@ -78,8 +78,9 @@ bank calls independently when the service drains its workers.
 <a id="diagnostics"></a>
 ## Expected failures
 
-Separate `@expected-failure` from the passing suite. Check the exact failing step and [expected diagnostic fields](../../spec/diagnostics.json)
-independently. An earlier failure or an unexpected pass fails the test.
-For P25, deliberately keep `requests/absent.json` absent. For P27, inject
-the synthetic invalid token from the vector and check all output, including
-logs and reports, for accidental disclosure. Keep real credentials out of fixtures.
+Keep `@expected-failure` outside the passing suite. Run
+`go test -v ./acceptance` to exercise [P25 and P27](../../acceptance/diagnostics_test.go)
+against a local HTTP receiver. A missing fixture must prevent all requests.
+The receiver checks that a synthetic token arrives in the header. The test
+checks for a 401 mismatch without that token in the report. See the
+[expected diagnostics](../../spec/diagnostics.json). Keep credentials out of fixtures.

@@ -25,10 +25,13 @@ type config struct {
 
 type mock struct {
 	Provider string
-	Request  struct{ Method, Path string }
+	Request  struct {
+		Method string
+		Path   string `stepport:"template"`
+	}
 	Response struct {
 		Status int
-		JSON   any
+		JSON   fixture.YAMLValue `stepport:"template"`
 	}
 }
 
@@ -88,14 +91,14 @@ func (c config) enable(ctx context.Context, args stepport.Arguments) error {
 		return fmt.Errorf("HTTP mock %q already enabled", name)
 	}
 	sc, _ := stepport.FromContext(ctx)
-	path, err := fixture.String(sc, m.Request.Path)
+	path, err := sc.Interpolate(m.Request.Path)
 	if err != nil {
 		return fmt.Errorf("mocks.%s.request.path: %w", name, err)
 	}
 	if !httpconfig.Path(path) {
 		return fmt.Errorf("mocks.%s.request.path: invalid resolved path", name)
 	}
-	body, err := fixture.Resolve(sc, m.Response.JSON)
+	body, err := sc.Render(m.Response.JSON.Value)
 	if err != nil {
 		return fmt.Errorf("mocks.%s.response.json: %w", name, err)
 	}

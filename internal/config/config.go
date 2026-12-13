@@ -17,20 +17,22 @@ import (
 type Config struct {
 	Fixtures string
 
-	path    string
-	root    *yaml.Node
-	claimed map[string]bool
-	dynamic map[*yaml.Node]bool
-	secrets []string
+	path      string
+	root      *yaml.Node
+	claimed   map[string]bool
+	dynamic   map[*yaml.Node]bool
+	templates map[*yaml.Node]string
+	secrets   []string
 }
 
 // Load reserves fixtures for the core. Extension schemas are checked by Decode.
 func Load(path string) (*Config, error) {
 	c := &Config{
-		path:    path,
-		root:    &yaml.Node{},
-		claimed: map[string]bool{"fixtures": true},
-		dynamic: make(map[*yaml.Node]bool),
+		path:      path,
+		root:      &yaml.Node{},
+		claimed:   map[string]bool{"fixtures": true},
+		dynamic:   make(map[*yaml.Node]bool),
+		templates: make(map[*yaml.Node]string),
 	}
 	if path == "" {
 		return c, nil
@@ -121,6 +123,11 @@ func (c *Config) check(n *yaml.Node, t reflect.Type, path string) error {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
+	// An extension with its own YAML decoder owns the shape of this subtree.
+	// Decode calls it once, after the common key and environment checks.
+	if reflect.PointerTo(t).Implements(reflect.TypeFor[yaml.Unmarshaler]()) {
+		return nil
+	}
 	switch t.Kind() {
 	case reflect.Interface:
 		if t.NumMethod() == 0 {
@@ -133,9 +140,12 @@ func (c *Config) check(n *yaml.Node, t reflect.Type, path string) error {
 		for i := 0; i < len(n.Content); i += 2 {
 			key := n.Content[i]
 			child := path + "." + key.Value
-			field, ok := lookup(t, key.Value)
-			if !ok {
+			field, templated := lookup(t, key.Value)
+			if field == nil {
 				return c.invalid(key, child, "unknown field")
+			}
+			if templated {
+				c.prepareTemplate(n.Content[i+1])
 			}
 			if err := c.check(n.Content[i+1], field, child); err != nil {
 				return err
@@ -172,7 +182,10 @@ func (c *Config) check(n *yaml.Node, t reflect.Type, path string) error {
 
 func lookup(t reflect.Type, key string) (reflect.Type, bool) {
 	if t.Kind() == reflect.Map {
-		return t.Elem(), t.Key().Kind() == reflect.String
+		if t.Key().Kind() != reflect.String {
+			return nil, false
+		}
+		return t.Elem(), false
 	}
 	for f := range t.Fields() {
 		name, _, _ := strings.Cut(f.Tag.Get("yaml"), ",")
@@ -180,7 +193,7 @@ func lookup(t reflect.Type, key string) (reflect.Type, bool) {
 			name = strings.ToLower(f.Name)
 		}
 		if f.IsExported() && name != "-" && key == name {
-			return f.Type, true
+			return f.Type, f.Tag.Get("stepport") == "template"
 		}
 	}
 	return nil, false

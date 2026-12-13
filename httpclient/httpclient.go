@@ -1,17 +1,14 @@
-// Package httpclient provides StepPort steps for JSON requests to named endpoints.
+// Package httpclient provides StepPort steps for requests to named endpoints.
 package httpclient
 
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -28,22 +25,29 @@ type extension struct{}
 
 func (extension) Name() string { return "httpclient" }
 
-type endpoint struct{ Method, Path string }
+type endpoint struct {
+	Method string
+	Path   string `stepport:"template"`
+}
 
 type config struct {
 	BaseURL   string `yaml:"baseURL"`
 	Timeout   time.Duration
-	Headers   map[string]string
+	Headers   map[string]string `stepport:"template"`
 	Endpoints map[string]endpoint
 }
 
 type client struct {
 	cfg  config
-	root string
 	http *http.Client
 }
 
-type responseKey struct{}
+type stateKey struct{}
+
+type state struct {
+	headers map[string]string
+	last    response
+}
 
 type response struct {
 	status int
@@ -58,16 +62,24 @@ func (extension) Register(r *stepport.Registry) error {
 	if err := cfg.validate(); err != nil {
 		return err
 	}
-	c := client{cfg: cfg, root: r.Fixtures(), http: &http.Client{
+	c := client{cfg: cfg, http: &http.Client{
 		Timeout:       cfg.Timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
 	r.Before(func(ctx context.Context) (context.Context, error) {
-		return context.WithValue(ctx, responseKey{}, &response{}), nil
+		return context.WithValue(ctx, stateKey{}, &state{}), nil
 	})
 	r.Step(stepport.Step{
+		ID: "httpclient.headers", Pattern: "I set the HTTP request headers",
+		Usage: "Set headers for the next request with a name and value table.", Example: "I set the HTTP request headers",
+	}, setHeaders)
+	r.Step(stepport.Step{
 		ID: "httpclient.sendFile", Pattern: "I send an HTTP request to {string} using {string}",
-		Usage: "Send a JSON fixture to a named endpoint.", Example: `I send an HTTP request to "create-payment" using "requests/payment.json"`,
+		Usage: "Send a fixture to a named endpoint.", Example: `I send an HTTP request to "create-payment" using "requests/payment.json"`,
+	}, c.send)
+	r.Step(stepport.Step{
+		ID: "httpclient.sendInline", Pattern: "I send an HTTP request to {string} with body",
+		Usage: "Send a Doc String with a media type to a named endpoint.", Example: `I send an HTTP request to "create-payment" with body`,
 	}, c.send)
 	r.Step(stepport.Step{
 		ID: "httpclient.status", Pattern: "the HTTP response status should be {int}",
@@ -75,8 +87,8 @@ func (extension) Register(r *stepport.Registry) error {
 	}, status)
 	r.Step(stepport.Step{
 		ID: "httpclient.body", Pattern: "the HTTP response body should match {string}",
-		Usage: "Compare the latest JSON response with a fixture.", Example: `the HTTP response body should match "responses/payment-created.json"`,
-	}, c.match)
+		Usage: "Compare the latest JSON response with a JSON or YAML fixture.", Example: `the HTTP response body should match "responses/payment-created.json"`,
+	}, match)
 	r.Step(stepport.Step{
 		ID: "httpclient.save", Pattern: "I save the HTTP response field {string} as {string}",
 		Usage: "Save a top-level JSON field in scenario state.", Example: `I save the HTTP response field "$.id" as "paymentId"`,
@@ -93,6 +105,9 @@ func (cfg config) validate() error {
 	}
 	seen := make(map[string]bool)
 	for key := range cfg.Headers {
+		if !validHeader(key) {
+			return errors.New("invalid or transport-managed HTTP header name")
+		}
 		name := http.CanonicalHeaderKey(key)
 		if seen[name] {
 			return fmt.Errorf("duplicate HTTP header %q", name)
@@ -113,42 +128,34 @@ func (cfg config) validate() error {
 const maxResponseBytes = 1 << 20
 
 func (c client) send(ctx context.Context, args stepport.Arguments) error {
-	last := ctx.Value(responseKey{}).(*response)
-	*last = response{}
+	s := ctx.Value(stateKey{}).(*state)
+	headers := s.headers
+	*s = state{}
 	name := args.Values[0]
 	ep, ok := c.cfg.Endpoints[name]
 	if !ok {
 		return fmt.Errorf("unknown HTTP endpoint %q", name)
 	}
 	sc, _ := stepport.FromContext(ctx)
-	path, err := fixture.String(sc, ep.Path)
+	path, err := sc.Interpolate(ep.Path)
 	if err != nil {
 		return fmt.Errorf("endpoints.%s.path: %w", name, err)
 	}
 	if !httpconfig.Path(path) {
 		return fmt.Errorf("invalid resolved path for %q", name)
 	}
-	value, err := fixture.Load(sc, c.root, args.Values[1])
+	body, mediaType, err := requestBody(sc, args)
 	if err != nil {
 		return err
-	}
-	body, err := json.Marshal(value)
-	if err != nil {
-		return fmt.Errorf("cannot encode JSON request to %q", name)
 	}
 	target := strings.TrimRight(c.cfg.BaseURL, "/") + path
 	req, err := http.NewRequestWithContext(ctx, ep.Method, target, bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("invalid request to %q", name)
 	}
-	req.Header.Set("Content-Type", "application/json")
-	// Keep the order of UUID generation stable for seeded suites.
-	for _, key := range slices.Sorted(maps.Keys(c.cfg.Headers)) {
-		value, err := fixture.String(sc, c.cfg.Headers[key])
-		if err != nil {
-			return fmt.Errorf("header %q: %w", key, err)
-		}
-		req.Header.Set(key, value)
+	req.Header.Set("Content-Type", mediaType)
+	if err := applyHeaders(sc, req.Header, c.cfg.Headers, headers); err != nil {
+		return err
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
@@ -162,7 +169,7 @@ func (c client) send(ctx context.Context, args stepport.Arguments) error {
 	if len(data) > maxResponseBytes {
 		return fmt.Errorf("HTTP response from %q exceeds %d bytes", name, maxResponseBytes)
 	}
-	*last = response{status: res.StatusCode, body: data}
+	s.last = response{status: res.StatusCode, body: data}
 	return nil
 }
 
@@ -183,7 +190,7 @@ func status(ctx context.Context, args stepport.Arguments) error {
 	if err != nil || want < 100 || want > 599 {
 		return errors.New("expected an HTTP status between 100 and 599")
 	}
-	got := ctx.Value(responseKey{}).(*response).status
+	got := ctx.Value(stateKey{}).(*state).last.status
 	if got == 0 {
 		return errors.New("no HTTP response in this scenario")
 	}
@@ -194,7 +201,7 @@ func status(ctx context.Context, args stepport.Arguments) error {
 }
 
 func responseJSON(ctx context.Context) (any, error) {
-	last := ctx.Value(responseKey{}).(*response)
+	last := ctx.Value(stateKey{}).(*state).last
 	if last.status == 0 {
 		return nil, errors.New("no HTTP response in this scenario")
 	}
@@ -205,17 +212,20 @@ func responseJSON(ctx context.Context) (any, error) {
 	return value, nil
 }
 
-func (c client) match(ctx context.Context, args stepport.Arguments) error {
+func match(ctx context.Context, args stepport.Arguments) error {
 	actual, err := responseJSON(ctx)
 	if err != nil {
 		return err
 	}
 	sc, _ := stepport.FromContext(ctx)
-	expected, err := fixture.Load(sc, c.root, args.Values[0])
+	expected, err := sc.Load(args.Values[0])
 	if err != nil {
 		return err
 	}
-	return fixture.Match(expected, actual)
+	if expected.Format != "json" && expected.Format != "yaml" {
+		return errors.New("expected a JSON or YAML fixture for a JSON response")
+	}
+	return fixture.Match(expected.Value, actual)
 }
 
 var field = regexp.MustCompile(`^\$\.[A-Za-z_][A-Za-z0-9_]*$`)

@@ -6,6 +6,8 @@ in any language. Read the [English guide](docs/en/index.md) and its
 and portable matching examples aligned with public step changes.
 Use the [payment guide](docs/en/payments.md) to trace features to Playground
 dependencies and the [design proposal](docs/en/design.md) for API review.
+Follow the [resource guide](docs/en/resources.md) for fixtures and templates.
+Update `spec/resources.json` and `spec/templates.json` with contract changes.
 
 - Keep one module `github.com/stepport/stepport-go`, package `stepport`, and
   a small public API. Prefer Go composition, explicit registration, standard
