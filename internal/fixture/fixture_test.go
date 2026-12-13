@@ -48,37 +48,3 @@ func TestDecode(t *testing.T) {
 		}
 	}
 }
-
-func TestMatch(t *testing.T) {
-	for _, tc := range []struct{ want, got, mismatch string }{
-		{`{"code":"#{uuid}","v":1.0}`, `{"v":1e0,"code":"12caef12-1234-4fa5-be1c-aabbccddeeff"}`, ""},
-		{`{"code":"#{uuid}"}`, `{"code":"bad"}`, "$.code: expected a UUID"},
-		{`{"n":9007199254740993}`, `{"n":9007199254740992}`, "$.n: expected 9007199254740993, got 9007199254740992"},
-		{`[null]`, `[0]`, "$[0]: value mismatch"},
-		{`{"v":null}`, `{}`, "$.v: missing field"},
-		{`{}`, `{"v":null}`, "$.v: unexpected field"},
-		{`{}`, `{"private\n":null}`, "$: unexpected field"},
-		{`{"token":2}`, `{"token":1234}`, "$.token: value mismatch"},
-		{`[{"a":true}]`, `[{"a":false}]`, "$[0].a: value mismatch"},
-		{`[1,2]`, `[2,1]`, "$[0]: expected 1, got 2"},
-		{`[2]`, `[]`, "$: expected 1 items, got 0"},
-		{`[]`, `null`, "$: expected an array"},
-		{`{}`, `[]`, "$: expected an object"},
-	} {
-		want, err := Decode([]byte(tc.want))
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := Decode([]byte(tc.got))
-		if err != nil {
-			t.Fatal(err)
-		}
-		err = Match(want, got)
-		if (err == nil) != (tc.mismatch == "") || (err != nil && err.Error() != tc.mismatch) {
-			t.Errorf("match %s against %s: expected %q, got %v", tc.want, tc.got, tc.mismatch, err)
-		}
-	}
-	if err := Match(uint64(18446744073709551615), json.Number("18446744073709551615")); err != nil {
-		t.Fatal(err)
-	}
-}

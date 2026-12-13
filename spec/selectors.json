@@ -1,0 +1,15 @@
+[
+  {"language":"jsonpath","path":"$.payments[*].id","input":{"payments":[{"id":1},{},{"id":null}]},"values":[1,null]},
+  {"language":"jsonpath","path":"$['a.b'][-1]","input":{"a.b":[7,8]},"values":[8]},
+  {"language":"jsonpath","path":"$.key.*","input":{"key":{"b":2,"a":1}},"values":[1,2]},
+  {"language":"jsonpath","path":"$.empty.id","input":{"empty":null},"values":[]},
+  {"language":"jsonpath","path":"$..id","input":{"id":1},"invalid":true},
+  {"language":"jsonpath","path":"$.missing[?@.x]","input":{},"invalid":true},
+  {"language":"xpath","path":"/receipt/line[2]/@id","input":"<receipt><line id=\"1\"/><line id=\"2\"/></receipt>","values":["2"]},
+  {"language":"xpath","path":"/r:receipt/r:line/text()","namespaces":{"r":"urn:receipt"},"input":"<receipt xmlns=\"urn:receipt\"><line>A &amp; B</line><line>C</line></receipt>","values":["A & B","C"]},
+  {"language":"xpath","path":"/receipt/*","input":"<receipt><line>A<b>B</b></line><line/></receipt>","values":["AB",""]},
+  {"language":"xpath","path":"/receipt/@id","input":"<receipt/>","values":[]},
+  {"language":"xpath","path":"/p:receipt","input":"<receipt/>","invalid":true},
+  {"language":"xpath","path":"//line","input":"<receipt/>","invalid":true},
+  {"language":"xpath","path":"/receipt","input":"<receipt>","invalid":true}
+]

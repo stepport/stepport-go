@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -90,8 +89,12 @@ func (extension) Register(r *stepport.Registry) error {
 		Usage: "Compare the latest JSON response with a JSON or YAML fixture.", Example: `the HTTP response body should match "responses/payment-created.json"`,
 	}, match)
 	r.Step(stepport.Step{
+		ID: "httpclient.field", Pattern: "the HTTP response field {string} should equal {string}",
+		Usage: "Compare one JSONPath or XPath result with a literal or placeholder.", Example: `the HTTP response field "$.status" should equal "DECLINED"`,
+	}, equalField)
+	r.Step(stepport.Step{
 		ID: "httpclient.save", Pattern: "I save the HTTP response field {string} as {string}",
-		Usage: "Save a top-level JSON field in scenario state.", Example: `I save the HTTP response field "$.id" as "paymentId"`,
+		Usage: "Save one JSONPath or XPath result in scenario state.", Example: `I save the HTTP response field "$.id" as "paymentId"`,
 	}, save)
 	return nil
 }
@@ -200,12 +203,20 @@ func status(ctx context.Context, args stepport.Arguments) error {
 	return nil
 }
 
-func responseJSON(ctx context.Context) (any, error) {
+func responseBody(ctx context.Context) ([]byte, error) {
 	last := ctx.Value(stateKey{}).(*state).last
 	if last.status == 0 {
 		return nil, errors.New("no HTTP response in this scenario")
 	}
-	value, err := fixture.Decode(last.body)
+	return last.body, nil
+}
+
+func responseJSON(ctx context.Context) (any, error) {
+	body, err := responseBody(ctx)
+	if err != nil {
+		return nil, err
+	}
+	value, err := fixture.Decode(body)
 	if err != nil {
 		return nil, fmt.Errorf("invalid HTTP response JSON: %w", err)
 	}
@@ -218,31 +229,65 @@ func match(ctx context.Context, args stepport.Arguments) error {
 		return err
 	}
 	sc, _ := stepport.FromContext(ctx)
-	expected, err := sc.Load(args.Values[0])
-	if err != nil {
-		return err
-	}
-	if expected.Format != "json" && expected.Format != "yaml" {
-		return errors.New("expected a JSON or YAML fixture for a JSON response")
-	}
-	return fixture.Match(expected.Value, actual)
+	return sc.MatchFixture(args.Values[0], actual)
 }
 
-var field = regexp.MustCompile(`^\$\.[A-Za-z_][A-Za-z0-9_]*$`)
-
-func save(ctx context.Context, args stepport.Arguments) error {
-	path := args.Values[0]
-	if !field.MatchString(path) {
-		return fmt.Errorf("unsupported HTTP response selector %q, expected $.field", path)
+func responseField(ctx context.Context, path string) (any, error) {
+	var values []any
+	switch {
+	case strings.HasPrefix(path, "$"):
+		value, err := responseJSON(ctx)
+		if err != nil {
+			return nil, err
+		}
+		values, err = stepport.JSONPath(value, path)
+		if err != nil {
+			return nil, fmt.Errorf("unsupported HTTP response selector: %w", err)
+		}
+	case strings.HasPrefix(path, "/"):
+		body, err := responseBody(ctx)
+		if err != nil {
+			return nil, err
+		}
+		values, err = stepport.XPath(string(body), path, nil)
+		if err != nil {
+			return nil, fmt.Errorf("HTTP response XPath: %w", err)
+		}
+	default:
+		return nil, errors.New("unsupported HTTP response selector, expected JSONPath ($) or XPath (/)")
 	}
-	value, err := responseJSON(ctx)
+	switch len(values) {
+	case 0:
+		return nil, fmt.Errorf("missing HTTP response field %s", path)
+	case 1:
+		return values[0], nil
+	default:
+		return nil, fmt.Errorf("HTTP response field %s: expected one match, got %d", path, len(values))
+	}
+}
+
+func equalField(ctx context.Context, args stepport.Arguments) error {
+	path := args.Values[0]
+	actual, err := responseField(ctx, path)
 	if err != nil {
 		return err
 	}
-	object, _ := value.(map[string]any)
-	item, found := object[path[2:]]
-	if !found {
-		return fmt.Errorf("missing HTTP response field %s", path)
+	sc, _ := stepport.FromContext(ctx)
+	expected, err := sc.Render(args.Values[1])
+	if err != nil {
+		return err
+	}
+	// A selector can discard the sensitive parent key of a numeric value.
+	if err := sc.Match(expected, actual, stepport.MatchOptions{Literal: true}); err != nil {
+		return fmt.Errorf("HTTP response field %s: value mismatch", path)
+	}
+	return nil
+}
+
+func save(ctx context.Context, args stepport.Arguments) error {
+	item, err := responseField(ctx, args.Values[0])
+	if err != nil {
+		return err
 	}
 	sc, _ := stepport.FromContext(ctx)
 	return sc.Set(args.Values[1], item)

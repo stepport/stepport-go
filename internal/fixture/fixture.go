@@ -14,6 +14,18 @@ const maxSize = 1 << 20
 
 // Load confines reads to regular files under root, even through symlinks.
 func Load(root, name string, lookup Lookup) (string, any, error) {
+	label, data, err := read(root, name)
+	if err != nil {
+		return "", nil, err
+	}
+	format, v, err := Parse(label, data, lookup)
+	if err != nil {
+		return "", nil, fmt.Errorf("fixture %q: %w", name, err)
+	}
+	return format, v, nil
+}
+
+func read(root, name string) (string, []byte, error) {
 	if root == "" {
 		return "", nil, errors.New("configure a fixtures directory before using files")
 	}
@@ -50,11 +62,34 @@ func Load(root, name string, lookup Lookup) (string, any, error) {
 	if ext == "" {
 		return "", nil, fmt.Errorf("fixture %q has no format extension", name)
 	}
-	format, v, err := Parse(ext, data, lookup)
+	return strings.ToLower(ext), data, nil
+}
+
+// Expectation preserves the boundary between fixture matchers and data
+// substituted at runtime, including values taken from previous responses.
+func Expectation(root, name string, lookup Lookup) (any, error) {
+	label, data, err := read(root, name)
 	if err != nil {
-		return "", nil, fmt.Errorf("fixture %q: %w", name, err)
+		return nil, err
 	}
-	return format, v, nil
+	var value any
+	switch {
+	case len(data) > maxSize:
+		err = fmt.Errorf("resource exceeds %d bytes", maxSize)
+	case label == "json":
+		value, err = decodeJSON(data)
+	case label == "yaml" || label == "yml":
+		value, err = decodeYAML(data)
+	default:
+		err = errors.New("expected a JSON or YAML fixture for a JSON response")
+	}
+	if err == nil {
+		value, err = render(value, lookup, 0, true)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("fixture %q: %w", name, err)
+	}
+	return value, nil
 }
 
 // Decode reads JSON responses without interpreting their contents as templates.

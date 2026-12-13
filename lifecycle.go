@@ -44,6 +44,7 @@ func (s *Suite) Register(sc *godog.ScenarioContext) {
 	sc.Before(func(ctx context.Context, pickle *godog.Scenario) (context.Context, error) {
 		state := newScenario(s.clock, s.random)
 		state.fixtures, state.functions = p.fixtures, p.functions
+		state.matchers, state.assertions = p.matchers, p.assertions
 		state.secrets = slices.Clip(p.secrets)
 		ctx = context.WithValue(ctx, scenarioKey{}, state)
 		defer func() { setupContext = ctx }()

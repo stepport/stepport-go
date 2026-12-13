@@ -17,14 +17,16 @@ import (
 // Use it sequentially. Concurrent scenarios must have independent sources
 // or use a clock and reader that are safe for concurrent calls.
 type Scenario struct {
-	values    map[string]any
-	fixtures  string
-	functions map[string]func(*Scenario) (any, error)
-	active    map[string]bool
-	secrets   []string
-	now       func() time.Time
-	random    io.Reader
-	cleanups  []func(context.Context) error
+	values     map[string]any
+	fixtures   string
+	functions  map[string]func(*Scenario) (any, error)
+	matchers   map[string]func(any) bool
+	assertions assertionConfig
+	active     map[string]bool
+	secrets    []string
+	now        func() time.Time
+	random     io.Reader
+	cleanups   []func(context.Context) error
 }
 
 func newScenario(now func() time.Time, random io.Reader) *Scenario {

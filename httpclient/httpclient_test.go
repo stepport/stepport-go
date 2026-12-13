@@ -65,6 +65,11 @@ func TestRequests(t *testing.T) {
 		case "/api/items":
 			w.WriteHeader(201)
 			io.WriteString(w, reply)
+		case "/api/list":
+			io.WriteString(w, `{"items":[`+reply+`,{"id":9007199254740992}],"status":"DECLINED","marker":"#{ignore}","token":73718246}`)
+		case "/api/receipt":
+			w.Header().Set("Content-Type", "application/xml")
+			io.WriteString(w, `<receipt code="OK"><line>A &amp; B</line><line>ABC</line></receipt>`)
 		case "/api/redirect":
 			http.Redirect(w, r, "/unexpected", 307)
 		case "/api/large":
@@ -81,9 +86,17 @@ func TestRequests(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HTTP_TEST_TOKEN", secret)
 	for name, data := range map[string]string{
-		"item.json":  `{"id":"${id}"}`,
-		"reply.json": reply,
+		"item.json":    `{"id":"${id}"}`,
+		"reply.json":   reply,
+		"partial.yaml": "items: [{id: 9007199254740992}, {id: 9007199254740993}]",
+		"pattern.json": `{"items":"#{array}","status":"#{regex:^[A-Z]+$}","marker":"#{string}","token":"#{number}"}`,
+		"literal.json": `{"items":"#{ignore}","status":"${marker}","marker":"#{string}","token":"#{number}"}`,
 		"stepport.yaml": fmt.Sprintf(`fixtures: %q
+assertions:
+  fixtures:
+    partial.yaml:
+      allowExtraFields: true
+      unorderedArrays: true
 httpclient:
   timeout: 5s
   baseURL: %s/api/
@@ -92,6 +105,8 @@ httpclient:
     Authorization: "Bearer ${env.HTTP_TEST_TOKEN}"
   endpoints:
     create: {method: POST, path: /items}
+    list: {method: POST, path: /list}
+    receipt: {method: POST, path: /receipt}
     redirect: {method: POST, path: /redirect}
     large: {method: POST, path: /large}
     denied: {method: POST, path: /denied}
@@ -109,12 +124,42 @@ httpclient:
 
 	const send = `When I send an HTTP request to "create" using "item.json"
 `
+	const list = `When I send an HTTP request to "list" using "item.json"
+`
+	const receipt = `When I send an HTTP request to "receipt" using "item.json"
+`
 	for _, tc := range []struct{ name, steps, wantError string }{
 		{"success", send + `Then the HTTP response status should be 201
 And the HTTP response body should match "reply.json"
 And I save the HTTP response field "$.id" as "number"
 And I save the HTTP response field "$.note" as "note"
 And the saved values are intact`, ""},
+		{"fixture options", list + `Then the HTTP response body should match "partial.yaml"`, ""},
+		{"nested", list + `Then the HTTP response body should match "pattern.json"
+And I save the HTTP response field "$.items[0].id" as "number"
+And I save the HTTP response field "$.items[0].note" as "note"
+And the saved values are intact
+And the HTTP response field "$.items[0].id" should equal "${number}"
+And the HTTP response field "$.items[*].note" should equal "${note}"
+And the HTTP response field "$.status" should equal "DECLINED"`, ""},
+		{"precise mismatch", list + `Then I save the HTTP response field "$.items[0].id" as "number"
+And the HTTP response field "$.items[1].id" should equal "${number}"`, "$.items[1].id: value mismatch"},
+		{"secret number", list + `Then I save the HTTP response field "$.items[0].id" as "number"
+And the HTTP response field "$.token" should equal "${number}"`, "$.token: value mismatch"},
+		{"literal field", list + `Then the HTTP response field "$.status" should equal "#{ignore}"`, "$.status: value mismatch"},
+		{"literal placeholder", list + `Then I save the HTTP response field "$.marker" as "marker"
+And the HTTP response body should match "literal.json"`, "$.status: value mismatch"},
+		{"multiple", list + `Then I save the HTTP response field "$.items[*].id" as "number"`, "expected one match, got 2"},
+		{"xml", receipt + `Then the HTTP response field "/receipt/@code" should equal "OK"
+And the HTTP response field "/receipt/line[1]/text()" should equal "A & B"
+And I save the HTTP response field "/receipt/line[2]" as "line"
+And the HTTP response field "/receipt/line[2]/text()" should equal "${line}"`, ""},
+		{"missing xml", receipt + `Then I save the HTTP response field "/receipt/@missing" as "code"`, "missing HTTP response field"},
+		{"multiple xml", receipt + `Then the HTTP response field "/receipt/line" should equal "ABC"`, "expected one match, got 2"},
+		{"invalid xml", send + `Then the HTTP response field "/receipt" should equal "OK"`, "HTTP response XPath"},
+		{"missing placeholder", list + `Then the HTTP response field "$.status" should equal "${unknown}"`, "missing field"},
+		{"invalid selector", list + `Then the HTTP response field "items" should equal "OK"`, "unsupported HTTP response selector"},
+		{"no response", `Then the HTTP response field "/receipt" should equal "OK"`, "no HTTP response"},
 		{"isolated", "Then the HTTP response status should be 201", "no HTTP response"},
 		{"redirect", `When I send an HTTP request to "redirect" using "item.json"
 Then the HTTP response status should be 307`, ""},
@@ -148,7 +193,7 @@ Then the HTTP response body should match "reply.json"`, "invalid HTTP response J
 				},
 			}
 			code := s.Run()
-			if strings.Contains(output.String(), secret) || strings.Contains(output.String(), "private-body") {
+			if strings.Contains(output.String(), secret) || strings.Contains(output.String(), "private-body") || strings.Contains(output.String(), "73718246") {
 				t.Fatal("diagnostic disclosed private data")
 			}
 			if (code == 0) != (tc.wantError == "") || !strings.Contains(output.String(), tc.wantError) {

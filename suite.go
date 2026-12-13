@@ -61,12 +61,14 @@ func (s *Suite) Use(extensions ...Extension) {
 }
 
 type plan struct {
-	steps     []definition
-	fixtures  string
-	functions map[string]func(*Scenario) (any, error)
-	hooks     []hook
-	secrets   []string
-	safe      *redact.Redactor
+	steps      []definition
+	fixtures   string
+	functions  map[string]func(*Scenario) (any, error)
+	matchers   map[string]func(any) bool
+	assertions assertionConfig
+	hooks      []hook
+	secrets    []string
+	safe       *redact.Redactor
 }
 
 // Validate prepares the suite once, without starting scenarios or making requests.
@@ -93,7 +95,14 @@ func (s *Suite) prepare() (err error) {
 	s.plan.secrets = cfg.Secrets()
 	s.plan.safe = redact.New(s.plan.secrets)
 	s.plan.fixtures = cfg.Fixtures
+	if err := cfg.Decode("assertions", &s.plan.assertions); err != nil {
+		return err
+	}
+	if err := s.plan.assertions.validate(); err != nil {
+		return err
+	}
 	s.plan.functions = make(map[string]func(*Scenario) (any, error))
+	s.plan.matchers = make(map[string]func(any) bool)
 	core := &Registry{owner: "context", cfg: cfg, plan: s.plan}
 	core.Step(Step{
 		ID: "context.uuid", Pattern: "I generate a UUID as {string}",
@@ -109,7 +118,7 @@ func (s *Suite) prepare() (err error) {
 	if core.err != nil {
 		return core.err
 	}
-	names := map[string]bool{"context": true, "fixtures": true}
+	names := map[string]bool{"context": true, "fixtures": true, "assertions": true}
 	for _, ext := range s.extensions {
 		if ext == nil {
 			return errors.New("nil extension")
