@@ -1,0 +1,66 @@
+[
+  {
+    "name": "resolve environment references once and preserve scenario expressions",
+    "yaml": "fixtures: samples\nexample:\n  baseURL: \"https://${env.HOST}/${paymentId}\"\n  headers:\n    X-Trace: \"${uuid()}\"\n  auth:\n    token: \"${env.TEST_VALUE}\"\n",
+    "environment": {"HOST": "example.test", "TEST_VALUE": "${env.HOST}"},
+    "expected": {
+      "fixtures": "samples",
+      "example": {
+        "baseURL": "https://example.test/${paymentId}",
+        "headers": {"X-Trace": "${uuid()}"},
+        "auth": {"token": "${env.HOST}"}
+      }
+    }
+  },
+  {
+    "name": "override existing scalar paths only and respect their types",
+    "yaml": "example:\n  baseURL: \"${env.HOST}\"\n  enabled: \"${env.ENABLED}\"\n  retries: 1\n  headers:\n    X-Trace: initial\n",
+    "environment": {
+      "HOST": "original",
+      "ENABLED": "true",
+      "STEPPORT_EXAMPLE__BASEURL": "https://example.test",
+      "STEPPORT_EXAMPLE__RETRIES": "3",
+      "STEPPORT_EXAMPLE__HEADERS__X_TRACE": "updated",
+      "STEPPORT_EXAMPLE__AUTH__TOKEN": "unused"
+    },
+    "expected": {
+      "example": {
+        "baseURL": "https://example.test",
+        "enabled": true,
+        "retries": 3,
+        "headers": {"X-Trace": "updated"}
+      }
+    }
+  },
+  {
+    "name": "missing environment reference",
+    "yaml": "example:\n  baseURL: \"${env.MISSING_CONFIG_TEST_VALUE}\"\n",
+    "errorPath": "example.baseURL"
+  },
+  {
+    "name": "unknown extension section",
+    "yaml": "wrong: {}\n",
+    "errorPath": "wrong"
+  },
+  {
+    "name": "unknown nested field",
+    "yaml": "example:\n  auth:\n    bad: unexpected\n",
+    "errorPath": "example.auth.bad"
+  },
+  {
+    "name": "invalid typed override",
+    "yaml": "example:\n  retries: 1\n",
+    "environment": {"STEPPORT_EXAMPLE__RETRIES": "many"},
+    "errorPath": "example.retries"
+  },
+  {
+    "name": "duplicate mapping key",
+    "yaml": "example:\n  enabled: true\n  enabled: false\n",
+    "errorPath": "example.enabled"
+  },
+  {
+    "name": "invalid fixture root type",
+    "yaml": "fixtures: [samples]\n",
+    "errorPath": "fixtures"
+  }
+]
