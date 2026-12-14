@@ -30,17 +30,16 @@ A [configuração](../../examples/http/stepport.yaml) associa `health` a
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-A versão publicada v0.1.0 oferece apenas a biblioteca. Use
-`go get github.com/stepport/stepport-go@v0.1.0` para manter essa versão.
-A [candidata v0.2.0](release-notes.md) ainda não tem tag.
+O [StepPort Go v0.2.0](release-notes.md) inclui a CLI e a biblioteca.
+A versão anterior, v0.1.0, oferece apenas a biblioteca.
 
-Em um clone completo, use o mesmo terminal até o fim. Os comandos instalam
-a CLI e a biblioteca no mesmo commit testado em um diretório novo, sem
-`replace` local. Para testar outra revisão, baixe o commit do GitHub e
-atribua o SHA completo a `revision`. Consulte os [resultados da validação](https://github.com/stepport/stepport-go/issues/44).
+Use o mesmo terminal até o fim. Em um clone antigo, baixe a tag com
+`git fetch origin tag v0.2.0`. O exemplo, a CLI e a biblioteca abaixo usam
+a mesma tag em um diretório novo, sem `replace` local. Para testar um
+commit específico, baixe o commit e atribua o SHA completo a `revision`.
 
 ```sh
-revision=cf60cba5bcbb4ca9b3ec7a3a4deb0022c46c0a98
+revision=v0.2.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -57,8 +56,8 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem ser iguais, geralmente uma pseudoversão que termina com o SHA
-abreviado do commit.
+Ambas devem indicar `v0.2.0`. Para um commit sem tag, o Go pode exibir
+uma pseudoversão que termina com o SHA abreviado.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -69,7 +68,7 @@ importação da suíte de aceitação.
 
 Em um módulo existente, copie a feature, a fixture, a configuração e o teste
 escolhido para um mesmo pacote de testes. Preserve a estrutura dos diretórios.
-Use o mesmo comando `go get` com o SHA completo do commit. Depois, execute
+Execute `go get github.com/stepport/stepport-go@v0.2.0` e, em seguida,
 `go mod tidy` e confira as versões selecionadas do StepPort e do Godog.
 Pule a etapa `go mod init`.
 
@@ -122,7 +121,7 @@ Use [mocks HTTP](http-mock.md) para testar um pagamento com dependências extern
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-A candidata mantém a API Go da v0.1.0, o Godog v0.16.0, o
+O StepPort Go v0.2.0 mantém a API Go da v0.1.0, o Godog v0.16.0, o
 [catálogo de steps](../../spec/steps.json), a configuração YAML,
 as [fixtures e templates](resources.md) e as regras de correspondência.
 Execute os cenários do [cliente HTTP](http-client.md) em sequência.
@@ -132,7 +131,7 @@ registros dedicados do WireMock para [verificações com prazo](http-mock.md#wai
 
 Confira a [compatibilidade](index.md#compatibility) a cada atualização.
 Para reverter, restaure as versões anteriores de `go.mod`, `go.sum` e da
-configuração de CI, remova o binário da candidata e os snippets gerados e
+configuração de CI, remova o binário da v0.2.0 e os snippets gerados e
 execute `go test ./...`. As alterações feitas nos serviços de teste permanecem.
 
 A suíte de pagamentos testa o [Playground 3ee229c](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0)

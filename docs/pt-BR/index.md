@@ -8,7 +8,7 @@ inclui uma extensão com configuração tipada e uma suíte Godog existente.
 Dispensa Docker.
 
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
-limpo ou contra um serviço externo. Leia o [rascunho das notas da v0.2.0](release-notes.md)
+limpo ou contra um serviço externo. Leia as [notas da v0.2.0](release-notes.md)
 antes de adotar uma revisão.
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
 [Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.

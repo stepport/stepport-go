@@ -1,19 +1,17 @@
 # StepPort Go
 
-StepPort Go runs Gherkin component tests with Godog. The published **v0.1.0**
-provides the Go library (`go get github.com/stepport/stepport-go@v0.1.0`).
-The [v0.2.0 candidate](docs/en/release-notes.md) adds the CLI and keeps the
-Go API and step definitions compatible. It has no release tag yet.
+StepPort Go runs Gherkin component tests with Godog. [StepPort Go v0.2.0](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
+adds a CLI and keeps the Go API and step definitions compatible with v0.1.0.
+See the [release notes](docs/en/release-notes.md) for changes and rollback.
 
-## Try the candidate without Docker
+## Try v0.2.0 without Docker
 
-Use Git, tar and the latest Go 1.26 patch. From a full clone of this
-repository, start with no `STEPPORT_` overrides. These commands install
-both components at the same [tested commit](https://github.com/stepport/stepport-go/commit/cf60cba5bcbb4ca9b3ec7a3a4deb0022c46c0a98)
-in a fresh module.
+Use Git, tar and the latest Go 1.26 patch. Start in a clone of this
+repository with the `v0.2.0` tag and no `STEPPORT_` overrides. These commands
+install the CLI and library in a fresh module.
 
 ```sh
-revision=cf60cba5bcbb4ca9b3ec7a3a4deb0022c46c0a98
+revision=v0.2.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -37,6 +35,6 @@ Follow the [quickstart](docs/en/getting-started.md#service) to run against
 your service and [collect JUnit XML](docs/en/run.md#junit). Try
 [payments](docs/en/payments.md) for a WireMock example. To
 [roll back](docs/en/getting-started.md#candidate), restore the previous
-module files and CI configuration and remove the candidate CLI and snippets.
+module files and CI configuration and remove the v0.2.0 CLI and snippets.
 
 [English](docs/en/index.md) · [Português brasileiro](docs/pt-BR/index.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)

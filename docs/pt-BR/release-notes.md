@@ -1,9 +1,9 @@
 <a id="overview"></a>
-# Notas da versão v0.2.0 do StepPort Go (rascunho)
+# Notas da versão v0.2.0 do StepPort Go
 
-A versão candidata v0.2.0 adiciona uma CLI à biblioteca Go. A versão
-publicada v0.1.0 contém apenas a biblioteca. A criação da tag e a publicação
-aguardam aprovação separada na [#46](https://github.com/stepport/stepport-go/issues/46).
+O [StepPort Go v0.2.0](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
+adiciona uma CLI à biblioteca Go. A versão anterior, v0.1.0, contém apenas a biblioteca.
+Consulte os resultados da verificação na [#46](https://github.com/stepport/stepport-go/issues/46).
 
 <a id="changes"></a>
 ## O que mudou desde a v0.1.0
@@ -20,10 +20,10 @@ aguardam aprovação separada na [#46](https://github.com/stepport/stepport-go/i
   arquivo e linha. Evite segredos em caminhos e chaves de configuração.
 
 <a id="compatibility"></a>
-## Experimente a versão candidata
+## Instale a v0.2.0
 
-[Instale a CLI e a biblioteca](getting-started.md#consumer) com o mesmo SHA
-completo do commit e o patch mais recente do Go 1.26. A API pública
+[Instale a CLI e a biblioteca](getting-started.md#consumer) com a tag
+`v0.2.0` e o patch mais recente do Go 1.26. A API pública
 Go, a dependência do Godog v0.16.0, os padrões de steps, a configuração,
 os formatos de fixtures e as regras de correspondência permanecem iguais.
 Mantenha os [steps personalizados na sua suíte Go](core.md#existing).
@@ -38,6 +38,6 @@ mais uma vez com outra porta, sem repetir os pagamentos concluídos ([#45](https
 ## Volte à v0.1.0
 
 Restaure as versões anteriores de `go.mod`, `go.sum` e da configuração de CI.
-Remova o binário da versão candidata e os snippets que ele gerou. Em seguida,
+Remova o binário da v0.2.0 e os snippets que ele gerou. Em seguida,
 execute `go test ./...`. A reversão do cliente mantém as alterações feitas
 nos serviços de teste.
