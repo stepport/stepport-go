@@ -13,6 +13,7 @@ antes de adotar uma revisão.
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
 [Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.
 [Execute os cenários HTTP selecionados](run.md) no seu ambiente de teste.
+[Colete relatórios JUnit XML na CI](run.md#junit) para ver os resultados individuais.
 
 <a id="design"></a>
 ## Execute um pagamento via HTTP

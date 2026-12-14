@@ -62,6 +62,53 @@ a instância antes de reutilizá-la. Requisições já enviadas e alterações n
 aplicação não são revertidas. Execute `docker compose down` no diretório do
 Playground para encerrar o ambiente e descartar os pagamentos em memória.
 
+<a id="junit"></a>
+## Colete relatórios JUnit XML na CI
+
+Use `run --format junit` para gerar um relatório XML na saída padrão.
+Os diagnósticos continuam na saída de erro. O padrão é `--format text`.
+Experimente com o binário e o serviço do [exemplo de saúde](#health).
+
+```sh
+reports=$(mktemp -d)
+(
+  cd examples/http
+  unset STEPPORT_HTTPCLIENT__BASEURL
+  export EXAMPLE_URL=http://127.0.0.1:9090
+  "$bin/stepport" run --format junit > "$reports/health.xml"
+)
+```
+
+Espere um caso aprovado com o nome `features/health.feature:3`. No
+[exemplo de pagamento](#payment), adicione `--format junit` antes de `--tags`
+e redirecione a saída padrão para um novo arquivo na mesma execução.
+Executar o comando duas vezes pode criar dois pagamentos.
+
+Configure a CI para coletar o relatório mesmo com o código de saída 1 e
+preservar o código retornado pelo comando. A CLI escreve após a limpeza.
+Uma falha de escrita pode deixar o XML incompleto. Descarte a saída parcial
+e confira o estado do serviço antes de tentar novamente. Opções ou seleções
+por linha inválidas retornam 2 sem relatório.
+
+O [relatório de exemplo](../../spec/junit.xml) ilustra uma falha hipotética
+em P02 após o sucesso de P01. Cada cenário selecionado aparece uma vez na
+suíte `StepPort`, identificado pelo caminho da feature e pela linha.
+Em Scenario Outlines, vale a linha da tabela de Examples. Os tempos estão
+em segundos. Mantenha os caminhos livres de segredos. O relatório omite
+tags, nomes de cenários, textos de steps, corpos de mensagens e erros brutos.
+
+| Resultado | XML |
+|---|---|
+| Sucesso | Um `testcase` sem elementos filhos |
+| Falha de step | `failure` com a localização e o ID do step |
+| Cancelamento ou falha na limpeza | `error` incluindo eventual falha simultânea de step |
+| Selecionado e não iniciado | `skipped` com duração zero |
+
+Uma configuração inválida, uma feature inválida ou uma seleção vazia gera
+um único erro `validation` antes de qualquer requisição. Uma falha fora dos
+hooks de cenário pode acrescentar um erro `execution`. Cenários excluídos
+pelo filtro ficam fora do relatório.
+
 <a id="contract"></a>
 ## Selecione cenários e trate falhas
 
@@ -85,5 +132,5 @@ e todos os ambientes de teste. Na CLI, mesmo uma falha esperada retorna erro.
 | Código | Significado |
 |---|---|
 | 0 | Todos os cenários selecionados passaram ou foi solicitada ajuda. |
-| 1 | Houve falha de validação, execução ou limpeza, ou a execução foi cancelada. |
+| 1 | Houve falha de validação, execução, limpeza ou escrita, ou a execução foi cancelada. |
 | 2 | Comando, opções, expressão de tags ou seleção por linha inválidos. |
