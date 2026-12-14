@@ -30,8 +30,9 @@ Mantenha os [steps personalizados na sua suíte Go](core.md#existing).
 
 A [suíte de pagamentos](payments.md#run) continua usando o
 [Playground 3ee229c](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0)
-e o WireMock 3.13.2-3. Um conflito de portas no host pode interromper a
-configuração de notificações para P14 e P15 ([#45](https://github.com/stepport/stepport-go/issues/45)).
+e o WireMock 3.13.2-3. Se o RootlessKit indicar uma porta local ocupada ao
+ativar as notificações de P14 e P15, o executor tenta essa configuração
+mais uma vez com outra porta, sem repetir os pagamentos concluídos ([#45](https://github.com/stepport/stepport-go/issues/45)).
 
 <a id="rollback"></a>
 ## Volte à v0.1.0

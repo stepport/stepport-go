@@ -28,8 +28,9 @@ rules are unchanged. Keep [custom steps in your Go suite](core.md#existing).
 
 The [payment suite](payments.md#run) still uses
 [Playground 3ee229c](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0)
-and WireMock 3.13.2-3. A host port conflict can interrupt notification
-setup for P14 and P15 ([#45](https://github.com/stepport/stepport-go/issues/45)).
+and WireMock 3.13.2-3. If RootlessKit reports a busy loopback port while
+enabling notifications for P14 and P15, the runner retries setup once
+with a new port without repeating completed payments ([#45](https://github.com/stepport/stepport-go/issues/45)).
 
 <a id="rollback"></a>
 ## Return to v0.1.0
