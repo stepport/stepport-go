@@ -1,0 +1,117 @@
+{
+  "idempotencyKey": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "request": {
+    "customerId": "11111111-1111-4111-8111-111111111111",
+    "amount": 1250,
+    "currency": "BRL"
+  },
+  "responses": [
+    {
+      "status": 201,
+      "location": "/payments/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "body": {
+        "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "customerId": "11111111-1111-4111-8111-111111111111",
+        "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"
+      }
+    },
+    {
+      "status": 201,
+      "location": "/payments/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "body": {
+        "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "customerId": "11111111-1111-4111-8111-111111111111",
+        "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"
+      }
+    }
+  ],
+  "bankCalls": 1,
+  "postBankFailure": {
+    "code": "PAYMENT_STORAGE_UNAVAILABLE",
+    "statuses": [503, 503],
+    "bankCalls": 1,
+    "insertAttempts": 1,
+    "rowsAfterRollback": [0],
+    "rowsAfterLostAcknowledgement": [0, 1]
+  },
+  "read": {
+    "name": "paymentByCustomer",
+    "bindings": ["11111111-1111-4111-8111-111111111111"],
+    "timeoutMs": 1000,
+    "expected": {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "customerId": "11111111-1111-4111-8111-111111111111",
+      "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"
+    }
+  },
+  "cases": [
+    {
+      "name": "one committed row after creation and again after replay",
+      "rows": [
+        {"id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"}
+      ],
+      "outcome": "match"
+    },
+    {"name": "no record for this customer", "rows": [], "outcome": "missing"},
+    {
+      "name": "second payment for the same customer differs from the first",
+      "rows": [
+        {"id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"},
+        {"id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 9999, "currency": "BRL", "status": "DECLINED"}
+      ],
+      "outcome": "duplicate"
+    },
+    {
+      "name": "different payment ID",
+      "rows": [
+        {"id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"}
+      ],
+      "outcome": "mismatch"
+    },
+    {
+      "name": "different amount",
+      "rows": [
+        {"id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 1251, "currency": "BRL", "status": "AUTHORIZED"}
+      ],
+      "outcome": "mismatch"
+    },
+    {
+      "name": "numeric text is not an integer",
+      "rows": [
+        {"id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "customerId": "11111111-1111-4111-8111-111111111111", "amount": "1250", "currency": "BRL", "status": "AUTHORIZED"}
+      ],
+      "outcome": "mismatch"
+    },
+    {
+      "name": "unexpected currency",
+      "rows": [
+        {"id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 1250, "currency": "USD", "status": "AUTHORIZED"}
+      ],
+      "outcome": "mismatch"
+    },
+    {
+      "name": "different decision",
+      "rows": [
+        {"id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 1250, "currency": "BRL", "status": "DECLINED"}
+      ],
+      "outcome": "mismatch"
+    },
+    {
+      "name": "unexpected null in the projection",
+      "rows": [
+        {"id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 1250, "currency": "BRL", "status": null}
+      ],
+      "outcome": "mismatch"
+    },
+    {"name": "cannot connect", "error": "connection", "outcome": "unavailable"},
+    {
+      "name": "incomplete result after a matching row",
+      "rows": [
+        {"id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"}
+      ],
+      "error": "stream", "outcome": "unavailable"
+    },
+    {"name": "read budget exhausted", "error": "deadline", "outcome": "timeout"},
+    {"name": "caller stopped the read", "error": "cancellation", "outcome": "cancelled"}
+  ]
+}

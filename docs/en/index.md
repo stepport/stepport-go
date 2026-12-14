@@ -24,6 +24,8 @@ Configure the [HTTP client](http-client.md) and use [assertions](assertions.md)
 to compare responses and save fields.
 See the [grammar](design.md) and [notification examples](http-mock.md#waiting)
 for asynchronous checks.
+The [proposed PostgreSQL check](postgresql.md) describes how to verify
+payment creation and replay independently of the HTTP response.
 
 <a id="compatibility"></a>
 ## Check compatibility

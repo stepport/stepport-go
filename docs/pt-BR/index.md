@@ -24,6 +24,9 @@ Veja o [guia de fixtures e templates](resources.md) para corpos de requisição
 e headers. Configure o [cliente HTTP](http-client.md) e use [asserções](assertions.md)
 para comparar respostas e salvar campos. Consulte a [gramática](design.md) e
 os [exemplos de notificações](http-mock.md#waiting) para verificações assíncronas.
+A [proposta de verificação com PostgreSQL](postgresql.md) descreve como
+verificar a criação e a repetição de um pagamento de forma independente
+da resposta HTTP.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade
