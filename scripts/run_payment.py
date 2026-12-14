@@ -5,7 +5,10 @@ from collections import Counter
 import json
 import os
 from pathlib import Path
+import re
+import socket
 import subprocess
+import sys
 import tempfile
 import uuid
 
@@ -68,6 +71,19 @@ def check_coverage(base, notifications):
     print(f"Verified {len(expected)} scenarios across {actual.total()} executions, including the P01 replay.")
 
 
+def replacement_port(busy):
+    # Docker publishes on loopback. Keep the first socket bound if the OS
+    # selected the failed port, so the second allocation must be different.
+    with socket.socket() as first:
+        first.bind(("127.0.0.1", 0))
+        port = first.getsockname()[1]
+        if port != busy:
+            return str(port)
+        with socket.socket() as second:
+            second.bind(("127.0.0.1", 0))
+            return str(second.getsockname()[1])
+
+
 def run(directory):
     project = "stepport-" + uuid.uuid4().hex
     # Local overrides must never redirect this test to a shared environment.
@@ -79,12 +95,17 @@ def run(directory):
     files = ["-f", "compose.yaml"]
     services = {"playground": "APP_URL", "customer": "CUSTOMER_URL", "bank": "BANK_URL"}
 
-    def compose(*args, capture=False):
-        return subprocess.run(
+    def compose(*args, capture=False, capture_errors=False):
+        result = subprocess.run(
             ["docker", "compose", *files, "-p", project, *args],
-            cwd=directory, env=env, check=True, text=True,
+            cwd=directory, env=env, text=True,
             stdout=subprocess.PIPE if capture else None,
-        ).stdout
+            stderr=subprocess.PIPE if capture_errors else None,
+        )
+        if result.stderr:
+            sys.stderr.write(result.stderr)
+        result.check_returncode()
+        return result.stdout
 
     def test(*selection):
         test_env = env.copy()
@@ -106,7 +127,24 @@ def run(directory):
         # Re-read all ports after Compose applies the overlay.
         files.extend(["-f", "compose.notifications.yaml"])
         services["notification"] = "NOTIFICATION_URL"
-        compose("up", "--no-build", "--wait", "--wait-timeout", "90")
+        start = ("up", "--no-build", "--wait", "--wait-timeout", "90")
+        try:
+            compose(*start, capture_errors=True)
+        except subprocess.CalledProcessError as error:
+            # Only retry the daemon's loopback bind failure for this project's
+            # new or recreated endpoint. Never replay completed Go tests.
+            conflict = re.search(
+                rf"^Error response from daemon: .*on endpoint {re.escape(project)}-(playground|notification)-1 "
+                r".*listen tcp4? 127\.0\.0\.1:([0-9]+): bind: address already in use\s*\Z",
+                error.stderr or "", re.MULTILINE,
+            )
+            if not conflict:
+                raise
+            service, busy = conflict.groups()
+            env = {**env, service.upper() + "_PORT": replacement_port(int(busy))}
+            print(f"Retrying notification setup once with a new {service} port.", file=sys.stderr)
+            # A concurrent bind after we release the socket must still fail.
+            compose(*start)
         notifications = test("-run", "^TestNotifications$")
         check_coverage(base, notifications)
     finally:

@@ -1,5 +1,6 @@
 """Exercise the Compose handoff without starting services."""
 
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -7,7 +8,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from run_payment import check_coverage, passed_tests, run
+from run_payment import check_coverage, passed_tests, replacement_port, run
 
 
 BASE = ["TestPaymentInventory/base/@P01", "TestPaymentInventory/notifications/@P14",
@@ -15,7 +16,22 @@ BASE = ["TestPaymentInventory/base/@P01", "TestPaymentInventory/notifications/@P
 NOTIFICATIONS = ["TestNotifications/@P14"]
 
 
+def collision(project, service, port=32772):
+    return ("Error response from daemon: failed to set up container networking: "
+            f"driver failed programming external connectivity on endpoint {project}-{service}-1 "
+            "(abc123): error while calling RootlessKit PortManager.AddPort(): "
+            f"listen tcp4 127.0.0.1:{port}: bind: address already in use\n")
+
+
 class PaymentRunnerTest(unittest.TestCase):
+    def test_does_not_reuse_the_busy_port_if_the_os_selects_it_again(self):
+        with patch("run_payment.socket.socket") as allocate:
+            bound = allocate.return_value.__enter__.return_value
+            bound.getsockname.side_effect = [("127.0.0.1", 32772), ("127.0.0.1", 41009)]
+            self.assertEqual(replacement_port(32772), "41009")
+            self.assertEqual(allocate.call_count, 2)
+            bound.bind.assert_called_with(("127.0.0.1", 0))
+
     def test_requires_every_scenario_and_replay_in_the_correct_stage(self):
         for base, notifications in ((BASE, []), (BASE[:-1], NOTIFICATIONS),
                                     (BASE + NOTIFICATIONS, []), (BASE, NOTIFICATIONS * 2),
@@ -31,8 +47,21 @@ class PaymentRunnerTest(unittest.TestCase):
             passed_tests(subprocess.CompletedProcess(["go"], 1, stdout=""))
 
     def test_switches_to_published_notification_port_and_refreshes_playground(self):
+        self.check_handoff()
+
+    def test_retries_only_the_colliding_service_port_without_replaying_payments(self):
+        for service in ("playground", "notification"):
+            with self.subTest(service=service), \
+                    patch("run_payment.replacement_port", return_value="41009") as replacement:
+                self.check_handoff(service)
+                replacement.assert_called_once_with(32772)
+
+    def check_handoff(self, failed_service=None):
         tests = []
         projects = set()
+        starts = []
+        ports = []
+        port_keys = ("PLAYGROUND_PORT", "NOTIFICATION_PORT", "CUSTOMER_PORT", "BANK_PORT")
 
         def command(args, *, env, **kwargs):
             if args[0] == "go":
@@ -40,21 +69,35 @@ class PaymentRunnerTest(unittest.TestCase):
                 names = NOTIFICATIONS if "-run" in args else BASE
                 events = [json.dumps({"Action": "pass", "Test": name}) for name in names]
                 return subprocess.CompletedProcess(args, 0, stdout="\n".join(events))
-            projects.add(args[args.index("-p") + 1])
+            project = args[args.index("-p") + 1]
+            projects.add(project)
             overlay = "compose.notifications.yaml" in args
+            if "up" in args:
+                starts.append(overlay)
+                ports.append({k: env[k] for k in port_keys})
+                if failed_service and overlay and len(starts) == 2:
+                    self.assertEqual(kwargs["stderr"], subprocess.PIPE)
+                    return subprocess.CompletedProcess(args, 1, stderr=collision(project, failed_service))
             if "port" in args:
-                ports = {"playground": 3100 if overlay else 3000, "customer": 3001,
-                         "bank": 3002, "notification": 3003}
-                return subprocess.CompletedProcess(args, 0, stdout=f"127.0.0.1:{ports[args[-2]]}\n")
+                published = {"playground": 3100 if overlay else 3000, "customer": 3001,
+                             "bank": 3002, "notification": 3003}
+                return subprocess.CompletedProcess(args, 0, stdout=f"127.0.0.1:{published[args[-2]]}\n")
             return subprocess.CompletedProcess(args, 0)
 
         with patch.dict(os.environ, {"NOTIFICATION_URL": "http://external",
                                      "STEPPORT_HTTPCLIENT__BASEURL": "http://external"}), \
+                patch("sys.stderr", new_callable=StringIO) as diagnostics, \
                 patch("run_payment.subprocess.run", side_effect=command) as process:
             with patch("builtins.print") as output:
                 run(Path("playground"))
-            output.assert_called_once_with("Verified 2 scenarios across 3 executions, including the P01 replay.")
+            output.assert_called_with("Verified 2 scenarios across 3 executions, including the P01 replay.")
         self.assertEqual(len(projects), 1)
+        self.assertEqual(starts, [False, True, True] if failed_service else [False, True])
+        self.assertEqual(ports[:2], [dict.fromkeys(port_keys, "0")] * 2)
+        if failed_service:
+            self.assertIn("bind: address already in use", diagnostics.getvalue())
+            key = failed_service.upper() + "_PORT"
+            self.assertEqual(ports[2], {**ports[1], key: "41009"})
         (base, first), (overlay, second) = tests
         self.assertIn("-json", base)
         self.assertEqual(base[base.index("-skip") + 1], "^TestNotifications$")
@@ -68,19 +111,40 @@ class PaymentRunnerTest(unittest.TestCase):
         self.assertIn("compose.notifications.yaml", cleanup)
         self.assertIn("down", cleanup)
 
-    def test_cleans_up_after_either_stack_fails(self):
-        for fail_overlay in (False, True):
+    def test_propagates_failures_and_cleans_up_after_at_most_one_overlay_retry(self):
+        for fail_overlay, errors in (
+            (False, [collision("{project}", "playground")]),
+            (True, ["container playground is unhealthy"]),
+            (True, [collision("{project}", "playground") + "dependency failed to start"]),
+            (True, [collision("another-project", "playground")]),
+            (True, [collision("{project}", "playground"), collision("{project}", "playground", 41009)]),
+        ):
+            failures = []
+
             def command(args, **kwargs):
                 if "up" in args and ("compose.notifications.yaml" in args) == fail_overlay:
-                    raise subprocess.CalledProcessError(1, args)
+                    self.assertLess(len(failures), len(errors), "unexpected Compose retry")
+                    project = args[args.index("-p") + 1]
+                    message = errors[len(failures)].format(project=project)
+                    failures.append(message)
+                    return subprocess.CompletedProcess(args, 1, stderr=message)
                 if args[0] == "go":
                     return subprocess.CompletedProcess(args, 0, stdout="")
                 return subprocess.CompletedProcess(args, 0, stdout="127.0.0.1:3010")
 
-            with self.subTest(overlay=fail_overlay), \
+            with self.subTest(overlay=fail_overlay, errors=errors), \
+                    patch("sys.stderr", new_callable=StringIO) as diagnostics, \
+                    patch("run_payment.replacement_port", return_value="41009"), \
                     patch("run_payment.subprocess.run", side_effect=command) as process:
-                with self.assertRaises(subprocess.CalledProcessError):
+                with self.assertRaises(subprocess.CalledProcessError) as caught:
                     run(Path("playground"))
+                self.assertEqual(len(failures), len(errors))
+                self.assertEqual(caught.exception.stderr, failures[-1])
+                self.assertIn(failures[-1], diagnostics.getvalue())
+                commands = [call.args[0] for call in process.call_args_list]
+                self.assertEqual(sum(args[0] == "go" for args in commands), int(fail_overlay))
+                projects = {args[args.index("-p") + 1] for args in commands if args[0] == "docker"}
+                self.assertEqual(len(projects), 1)
                 cleanup = process.call_args.args[0]
                 self.assertIn("down", cleanup)
                 self.assertEqual("compose.notifications.yaml" in cleanup, fail_overlay)

@@ -24,6 +24,12 @@ e remove os recursos do próprio projeto Compose ao terminar.
 python3 scripts/run_payment.py
 ```
 
+Ao ativar as notificações, o RootlessKit pode indicar uma porta local
+ocupada no Playground ou no mock de notificações deste projeto. Nesse
+caso, o executor tenta configurar esses serviços mais uma vez com outra
+porta, sem repetir a suíte inicial. A execução termina se houver outro
+conflito ou se falhar uma verificação de saúde ou um teste.
+
 O executor compara os testes Go concluídos com os cenários encontrados pelo
 Godog. Cada cenário deve passar na etapa prevista, com uma execução extra
 de P01. Um teste ignorado, um cenário ausente ou uma repetição inesperada

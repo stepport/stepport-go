@@ -24,6 +24,11 @@ at the end.
 python3 scripts/run_payment.py
 ```
 
+If RootlessKit reports a busy loopback port for this project's Playground or
+notification mock while enabling notifications, the runner retries that
+setup once with a different port. It never replays the base suite.
+A second collision, a failed health check or a failed test stops the run.
+
 The runner compares completed Go tests with the scenarios discovered by
 Godog. Each scenario must pass in its assigned stage, with one extra run of
 P01. A skipped test, missing scenario or unexpected repetition fails the run.
