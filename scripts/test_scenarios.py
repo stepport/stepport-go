@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check_scenarios import check, classify, expression
+from check_scenarios import check, check_corpus, classify, expression
 
 
 class MatchingTest(unittest.TestCase):
@@ -51,6 +51,23 @@ Feature: Payments
 
     def test_compiles_background_and_inherits_feature_tags(self):
         self.assertEqual(self.validate(self.feature), 1)
+
+    def test_postgres_is_opt_in_and_requires_globally_unique_scenario_ids(self):
+        pg = {"step": {"id": "postgresql.row", "pattern": "one row"},
+              "stepCases": [{"text": "one row", "expected": "postgresql.row"}]}
+        replay = self.feature.replace("@P01", "@P30").replace("Created", "Replayed") + "    And one row\n"
+        with TemporaryDirectory() as directory:
+            http, database = (Path(directory) / name for name in ("http.feature", "database.feature"))
+            http.write_text(self.feature, encoding="utf-8")
+            database.write_text(replay, encoding="utf-8")
+            self.assertEqual(check_corpus([http], [database], self.forms, [], [], pg), 2)
+            with self.assertRaisesRegex(ValueError, "undefined"):
+                check_corpus([database], [http], self.forms, [], [], pg)
+            with self.assertRaisesRegex(ValueError, "without scenarios"):
+                check_corpus([http], [], self.forms, [], [], pg)
+            database.write_text(replay.replace("@P30", "@P01"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unique @Pnn"):
+                check_corpus([http], [database], self.forms, [], [], pg)
 
     def test_rejects_invalid_steps_and_metadata(self):
         for old, new, error in [

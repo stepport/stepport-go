@@ -1,50 +1,126 @@
 <a id="overview"></a>
-# Proposta de verificação da criação de pagamentos no PostgreSQL
+# Verifique um único pagamento no PostgreSQL
 
-Após duas requisições idênticas, o serviço gravou um único pagamento e chamou
-o banco uma só vez? A proposta da [#47](https://github.com/stepport/stepport-go/issues/47)
-define como verificar cada resultado de forma independente. Ela não adiciona
-steps executáveis, chaves de configuração ou drivers. A CLI e a
-[suíte HTTP](payments.md#run) mantêm o catálogo atual e dispensam banco de dados.
+O [P30](../../acceptance/postgresql/features/payment.feature) envia a mesma
+requisição duas vezes com a mesma chave. As duas respostas devem identificar
+o mesmo pagamento. A base deve conter um único registro de criação para o
+cliente e o banco deve ter recebido uma única solicitação de autorização.
+
+Use uma revisão que inclua a [extensão Go](../../postgresql). A tag v0.2.0
+é anterior à extensão. A CLI e a [suíte HTTP](payments.md#run) mantêm o
+catálogo integrado e dispensam banco de dados.
+
+<a id="run"></a>
+## Execute P30 em ambiente isolado
+
+Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
+com `--wait`. Não é preciso fornecer credenciais nem iniciar os serviços.
+
+```sh
+python3 -B scripts/run_postgresql.py
+```
+
+O [executor](../../scripts/run_postgresql.py) verifica uma cópia limpa do
+[Playground d50e40c](https://github.com/stepport/stepport-playground/tree/d50e40c37285208368d3e02e2920abae710ee002)
+e compila o serviço localmente. Para obter o mesmo commit de um clone local,
+acrescente `../stepport-playground` ao comando. Cada projeto tem seu próprio
+serviço, duas instâncias do WireMock e o [PostgreSQL 17.12](https://github.com/stepport/stepport-playground/blob/d50e40c37285208368d3e02e2920abae710ee002/postgres/Dockerfile)
+com imagem fixada por digest. O executor gera credenciais, usa portas
+temporárias de loopback e remove seus recursos mesmo se o teste ou a
+inicialização falhar.
+
+Espere que `TestPostgreSQLPayment` passe. A [suíte de integração](../../acceptance/postgresql)
+usa a tag de compilação `acceptance`. Ela também testa linhas ausentes,
+duplicadas e divergentes e confere se a linha de outro cliente permanece
+intacta após a limpeza em todos os casos. Só o código de teste precisa de
+acesso administrativo para inserir e remover seus próprios dados.
+Use bases descartáveis e dados sintéticos.
+
+<a id="read"></a>
+## Registre uma consulta somente de leitura
+
+Importe `github.com/stepport/stepport-go/postgresql` no teste Go. Use uma URL
+`postgres://` ou `postgresql://` com usuário, host e nome da base no servidor
+primário. Conceda ao usuário de leitura acesso ao esquema e apenas `SELECT`
+na tabela consultada. Mantenha credenciais fora de features, fixtures e logs.
+A [configuração](../../acceptance/postgresql/stepport.yaml) cobre HTTP e fixtures.
+A suíte fornece a URL e o SQL fixo e confiável diretamente em Go.
+
+```go
+suite := stepport.New(stepport.WithConfig("stepport.yaml"))
+suite.Use(httpclient.New(), httpmock.New(), postgresql.New(
+    os.Getenv("POSTGRES_READER_URL"),
+    postgresql.Query{
+        Name: "paymentByCustomer",
+        SQL: `SELECT id, customer_id AS "customerId", amount, currency, status
+              FROM playground.payment_creations
+              WHERE customer_id = $1
+              LIMIT 2`,
+        Bindings: []postgresql.Type{postgresql.UUID},
+        Columns: map[string]postgresql.Type{
+            "id": postgresql.UUID, "customerId": postgresql.UUID,
+            "amount": postgresql.BigInt, "currency": postgresql.Text,
+            "status": postgresql.Text,
+        },
+    },
+))
+```
+
+Use esta suíte no [teste autônomo ou no executor Godog existente](core.md#standalone).
+A feature seleciona um nome registrado e uma [fixture](../../acceptance/fixtures/postgresql/payment.json).
+Ela não pode fornecer SQL, identificadores de colunas nem strings de conexão.
+
+```gherkin
+And the PostgreSQL query "paymentByCustomer" should return one row using "postgresql/payment.json"
+```
+
+```json
+{
+  "bindings": ["${customerId}"],
+  "expected": {
+    "id": "${paymentId}", "customerId": "${customerId}",
+    "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"
+  }
+}
+```
+
+Use um único `SELECT` fixo por [consulta registrada](../../acceptance/postgresql/catalogue_test.go).
+Os nomes diferenciam maiúsculas de minúsculas. Use nomes únicos para as
+consultas e os nomes exatos das colunas. Comece cada nome com uma letra ASCII
+ou sublinhado, seguido de até 62 letras ASCII, dígitos ou sublinhados. Use
+um alias no SQL para adaptar outros nomes de coluna.
+Os tipos aceitos são `UUID`, `BigInt` e `Text`. A fixture JSON ou YAML contém
+apenas `bindings` na ordem dos parâmetros e `expected` com um valor não nulo
+por coluna. Use um UUID com hífens e um inteiro de 64 bits com sinal sem
+aspas. Um UUID ausente ou inválido causa falha antes da conexão.
+O driver vincula `customerId` a `$1`. Filtre apenas pelo cliente para que um
+ID diferente não oculte uma duplicata. `LIMIT 2` basta para distinguir zero,
+uma ou várias linhas. Só `paymentId` vem da resposta. Os dados de entrada
+do teste e o mock que aprova o pagamento definem os demais valores esperados.
 
 <a id="replay"></a>
 ## Observe a criação e a repetição da requisição
 
-Use o [pagamento bem-sucedido de P01](../../acceptance/features/authorization.feature)
-e envie as requisições com chave de idempotência como em [P08](../../acceptance/features/idempotency.feature).
-O executor usa clientes diferentes nas duas execuções de P01. Só P08
-repete uma requisição com a mesma chave.
-
-1. Gere um UUID para o cliente e outro, ainda sem uso, para
-   `Idempotency-Key`. Confirme que não há linhas para esse cliente. Use
-   mocks isolados para o cliente e o banco. Configure o banco para aprovar
-   o pagamento.
-2. Envie `POST /payments` com a [fixture da requisição](../../acceptance/fixtures/requests/payment.json)
-   e a chave. Exija HTTP 201 e o [corpo da resposta de autorização](../../acceptance/fixtures/responses/payment-created.json).
-   Salve `$.id` como `paymentId`. Verifique se `Location` é igual a
-   `/payments/{paymentId}` e leia imediatamente a linha de criação.
-3. Defina de novo o header, que vale para uma única requisição. Repita
-   o cliente, o valor, a moeda e a chave. Espere 201 com o mesmo corpo,
-   ID e `Location` e o header de correlação desta requisição. Faça
-   outra leitura. Cada leitura deve encontrar exatamente uma linha com o
-   ID original, o cliente de teste, 1250 centavos (R$ 12,50), `BRL` e
-   `AUTHORIZED`.
-4. Antes da limpeza, confira os [registros independentes do WireMock](../../acceptance/authorization_test.go)
-   para as duas requisições. Espere uma única consulta ao cliente e um
-   único `POST /authorizations` ao banco com os dados de teste. Em outra
-   conexão, sem usar a extensão, conte todas as linhas desse cliente
-   e confira os campos gravados.
-   Uma consulta HTTP bem-sucedida por si só não comprova a persistência.
+1. Gere um UUID para o cliente e outro para `Idempotency-Key`.
+   Comece sem linhas para esse cliente.
+2. Envie o [pagamento](../../acceptance/fixtures/requests/payment.json).
+   Exija 201 e o [corpo da resposta de autorização](../../acceptance/fixtures/responses/payment-created.json).
+   Salve `$.id` como `paymentId`, verifique `Location` e leia a linha imediatamente.
+3. Defina de novo o header da chave, que vale para uma única requisição.
+   Repita o mesmo pagamento. Exija 201, o mesmo ID, corpo e `Location` e o
+   header de correlação da requisição atual. Leia de novo. Cada leitura deve
+   encontrar uma única linha correspondente a 1250 centavos (R$ 12,50).
+4. Confira a contagem e os campos de forma independente em outra conexão.
+   Verifique nos dois registros do WireMock se houve uma única consulta ao
+   cliente e um único `POST /authorizations` ao banco com os dados do teste.
 
 <a id="storage"></a>
 ## Registro de criação no Playground
 
-Por padrão, o Playground continua usando a memória. Ao ativar explicitamente
-a fixture do PostgreSQL, cada nova decisão com resposta 201 gera um registro
-imutável em `playground.payment_creations`. As rotas existentes permanecem
-iguais. Alterações, estornos e exclusões posteriores afetam apenas o estado
-atual do pagamento. Repetir a requisição de criação nunca restaura um
-pagamento excluído nem grava outra linha.
+A [fixture opcional](https://github.com/stepport/stepport-playground/blob/d50e40c37285208368d3e02e2920abae710ee002/docs/pt-BR/postgresql.md#configuration)
+grava cada nova decisão com resposta 201 em `playground.payment_creations`.
+Alterações, estornos e exclusões afetam apenas o estado atual do pagamento.
+Repetir a criação nunca restaura um pagamento excluído nem insere outra linha.
 
 | Coluna | Tipo no PostgreSQL | Valor obrigatório |
 |---|---|---|
@@ -54,108 +130,49 @@ pagamento excluído nem grava outra linha.
 | `currency` | `text NOT NULL` | `BRL` |
 | `status` | `text NOT NULL` | Decisão inicial do banco, `AUTHORIZED` ou `DECLINED` |
 
-Preserve as [regras de idempotência do Playground](https://github.com/stepport/stepport-playground/blob/3ee229c63bd27c3c7e0066c0e28000aac178fbc0/docs/pt-BR/index.md#lifecycle).
-A chave vale para todos os clientes de uma mesma instância em execução.
-Mantenha a chave na memória e fora da tabela. Uma requisição sem chave,
-como em P01, não tem proteção contra repetição. Reenviá-la após uma falha
-de gravação pode causar outra cobrança. Não há garantia de deduplicação
-entre reinicializações ou entre instâncias.
+A [chave de idempotência](https://github.com/stepport/stepport-playground/blob/d50e40c37285208368d3e02e2920abae710ee002/docs/pt-BR/index.md#lifecycle)
+vale para todos os clientes de uma instância em execução e fica apenas na
+memória. Dados inválidos não geram chamadas nem gravações. Uma falha na
+consulta do cliente libera a chave. Reutilizar a chave com outros dados
+válidos retorna 409 `IDEMPOTENCY_CONFLICT` sem chamadas ou gravações adicionais.
+Requisições idênticas simultâneas compartilham uma tentativa até o commit,
+mesmo se uma requisição em espera for cancelada.
 
-- Rejeite entradas inválidas antes de chamar dependências ou gravar dados.
-  Uma falha na consulta do cliente libera a chave. Se os dados mudarem,
-  mas continuarem válidos, o uso de uma chave reservada retorna 409
-  `IDEMPOTENCY_CONFLICT` sem chamadas ou gravações adicionais.
-- Requisições idênticas simultâneas compartilham uma única tentativa.
-  Mantenha a reserva até o fim da gravação. Se uma requisição em espera
-  for cancelada, a que reservou a chave continua em execução.
-- Após uma decisão válida do banco, gere o ID uma única vez e confirme
-  uma única inserção dentro de um prazo limitado. Só após a confirmação
-  do commit o serviço pode disponibilizar o pagamento em memória, enviar
-  a notificação quando aplicável e retornar 201. Nesse momento, uma nova
-  leitura no servidor primário deve encontrar a linha.
-- Após qualquer tentativa de chamar o banco, guarde o resultado associado
-  à chave, inclusive em caso de erro. Preserve os erros atuais do banco.
-  Se a persistência falhar após a chamada, retorne 503
-  `PAYMENT_STORAGE_UNAVAILABLE` sem `Location`, pagamento em memória ou
-  notificação. Guarde essa falha mesmo se o cliente se desconectar. Um
-  rollback confirmado deixa zero linhas. Se a confirmação do commit se
-  perder, pode haver zero ou uma linha. Em caso de dúvida, faça o teste
-  falhar e inspecione o banco de dados isolado. Nunca repita a cobrança
-  nem a inserção para a mesma chave.
-
-<a id="read"></a>
-## Uma asserção somente de leitura
-
-A asserção proposta recebe o nome de uma consulta registrada, os valores
-dos parâmetros em ordem e uma linha esperada com tipos definidos. A suíte
-de testes define o SQL fixo de `paymentByCustomer`. As features não podem
-fornecer SQL, identificadores ou strings de conexão. Use o driver para
-vincular o `customerId` do cenário ao parâmetro `$1` como UUID. Rejeite um
-UUID ausente ou inválido antes de abrir a conexão.
-
-```sql
-SELECT id, customer_id AS "customerId", amount, currency, status
-FROM playground.payment_creations
-WHERE customer_id = $1
-LIMIT 2
-```
-
-Use uma role separada com permissão apenas para acessar o esquema e
-executar SELECT nessa tabela. Faça uma única consulta somente de leitura
-no servidor primário com um novo snapshot. O prazo total de um segundo
-inclui a obtenção da conexão, a execução e a leitura do resultado.
-Respeite prazos mais curtos de quem fez a chamada. O cancelamento antes
-da leitura impede seu início. Durante a leitura, ele interrompe a operação
-e descarta os resultados parciais. Não consulte em loop nem repita a tentativa.
-Mantenha a preparação, as requisições HTTP e as gravações fora da leitura.
-
-Confira primeiro o número de linhas. A ausência de linhas indica `missing`. Uma
-segunda linha indica `duplicate`, mesmo que só a primeira corresponda ao
-esperado. Filtrar por ID, valor ou status poderia ocultar essa segunda
-linha. Compare UUIDs por valor, quantias como inteiros de 64 bits com sinal
-e textos por igualdade exata. Um valor nulo, tipo incorreto ou valor
-diferente indica `mismatch`. Extraia apenas o ID da primeira resposta.
-Obtenha as demais expectativas a partir do cenário e do mock que aprova
-o pagamento.
-
-Qualquer falha de leitura reprova o teste, inclusive uma falha no fluxo
-de dados após a primeira linha. Distinga `unavailable`, `timeout` e
-`cancelled` de divergências nos dados. Informe apenas o nome registrado,
-o resultado e, quando útil, uma coluna conhecida ou uma contagem limitada.
-Omita SQL, detalhes de conexão, erros brutos, chaves, IDs, parâmetros e
-conteúdo das linhas. Em todos os casos, feche o conjunto de resultados
-e libere a conexão. Quem gerencia o pool deve fechá-lo. Relate falhas de
-limpeza junto com o erro original, omitindo os mesmos dados sensíveis.
+Após tentar chamar o banco, o serviço guarda até os erros associados à
+chave, mesmo se o cliente se desconectar. Só após confirmar a inserção o
+serviço disponibiliza o pagamento em memória, envia a notificação quando
+aplicável e retorna 201. Uma falha de gravação retorna 503
+`PAYMENT_STORAGE_UNAVAILABLE` sem `Location`, pagamento em memória ou
+notificação. Um rollback confirmado deixa zero linhas. Se a confirmação do commit se
+perder, pode haver zero ou uma linha. Em caso de dúvida, faça o teste falhar.
+Repetir com a mesma chave não refaz a cobrança nem a inserção. Tentar de
+novo sem chave, após reiniciar o serviço ou em outra instância pode causar
+outra cobrança.
 
 <a id="verification"></a>
-## Verifique a proposta e selecione uma revisão do serviço
+## Interprete os resultados
 
-Os [exemplos portáveis](../../spec/postgresql.json) usam IDs sintéticos.
-`responses` registra a criação e a repetição nessa ordem. `postBankFailure`
-descreve um caso separado de falha na inserção ou no commit e sua repetição.
-Cada caso fornece linhas da consulta por cliente, um erro simulado de leitura
-ou ambos. A verificação offline compara os exemplos com as fixtures HTTP
-e os resultados esperados. Execute-a na raiz do StepPort Go, sem banco de dados.
+Cada asserção abre uma conexão nova e executa uma consulta em uma transação
+somente de leitura. O prazo de um segundo cobre conexão, execução e leitura.
+Prevalecem prazos mais curtos de quem fez a chamada. O cancelamento impede
+ou interrompe a leitura. A extensão descarta resultados parciais, fecha o
+conjunto de resultados e libera a conexão. Ela não consulta em loop nem
+repete a tentativa.
+
+| Resultado | Significado |
+|---|---|
+| `missing` | Nenhuma linha para o cliente |
+| `duplicate` | Uma segunda linha, mesmo que a primeira corresponda ao esperado |
+| `mismatch` | Uma linha com valor nulo, tipo incorreto ou valor diferente. Compare UUIDs por valor, quantias como inteiros de 64 bits com sinal e textos por igualdade exata |
+| `unavailable` | Falha de conexão, consulta ou fluxo de dados, mesmo após uma linha correta |
+| `timeout`, `cancelled` | Prazo esgotado ou cancelamento por quem fez a chamada |
+
+Os diagnósticos omitem SQL, credenciais, erros brutos, parâmetros e conteúdo
+das linhas. O encerramento da conexão tem seu próprio prazo de um segundo.
+Falhas de limpeza acompanham a falha original. Verifique os
+[casos portáveis](../../spec/postgresql.json) e a extensão sem banco de dados.
 
 ```sh
 go test -run '^TestPostgreSQLContract$' .
+go test ./postgresql ./acceptance/postgresql
 ```
-
-1. A [#21 do Playground](https://github.com/stepport/stepport-playground/issues/21)
-   testará a fixture opcional, repetições simultâneas e conflitantes e
-   falhas antes e depois do commit. Após o merge, verifique os dois modos
-   de armazenamento e registre o commit testado.
-2. A [#48 do StepPort Go](https://github.com/stepport/stepport-go/issues/48)
-   fixará esse SHA completo, obterá a revisão em uma cópia local limpa,
-   verificará HEAD e compilará o serviço localmente. Fixe a imagem do
-   PostgreSQL por digest. Mantenha o [executor HTTP](../../scripts/run_payment.py)
-   atual independente. Registre a extensão explicitamente em uma suíte Go
-   de integração separada, com features e configuração próprias. Execute
-   a suíte HTTP novamente sem PostgreSQL.
-3. Use um banco de dados descartável, um serviço e mocks exclusivos para
-   cada execução. Insira uma linha para outro cliente e verifique se ela
-   permanece intacta tanto em caso de sucesso quanto de falha. Ao adquirir
-   cada recurso, registre sua limpeza com prazo limitado, inclusive para
-   casos de preparação parcial, cancelamento e falha. Pare o serviço e
-   feche as conexões da execução antes de remover apenas os recursos dela.
-   Nunca trunque tabelas com dados compartilhados.

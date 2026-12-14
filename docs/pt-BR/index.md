@@ -24,9 +24,8 @@ Veja o [guia de fixtures e templates](resources.md) para corpos de requisição
 e headers. Configure o [cliente HTTP](http-client.md) e use [asserções](assertions.md)
 para comparar respostas e salvar campos. Consulte a [gramática](design.md) e
 os [exemplos de notificações](http-mock.md#waiting) para verificações assíncronas.
-A [proposta de verificação com PostgreSQL](postgresql.md) descreve como
-verificar a criação e a repetição de um pagamento de forma independente
-da resposta HTTP.
+Use a [extensão opcional do PostgreSQL](postgresql.md) em uma suíte Go para
+confirmar que a criação e a repetição deixam uma só linha de pagamento.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade
@@ -59,7 +58,8 @@ python3 scripts/check_docs.py --base origin/main
 A verificação dos cenários analisa o Gherkin, expande os passos de preparação
 e verifica a correspondência dos steps. Os testes Go exigem que cada exemplo
 registrado apareça em um cenário de sucesso e verificam P25 e P27 localmente.
-O [executor de pagamentos](payments.md#run) verifica todos os cenários.
+Execute a [suíte HTTP](payments.md#run) para P01–P29 e a
+[suíte do PostgreSQL](postgresql.md#run) para P30.
 Consulte o [guia de contribuição](../../CONTRIBUTING.md) para executar o
 lint, a verificação de vulnerabilidades e o fuzzing. Confira se as traduções
 têm o mesmo sentido antes de enviar um pull request.

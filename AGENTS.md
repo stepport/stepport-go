@@ -51,6 +51,9 @@ verbatim in a successful payment scenario.
   or use the [external service instructions](docs/en/payments.md#run).
   Run the notification overlay only for P14 and P15. Keep writes outside
   observation loops and exercise timing contracts with `testing/synctest`.
+- For [PostgreSQL](docs/en/postgresql.md) changes, also run
+  `python3 -B scripts/run_postgresql.py`. Keep the optional Go extension
+  separate from the built-in HTTP catalogue and the HTTP-only stack.
 
 ```sh
 gofmt -l .

@@ -11,7 +11,7 @@ Use as [verificações de cenários](index.md#checks) para validar a linguagem.
 <a id="grammar"></a>
 ## Como um step é reconhecido
 
-O [catálogo](../../spec/steps.json) associa cada ID estável de
+O [catálogo integrado](../../spec/steps.json) associa cada ID estável de
 operação a um padrão e aos argumentos exigidos. O prefixo identifica o
 responsável. Após o Gherkin remover a palavra-chave, o texto deve coincidir
 exatamente com o padrão. `{string}` aceita texto não vazio entre aspas duplas
@@ -19,6 +19,10 @@ com os escapes `\"` e `\\`. `{int}` aceita dígitos ASCII sem sinal. Restriçõe
 como a faixa de status serão validadas separadamente na execução. Esses
 parâmetros descrevem exemplos portáveis sem pressupor uma implementação
 específica de expressões no Godog.
+
+O [contrato do PostgreSQL](../../spec/postgresql.json) contém seus próprios
+`step` e `stepCases`. Só uma [suíte Go que registra a extensão](postgresql.md#read)
+reconhece `postgresql.row`. A CLI usa o catálogo integrado.
 
 Use a Data Table com `name` e `value` da operação para configurar a requisição.
 Preserve a ordem de parâmetros de consulta repetidos. As opções substituem

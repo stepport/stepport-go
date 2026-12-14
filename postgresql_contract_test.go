@@ -13,9 +13,11 @@ type postgresReadCase struct {
 	Rows                 []map[string]any
 }
 
-// Cross-check the proposed examples with the existing HTTP fixtures offline.
+// Cross-check the portable examples with the HTTP and PostgreSQL fixtures offline.
 func TestPostgreSQLContract(t *testing.T) {
 	var contract struct {
+		Step           Step
+		StepCases      []struct{ Text, Expected string }
 		IdempotencyKey string
 		Request        map[string]any
 		Responses      []struct {
@@ -85,6 +87,16 @@ func TestPostgreSQLContract(t *testing.T) {
 	if read.Name != "paymentByCustomer" || !slices.Equal(read.Bindings, []string{customer}) ||
 		read.TimeoutMs != 1000 || !reflect.DeepEqual(read.Expected, want) {
 		t.Fatal("expected a bounded read scoped only by customer with an independent expectation")
+	}
+	if err := sc.Set("paymentId", id); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := sc.Load("postgresql/payment.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(loaded.Value, map[string]any{"bindings": []any{customer}, "expected": want}) {
+		t.Fatal("PostgreSQL fixture differs from the portable read")
 	}
 	seen := make(map[string]bool)
 	for _, tc := range contract.Cases {

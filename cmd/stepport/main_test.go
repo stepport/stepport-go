@@ -91,6 +91,7 @@ func TestCheckFailures(t *testing.T) {
 		{"no scenarios", "{}", "Feature: Empty", "no scenarios selected"},
 		{"no steps", "{}", valid, "scenario has no steps"},
 		{"unknown step", "{}", valid + "Given private", "input.feature:3:"},
+		{"Go-only PostgreSQL extension", "{}", valid + `Then the PostgreSQL query "paymentByCustomer" should return one row using "postgresql/payment.json"`, "undefined step"},
 		{"table missing", "{}", valid + "Given I set the HTTP request headers", "Data Table"},
 		{"no rows", "{}", valid + "Given I set the HTTP request cookies\n      | name | value |", "Data Table"},
 		{"wrong columns", "{}", valid + "Given I set the HTTP request query parameters\n      | value | name |\n      | private | k |", "columns"},

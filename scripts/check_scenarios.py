@@ -1,4 +1,4 @@
-"""Check the proposed step forms against concrete Gherkin examples."""
+"""Check the built-in and opt-in step forms against concrete Gherkin examples."""
 
 import json
 import re
@@ -101,12 +101,23 @@ def check(paths, forms, cases, diagnostics=()):
     return len(names)
 
 
+def check_corpus(http, database, forms, cases, diagnostics, postgres):
+    # HTTP must cover its own catalogue without any optional extension. Checking
+    # both sets together also catches duplicate scenario IDs across the suites.
+    check(http, forms, cases, diagnostics)
+    return check([*http, *database], [*forms, postgres["step"]], [*cases, *postgres["stepCases"]], diagnostics)
+
+
 if __name__ == "__main__":
     try:
         forms = json.loads(Path("spec/steps.json").read_text(encoding="utf-8"))
         cases = json.loads(Path("spec/step-cases.json").read_text(encoding="utf-8"))
         diagnostics = json.loads(Path("spec/diagnostics.json").read_text(encoding="utf-8"))
-        count = check(sorted(Path("acceptance/features").glob("*.feature")), forms, cases, diagnostics)
+        postgres = json.loads(Path("spec/postgresql.json").read_text(encoding="utf-8"))
+        http = sorted(Path("acceptance/features").glob("*.feature"))
+        database = sorted(Path("acceptance/postgresql/features").glob("*.feature"))
+        count = check_corpus(http, database, forms, cases, diagnostics, postgres)
     except (OSError, ValueError) as error:
         sys.exit(str(error))
-    print(f"Checked {count} scenarios, {len(forms)} step forms and {len(cases)} matching cases.")
+    print(f"Checked {count} scenarios, {len(forms) + 1} step forms (1 opt-in) "
+          f"and {len(cases) + len(postgres['stepCases'])} matching cases.")
