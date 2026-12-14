@@ -1,14 +1,17 @@
-// Command stepport checks built-in HTTP scenarios without running them.
+// Command stepport checks or runs built-in HTTP scenarios.
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"regexp"
 	"strings"
+	"syscall"
 
 	"github.com/cucumber/godog"
 	"github.com/stepport/stepport-go"
@@ -17,8 +20,9 @@ import (
 	"github.com/stepport/stepport-go/internal/fixture"
 )
 
-const usage = `Usage: stepport check [--config FILE] [--tags EXPR] [PATH...]
-Check built-in HTTP step patterns and arguments without executing scenarios.
+const usage = `Usage: stepport {check|run} [--config FILE] [--tags EXPR] [PATH...]
+  check           validate built-in steps offline
+  run             validate first, then execute sequentially against test services
   --config FILE   StepPort YAML file (default stepport.yaml)
   --tags EXPR     select scenarios (default ~@expected-failure)
                   e.g. "@P01,@P02" or "@payments && ~@slow"
@@ -33,10 +37,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		return write(stdout, usage, 0)
 	}
-	if len(args) == 0 || args[0] != "check" {
+	if len(args) == 0 || (args[0] != "check" && args[0] != "run") {
 		return write(stderr, usage, 2)
 	}
-	flags := flag.NewFlagSet("check", flag.ContinueOnError)
+	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	// Flag errors can repeat user input. Only print static usage on error.
 	flags.SetOutput(io.Discard)
 	config := flags.String("config", "stepport.yaml", "")
@@ -52,11 +56,23 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(paths) == 0 {
 		paths = []string{"features"}
 	}
-	scenarios, steps, err := check(*config, *tags, paths)
-	if err != nil {
-		return write(stderr, fmt.Sprintln("stepport check:", err), 1)
+	// Godog interprets file:line only when parsing from disk. Replaying
+	// that file from memory would silently run the other scenarios too.
+	if args[0] == "run" && hasLineFilter(paths) {
+		return write(stderr, "stepport run: select scenarios with --tags instead of file:line\n", 2)
 	}
-	summary := fmt.Sprintf("Checked %s, %s.\n", count(scenarios, "scenario"), count(steps, "step"))
+	selected, err := prepare(*config, *tags, paths)
+	verb := "Checked"
+	if err == nil && args[0] == "run" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		err = selected.execute(ctx)
+		verb = "Passed"
+	}
+	if err != nil {
+		return write(stderr, fmt.Sprintf("stepport %s: %v\n", args[0], err), 1)
+	}
+	summary := fmt.Sprintf("%s %s, %s.\n", verb, count(selected.scenarios, "scenario"), count(len(selected.steps), "step"))
 	return write(stdout, summary, 0)
 }
 
@@ -88,11 +104,35 @@ func validTags(expr string) bool {
 	return true
 }
 
-func check(config, tags string, paths []string) (int, int, error) {
+type sourceStep struct {
+	file string
+	line int64
+	id   string
+}
+
+type selection struct {
+	suite     *stepport.Suite
+	tags      string
+	features  []godog.Feature
+	scenarios int
+	steps     []sourceStep
+}
+
+func hasLineFilter(paths []string) bool {
+	lineFilter := regexp.MustCompile(`:[0-9]+$`)
+	for _, path := range paths {
+		if lineFilter.MatchString(path) {
+			return true
+		}
+	}
+	return false
+}
+
+func prepare(config, tags string, paths []string) (*selection, error) {
 	suite := stepport.New(stepport.WithConfig(config))
 	suite.Use(httpclient.New(), httpmock.New())
 	if err := suite.Validate(); err != nil {
-		return 0, 0, fmt.Errorf("configuration: %w", err)
+		return nil, fmt.Errorf("configuration: %w", err)
 	}
 
 	// RetrieveFeatures compiles backgrounds and outline rows without a runner
@@ -105,66 +145,89 @@ func check(config, tags string, paths []string) (int, int, error) {
 		// location when available, never the source line or token values.
 		location := regexp.MustCompile(`^([^\r\n]+) - Parser errors:\n\(([0-9]+):([0-9]+)\)`)
 		if m := location.FindStringSubmatch(err.Error()); m != nil {
-			return 0, 0, fmt.Errorf("%s:%s:%s: invalid Gherkin syntax", m[1], m[2], m[3])
+			return nil, fmt.Errorf("%s:%s:%s: invalid Gherkin syntax", m[1], m[2], m[3])
 		}
-		return 0, 0, errors.New("cannot read or parse features, check paths and Gherkin syntax")
+		return nil, errors.New("cannot read or parse features, check paths and Gherkin syntax")
 	}
-	var scenarios, steps int
+	selected := &selection{suite: suite, tags: tags}
+	// Godog deduplicates identical URIs, but different spellings or links
+	// to the same file can cause a payment to run twice. Line selections
+	// remain available only for the offline check.
+	var files []os.FileInfo
+	checkDuplicates := len(features) > 1 && !hasLineFilter(paths)
 	for _, feature := range features {
+		if checkDuplicates {
+			info, err := os.Stat(feature.Uri)
+			if err != nil {
+				return nil, fmt.Errorf("cannot verify feature file %q", feature.Uri)
+			}
+			for _, previous := range files {
+				if os.SameFile(info, previous) {
+					return nil, fmt.Errorf("duplicate feature file %q, select it only once", feature.Uri)
+				}
+			}
+			files = append(files, info)
+		}
+		selected.features = append(selected.features, godog.Feature{Name: feature.Uri, Contents: feature.Content})
 		for _, scenario := range feature.Pickles {
 			if len(scenario.Steps) == 0 {
 				line := feature.FindScenario(scenario.AstNodeIds[0]).Location.Line
-				return 0, 0, fmt.Errorf("%s:%d: scenario has no steps", feature.Uri, line)
+				return nil, fmt.Errorf("%s:%d: scenario has no steps", feature.Uri, line)
 			}
-			scenarios++
+			selected.scenarios++
 			for _, step := range scenario.Steps {
-				if err := checkStep(suite, step); err != nil {
-					line := feature.FindStep(step.AstNodeIds[0]).Location.Line
-					return 0, 0, fmt.Errorf("%s:%d: %w", feature.Uri, line, err)
+				line := feature.FindStep(step.AstNodeIds[0]).Location.Line
+				id, err := checkStep(suite, step)
+				if err != nil {
+					return nil, fmt.Errorf("%s:%d: %w", feature.Uri, line, err)
 				}
-				steps++
+				selected.steps = append(selected.steps, sourceStep{feature.Uri, line, id})
 			}
 		}
 	}
-	if scenarios == 0 {
-		return 0, 0, errors.New("no scenarios selected")
+	if selected.scenarios == 0 {
+		return nil, errors.New("no scenarios selected")
 	}
-	return scenarios, steps, nil
+	return selected, nil
 }
 
-func checkStep(suite *stepport.Suite, step *godog.Step) error {
+func checkStep(suite *stepport.Suite, step *godog.Step) (string, error) {
 	form, err := suite.Match(step.Text)
 	if err != nil {
 		// Match errors include the step text, which can contain literal data.
 		if errors.Is(err, stepport.ErrAmbiguous) {
-			return errors.New("ambiguous built-in step")
+			return "", errors.New("ambiguous built-in step")
 		}
-		return errors.New("undefined step, only built-in steps are available")
+		return "", errors.New("undefined step, only built-in steps are available")
 	}
+	return form.ID, checkArgument(form.ID, step)
+}
+
+func checkArgument(id string, step *godog.Step) error {
 	arg := step.Argument
-	switch form.ID {
+	switch id {
 	case "httpclient.headers", "httpclient.query", "httpclient.cookies":
 		if arg == nil || arg.DataTable == nil || len(arg.DataTable.Rows) < 2 {
-			return fmt.Errorf("%s requires a Data Table with a header and data", form.ID)
+			return fmt.Errorf("%s requires a Data Table with a header and data", id)
 		}
 		header := arg.DataTable.Rows[0].Cells
 		if len(header) != 2 || header[0].Value != "name" || header[1].Value != "value" {
-			return fmt.Errorf("%s requires columns name, value in that order", form.ID)
+			return fmt.Errorf("%s requires columns name, value in that order", id)
 		}
 	case "httpclient.sendInline", "httpmock.enableInline", "httpmock.define":
 		if arg == nil || arg.DocString == nil || strings.TrimSpace(arg.DocString.MediaType) == "" {
-			return fmt.Errorf("%s requires a Doc String with a media type", form.ID)
+			return fmt.Errorf("%s requires a Doc String with a media type", id)
 		}
 		format := fixture.Format(arg.DocString.MediaType)
 		if format == "" {
-			return fmt.Errorf("%s: unsupported Doc String media type", form.ID)
+			return fmt.Errorf("%s: unsupported Doc String media type", id)
 		}
-		if form.ID != "httpclient.sendInline" && format != "json" && format != "yaml" {
-			return fmt.Errorf("%s requires a JSON or YAML Doc String", form.ID)
+		if id != "httpclient.sendInline" && format != "json" && format != "yaml" {
+			return fmt.Errorf("%s requires a JSON or YAML Doc String", id)
 		}
 	default:
 		if arg != nil {
-			return fmt.Errorf("%s does not accept a Data Table or Doc String", form.ID)
+			return fmt.Errorf("%s does not accept a Data Table or Doc String", id)
 		}
 	}
 	return nil

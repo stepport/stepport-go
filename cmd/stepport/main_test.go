@@ -20,14 +20,14 @@ func writeFile(t *testing.T, path, contents string) {
 }
 
 func TestUsage(t *testing.T) {
-	for _, args := range [][]string{{"--help"}, {"check", "-h"}} {
+	for _, args := range [][]string{{"--help"}, {"check", "-h"}, {"run", "--help"}} {
 		var out, diag strings.Builder
 		if run(args, &out, &diag) != 0 || out.String() != usage || diag.Len() != 0 {
 			t.Errorf("unexpected help for %v", args)
 		}
 	}
 	for _, args := range [][]string{
-		nil, {"run"}, {"check", "--secret=private"}, {"check", "--config="},
+		nil, {"unknown"}, {"run", "--tags", "@A,"}, {"check", "--secret=private"}, {"check", "--config="},
 		{"check", "--tags"}, {"check", "--tags="}, {"check", "--tags", "@P01,"},
 		{"check", "--tags", "@P01 && @"}, {"check", "--tags", "~"},
 		{"check", "--tags", "@A or @B"}, {"check", "--tags", "&& @P01"},
@@ -136,7 +136,7 @@ func TestArgumentContract(t *testing.T) {
 	}
 	for _, form := range forms {
 		step := &godog.Step{Text: examples[form.ID]}
-		err := checkStep(suite, step)
+		_, err := checkStep(suite, step)
 		if (err == nil) != (form.Argument == "") {
 			t.Errorf("%s without argument, expected %q, got %v", form.ID, form.Argument, err)
 		}
