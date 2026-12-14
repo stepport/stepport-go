@@ -8,6 +8,8 @@ uses an amount in minor units (1250 means BRL 12.50).
 The [response](../../acceptance/fixtures/responses/payment-created.json)
 checks the customer, amount and decision while allowing a generated UUID.
 The last assertion counts bank calls independently of the response.
+The [PostgreSQL proposal](postgresql.md#replay) combines P01 and P08 to
+check for duplicate records. The current suite needs no database.
 
 <a id="run"></a>
 ## Run the acceptance tests

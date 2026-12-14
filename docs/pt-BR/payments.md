@@ -8,6 +8,8 @@ usa a menor unidade da moeda (1250 representa R$ 12,50).
 A [resposta](../../acceptance/fixtures/responses/payment-created.json)
 verifica cliente, valor e decisão e aceita um UUID gerado.
 A última asserção conta as chamadas ao banco independentemente da resposta.
+A [proposta para PostgreSQL](postgresql.md#replay) combina P01 e P08 para
+detectar registros duplicados. A suíte atual dispensa banco de dados.
 
 <a id="run"></a>
 ## Execute os testes de aceitação
