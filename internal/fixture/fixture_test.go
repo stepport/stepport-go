@@ -48,3 +48,19 @@ func TestDecode(t *testing.T) {
 		}
 	}
 }
+
+func TestFormat(t *testing.T) {
+	for want, labels := range map[string][]string{
+		"json": {"json", " Application/JSON "},
+		"yaml": {"yaml", "yml", "application/yaml", "text/yaml"},
+		"xml":  {"xml", "application/xml", "text/xml"},
+		"text": {"", "txt", "text", "text/plain"},
+		"":     {"csv", "application/octet-stream"},
+	} {
+		for _, label := range labels {
+			if got := Format(label); got != want {
+				t.Errorf("Format(%q) = %q, want %q", label, got, want)
+			}
+		}
+	}
+}

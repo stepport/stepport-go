@@ -78,15 +78,32 @@ func Structured(root, name string) (any, error) {
 	return value, nil
 }
 
+// Format normalises a file extension or Doc String label without reading
+// the body. An empty result denotes an unsupported format.
+func Format(label string) string {
+	switch strings.ToLower(strings.TrimSpace(label)) {
+	case "json", "application/json":
+		return "json"
+	case "yaml", "yml", "application/yaml", "text/yaml":
+		return "yaml"
+	case "xml", "application/xml", "text/xml":
+		return "xml"
+	case "", "text", "txt", "text/plain":
+		return "text"
+	default:
+		return ""
+	}
+}
+
 // Document preserves templates for fields that require context-specific escaping.
 func Document(label string, data []byte) (any, error) {
 	if len(data) > maxSize {
 		return nil, fmt.Errorf("resource exceeds %d bytes", maxSize)
 	}
-	switch strings.ToLower(strings.TrimSpace(label)) {
-	case "json", "application/json":
+	switch Format(label) {
+	case "json":
 		return decodeJSON(data)
-	case "yaml", "yml", "application/yaml", "text/yaml":
+	case "yaml":
 		return decodeYAML(data)
 	default:
 		return nil, errors.New("expected a JSON or YAML document")
@@ -120,18 +137,16 @@ func Parse(label string, data []byte, lookup Lookup) (string, any, error) {
 	}
 	var value any
 	var err error
-	var format string
-	switch strings.ToLower(strings.TrimSpace(label)) {
-	case "json", "application/json":
-		format = "json"
+	format := Format(label)
+	switch format {
+	case "json":
 		value, err = decodeJSON(data)
-	case "yml", "yaml", "application/yaml", "text/yaml":
-		format = "yaml"
+	case "yaml":
 		value, err = decodeYAML(data)
-	case "xml", "application/xml", "text/xml":
+	case "xml":
 		v, err := renderXML(data, func(s string) (string, error) { return String(s, lookup) })
 		return "xml", v, err
-	case "", "text", "txt", "text/plain":
+	case "text":
 		if err := checkUTF8(data); err != nil {
 			return "", nil, err
 		}
