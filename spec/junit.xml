@@ -1,0 +1,9 @@
+<testsuite name="StepPort" tests="3" failures="1" errors="0" skipped="1" time="0.150000">
+  <testcase classname="StepPort" name="features/authorization.feature:8" file="features/authorization.feature" line="8" time="0.100000"></testcase>
+  <testcase classname="StepPort" name="features/authorization.feature:18" file="features/authorization.feature" line="18" time="0.050000">
+    <failure message="features/authorization.feature:22: httpclient.status failed">features/authorization.feature:22: httpclient.status failed</failure>
+  </testcase>
+  <testcase classname="StepPort" name="features/authorization.feature:28" file="features/authorization.feature" line="28" time="0.000000">
+    <skipped></skipped>
+  </testcase>
+</testsuite>

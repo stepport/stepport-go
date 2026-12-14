@@ -20,11 +20,13 @@ import (
 	"github.com/stepport/stepport-go/internal/fixture"
 )
 
-const usage = `Usage: stepport {check|run} [--config FILE] [--tags EXPR] [PATH...]
+const usage = `Usage: stepport check [--config FILE] [--tags EXPR] [PATH...]
+       stepport run [--format text|junit] [--config FILE] [--tags EXPR] [PATH...]
        stepport snippets
   snippets        print VS Code snippets for built-in steps as JSON
   check           validate built-in steps offline
   run             validate first, then execute sequentially against test services
+  --format FORMAT run output on stdout: text (default) or junit
   --config FILE   StepPort YAML file (default stepport.yaml)
   --tags EXPR     select scenarios (default ~@expected-failure)
                   e.g. "@P01,@P02" or "@payments && ~@slow"
@@ -59,11 +61,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(io.Discard)
 	config := flags.String("config", "stepport.yaml", "")
 	tags := flags.String("tags", "~@expected-failure", "")
+	format := "text"
+	if args[0] == "run" {
+		flags.StringVar(&format, "format", "text", "")
+	}
 	err := flags.Parse(args[1:])
 	if errors.Is(err, flag.ErrHelp) {
 		return write(stdout, usage, 0)
 	}
-	if err != nil || strings.TrimSpace(*config) == "" || !validTags(*tags) {
+	if err != nil || strings.TrimSpace(*config) == "" || !validTags(*tags) || (format != "text" && format != "junit") {
 		return write(stderr, usage, 2)
 	}
 	paths := flags.Args()
@@ -76,17 +82,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return write(stderr, "stepport run: select scenarios with --tags instead of file:line\n", 2)
 	}
 	selected, err := prepare(*config, *tags, paths)
+	var results []scenarioResult
 	verb := "Checked"
 	if err == nil && args[0] == "run" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		err = selected.execute(ctx)
+		results, err = selected.execute(ctx)
 		verb = "Passed"
+	}
+	if format == "junit" {
+		if reportErr := writeJUnit(stdout, selected, results, err); reportErr != nil {
+			// The destination error can include a sensitive path.
+			err = errors.Join(err, errors.New("cannot write JUnit report"))
+		}
 	}
 	if err != nil {
 		return write(stderr, fmt.Sprintf("stepport %s: %v\n", args[0], err), 1)
 	}
-	summary := fmt.Sprintf("%s %s, %s.\n", verb, count(selected.scenarios, "scenario"), count(len(selected.steps), "step"))
+	if format == "junit" {
+		return 0
+	}
+	summary := fmt.Sprintf("%s %s, %s.\n", verb, count(len(selected.scenarios), "scenario"), count(len(selected.steps), "step"))
 	return write(stdout, summary, 0)
 }
 
@@ -124,11 +140,16 @@ type sourceStep struct {
 	id   string
 }
 
+type sourceScenario struct {
+	file string
+	line int64
+}
+
 type selection struct {
 	suite     *stepport.Suite
 	tags      string
 	features  []godog.Feature
-	scenarios int
+	scenarios []sourceScenario
 	steps     []sourceStep
 }
 
@@ -193,7 +214,9 @@ func prepare(config, tags string, paths []string) (*selection, error) {
 				line := feature.FindScenario(scenario.AstNodeIds[0]).Location.Line
 				return nil, fmt.Errorf("%s:%d: scenario has no steps", feature.Uri, line)
 			}
-			selected.scenarios++
+			// A compiled outline points to the Examples row, so each case
+			// has a distinct location without publishing its expanded name.
+			selected.scenarios = append(selected.scenarios, sourceScenario{feature.Uri, scenario.Location.Line})
 			for _, step := range scenario.Steps {
 				line := feature.FindStep(step.AstNodeIds[0]).Location.Line
 				id, err := checkStep(suite, step)
@@ -204,7 +227,7 @@ func prepare(config, tags string, paths []string) (*selection, error) {
 			}
 		}
 	}
-	if selected.scenarios == 0 {
+	if len(selected.scenarios) == 0 {
 		return nil, errors.New("no scenarios selected")
 	}
 	return selected, nil

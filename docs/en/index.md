@@ -12,6 +12,7 @@ before adopting a revision.
 [Complete Gherkin steps in VS Code](snippets.md) while writing features.
 [Check a selection offline](check.md) before starting services.
 [Run the selected HTTP scenarios](run.md) against your test environment.
+[Collect JUnit XML in CI](run.md#junit) to see individual results.
 
 <a id="design"></a>
 ## Run an HTTP payment

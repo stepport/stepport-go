@@ -123,7 +123,7 @@ func TestRunUsesCheckedInputs(t *testing.T) {
 	}
 	writeFile(t, path, "invalid")
 	t.Setenv("EXAMPLE_URL", "invalid")
-	if err := selected.execute(t.Context()); err != nil || calls.Load() != 1 {
+	if _, err := selected.execute(t.Context()); err != nil || calls.Load() != 1 {
 		t.Fatalf("expected one request from validated inputs, got %d, %v", calls.Load(), err)
 	}
 }
@@ -237,7 +237,33 @@ httpmock:
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = selected.execute(ctx)
+			results, err := selected.execute(ctx)
+			var report strings.Builder
+			if writeErr := writeJUnit(&report, selected, results, err); writeErr != nil {
+				t.Fatal(writeErr)
+			}
+			cases := parseReport(t, report.String())
+			if len(cases) != 1 || strings.Contains(report.String(), "private") {
+				t.Fatalf("expected one redacted case, got %+v", cases)
+			}
+			outcome := cases[0].Outcome
+			switch {
+			case tc.cancel || tc.failCleanup:
+				if len(outcome) != 1 || outcome[0].XMLName.Local != "error" ||
+					strings.Contains(outcome[0].Message, "cancelled") != tc.cancel ||
+					strings.Contains(outcome[0].Message, "cleanup failed") != tc.failCleanup ||
+					strings.Contains(outcome[0].Message, "httpclient.status") != tc.failStep {
+					t.Fatalf("unexpected infrastructure error: %+v", outcome)
+				}
+			case tc.failStep:
+				if len(outcome) != 1 || outcome[0].XMLName.Local != "failure" {
+					t.Fatalf("expected failure, got %+v", outcome)
+				}
+			default:
+				if len(outcome) != 0 {
+					t.Fatalf("expected pass, got %+v", outcome)
+				}
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			if id == "" || !removed || !queried {

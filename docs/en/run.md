@@ -61,6 +61,50 @@ instance before reusing it. Requests already sent and application changes
 are not rolled back. Run `docker compose down` in the Playground checkout
 to stop this stack and discard its in-memory payments.
 
+<a id="junit"></a>
+## Collect JUnit XML in CI
+
+Use `run --format junit` to write one XML report to standard output.
+Diagnostics stay on standard error. The default is `--format text`.
+Try the binary and service from the [health example](#health).
+
+```sh
+reports=$(mktemp -d)
+(
+  cd examples/http
+  unset STEPPORT_HTTPCLIENT__BASEURL
+  export EXAMPLE_URL=http://127.0.0.1:9090
+  "$bin/stepport" run --format junit > "$reports/health.xml"
+)
+```
+
+Expect one passing case named `features/health.feature:3`. In the
+[payment example](#payment), add `--format junit` before `--tags` and
+redirect stdout to a fresh file in the same invocation. Running the
+command twice can create two payments.
+
+Configure CI to collect the report even on exit 1 and retain the command's
+exit status. The CLI writes after cleanup. A write failure can leave partial
+XML. Discard incomplete output and check the service state before retrying.
+Invalid flags or line selections exit 2 without a report.
+
+The [sample report](../../spec/junit.xml) illustrates a hypothetical failure
+in P02 after P01 passed. Each selected scenario appears once in the
+`StepPort` suite, identified by feature path and line. Outlines use the
+Examples row. Times are in seconds. Keep paths free of secrets. The report
+omits tags, scenario names, step text, payloads and raw errors.
+
+| Result | XML |
+|---|---|
+| Passed | A `testcase` without child elements |
+| Failed step | `failure` with the step location and ID |
+| Cancellation or cleanup failure | `error` including any simultaneous step failure |
+| Selected but never started | `skipped` with zero duration |
+
+An invalid configuration, invalid feature or empty selection produces a
+single `validation` error before any request. A run that fails outside
+scenario hooks can add an `execution` error. Filtered scenarios are omitted.
+
 <a id="contract"></a>
 ## Select scenarios and handle failures
 
@@ -83,5 +127,5 @@ test environments. In the CLI an expected failure still exits with an error.
 | Exit | Meaning |
 |---|---|
 | 0 | Every selected scenario passed, or help was requested. |
-| 1 | Validation, execution or cleanup failed, or execution was cancelled. |
+| 1 | Validation, execution, cleanup or output failed, or execution was cancelled. |
 | 2 | Invalid command, flags, tag expression or line selection. |

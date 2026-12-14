@@ -32,6 +32,8 @@ func TestUsage(t *testing.T) {
 		{"check", "--tags", "@P01 && @"}, {"check", "--tags", "~"},
 		{"check", "--tags", "@A or @B"}, {"check", "--tags", "&& @P01"},
 		{"snippets", "private.feature"}, {"snippets", "--config", "private.yaml"}, {"snippets", "--tags=@private"},
+		{"run", "--format"}, {"run", "--format="}, {"run", "--format=private"},
+		{"check", "--format", "junit"}, {"snippets", "--format", "junit"},
 	} {
 		var out, diag strings.Builder
 		if run(args, &out, &diag) != 2 || out.Len() != 0 || diag.String() != usage {
