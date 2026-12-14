@@ -34,18 +34,8 @@ jobs:
       - run: go vet ./...
       - run: go build ./...
       - run: go test -race -shuffle=on -coverprofile=coverage.out ./...
-      - name: Test the HTTP example in a clean consumer module
-        env:
-          GOWORK: 'off'
-        run: |
-          consumer=$(mktemp -d)
-          cp -R examples/http/. "$consumer"
-          cd "$consumer"
-          go mod init example.test/health
-          go mod edit -require=github.com/stepport/stepport-go@v0.0.0
-          go mod edit -replace="github.com/stepport/stepport-go=$GITHUB_WORKSPACE"
-          go mod tidy
-          go test -count=1 -race -v ./...
+      - name: Test the CLI and Go examples in a clean consumer module
+        run: python3 scripts/check_consumer.py
       - name: Report statement coverage
         shell: bash
         run: |

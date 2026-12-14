@@ -1,9 +1,10 @@
 <a id="overview"></a>
 # Your first HTTP scenario
 
-Use Git and the latest Go 1.26 patch (at least 1.26.12). If you need a
+Use Git, tar and the latest Go 1.26 patch (at least 1.26.12). If you need a
 checkout, run `git clone https://github.com/stepport/stepport-go.git` and
-`cd stepport-go`. The [HTTP example](../../examples/http) needs no external services.
+`cd stepport-go`. The [HTTP example](../../examples/http) needs no Docker
+or external services. Start in a shell without `STEPPORT_` overrides.
 
 ```sh
 unset EXAMPLE_URL STEPPORT_HTTPCLIENT__BASEURL
@@ -27,19 +28,26 @@ The [configuration](../../examples/http/stepport.yaml) maps `health` to
 `{"status":"UP"}`. Both tests start a temporary HTTP server by default.
 
 <a id="consumer"></a>
-## Install a specific revision
+## Install the CLI and library
 
-Start in a checkout of the published Git commit you want to test. The following
-commands copy just the example into a new directory and install that commit
-as a module dependency. Go may record a pseudo-version in `go.mod`.
+The published v0.1.0 provides the library only. Use
+`go get github.com/stepport/stepport-go@v0.1.0` to stay on that version.
+The [v0.2.0 candidate](release-notes.md) has no tag yet.
+
+From a full clone, use the same shell throughout. These commands install
+the CLI and library at the same tested commit in a fresh directory without
+a local `replace`. To try another revision, use its full GitHub commit SHA
+for `revision` after fetching it. See the [qualification results](https://github.com/stepport/stepport-go/issues/44).
 
 ```sh
-revision=$(git rev-parse HEAD)
+revision=cf60cba5bcbb4ca9b3ec7a3a4deb0022c46c0a98
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
 export GOWORK=off
 unset EXAMPLE_URL STEPPORT_HTTPCLIENT__BASEURL
+GOBIN="$consumer/bin" go install "github.com/stepport/stepport-go/cmd/stepport@$revision"
+go version -m "$consumer/bin/stepport"
 go mod init example.test/health
 go get "github.com/stepport/stepport-go@$revision"
 go mod tidy
@@ -47,6 +55,10 @@ go mod verify
 go list -m github.com/stepport/stepport-go github.com/cucumber/godog
 go test -count=1 -v ./...
 ```
+
+Compare the StepPort version in the binary's `mod` line with `go list -m`.
+Both should show the same version, usually a pseudo-version ending in the
+short commit SHA.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -59,37 +71,66 @@ you chose into one test package. Keep the directory layout. Use the same
 `go get` command with the full commit SHA, then run `go mod tidy` and check
 the selected versions of StepPort and Godog. Skip `go mod init`.
 
+<a id="offline"></a>
+## Check the example offline
+
+From the consumer directory, `check` and `run` read `stepport.yaml` and
+`features/` by default. Use `--config FILE` to select another configuration.
+Set `EXAMPLE_URL` for this example. A [`STEPPORT_` override](core.md#config)
+takes precedence over YAML values, including `${env.EXAMPLE_URL}`. Keep
+`STEPPORT_HTTPCLIENT__BASEURL` unset because the Go example rejects it.
+
+```sh
+EXAMPLE_URL=http://127.0.0.1:9090 "$consumer/bin/stepport" check
+"$consumer/bin/stepport" snippets > "$consumer/stepport.code-snippets"
+```
+
+Expect `Checked 1 scenario, 3 steps.` and a [VS Code JSON file](snippets.md).
+Neither command sends requests. [Offline checks](check.md#limits) validate
+the selected steps without loading their fixtures.
+
 <a id="service"></a>
-## Point the test at your service
+## Run against a test service
 
 Use a running test service with the same health contract. To try the
 [Playground](https://github.com/stepport/stepport-playground/blob/3ee229c63bd27c3c7e0066c0e28000aac178fbc0/docs/en/index.md#run), start its Compose stack in a separate terminal and
 leave it running. The disposable payment runner uses temporary ports and
-shuts down after the tests. From the consumer module, run the following
-command with the base URL, omitting `/health`.
+shuts down after the tests. From the consumer module, use the base URL
+without `/health`. The CLI and Go test each send one request.
 
 ```sh
-EXAMPLE_URL=http://127.0.0.1:9090 go test -count=1 -v -run '^TestStandalone$' ./...
+export EXAMPLE_URL=http://127.0.0.1:9090
+"$consumer/bin/stepport" run
+go test -count=1 -v -run '^TestStandalone$' ./...
+unset EXAMPLE_URL
 ```
 
 If you started the Playground, stop your stack with `docker compose down`
 in its directory after the test.
 
-A configured URL disables the temporary server. A connection failure, wrong
-status or different body fails the test. Use `-count=1` to avoid cached results.
-For a payment with external dependencies see [HTTP mocks](http-mock.md).
+Expect `Passed 1 scenario, 3 steps.` and a passing Go test. The CLI exits
+0 for success or help, 1 for an empty selection or a failure during
+validation, execution, cleanup or output, and 2 for invalid usage.
+For [JUnit XML](run.md#junit),
+use `run --format junit` in place of `run` and preserve the exit status.
+Keep secrets out of paths and configuration keys visible in diagnostics.
+Use [HTTP mocks](http-mock.md) to test a payment with external dependencies.
 
 <a id="candidate"></a>
-## HTTP MVP candidate
+## Compatibility and rollback
 
-This first candidate targets Go 1.26 and Godog v0.16.0. It combines the
+The candidate keeps the v0.1.0 Go API, Godog v0.16.0,
 [step catalogue](../../spec/steps.json), YAML configuration,
-[fixtures and templates](resources.md), shared [assertions](assertions.md), the
-[HTTP client](http-client.md) and WireMock. Run scenarios sequentially.
+[fixtures and templates](resources.md) and matching rules. Run [HTTP client](http-client.md)
+scenarios sequentially. Use the Go suite for custom steps.
 Selectors implement the [documented subsets](assertions.md#selectors). Use dedicated
 WireMock journals for [bounded observations](http-mock.md#waiting).
 
-Before v1.0.0, review [compatibility](index.md#compatibility) on each upgrade.
+Review [compatibility](index.md#compatibility) on each upgrade. To revert,
+restore the previous `go.mod`, `go.sum` and CI configuration, remove the
+candidate binary and generated snippets, then run `go test ./...`.
+Changes already made to your test services persist.
+
 The payment suite tests [Playground 3ee229c](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0)
 with WireMock 3.13.2-3. The Playground is versioned independently.
 See its [image checks](https://github.com/stepport/stepport-playground/blob/3ee229c63bd27c3c7e0066c0e28000aac178fbc0/docs/en/release.md#build)

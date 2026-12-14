@@ -8,7 +8,7 @@ inclui uma extensão com configuração tipada e uma suíte Godog existente.
 Dispensa Docker.
 
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
-limpo ou contra um serviço externo. Leia as [notas da versão candidata](getting-started.md#candidate)
+limpo ou contra um serviço externo. Leia o [rascunho das notas da v0.2.0](release-notes.md)
 antes de adotar uma revisão.
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
 [Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.
@@ -45,6 +45,7 @@ do Git e execute os comandos abaixo. O ambiente virtual Python é necessário ap
 ```sh
 go vet ./...
 go test -race -shuffle=on -cover ./...
+python3 scripts/check_consumer.py
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'

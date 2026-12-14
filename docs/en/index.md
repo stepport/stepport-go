@@ -7,7 +7,7 @@ the `net/http` security fixes). The example includes a typed extension and
 an existing Godog suite. No Docker environment is required.
 
 [Run your first HTTP scenario](getting-started.md) in a clean Go module
-or against an external service. Read the [candidate notes](getting-started.md#candidate)
+or against an external service. Read the [draft v0.2.0 release notes](release-notes.md)
 before adopting a revision.
 [Complete Gherkin steps in VS Code](snippets.md) while writing features.
 [Check a selection offline](check.md) before starting services.
@@ -44,6 +44,7 @@ The Python virtual environment is only needed for the design checks.
 ```sh
 go vet ./...
 go test -race -shuffle=on -cover ./...
+python3 scripts/check_consumer.py
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_*.py'
