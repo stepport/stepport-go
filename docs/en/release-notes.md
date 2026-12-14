@@ -1,9 +1,9 @@
 <a id="overview"></a>
-# StepPort Go v0.2.0 release notes (draft)
+# StepPort Go v0.2.0 release notes
 
-The v0.2.0 candidate adds a CLI to the Go library. The published v0.1.0
-contains only the library. Tagging and publication await separate approval
-in [#46](https://github.com/stepport/stepport-go/issues/46).
+[StepPort Go v0.2.0](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
+adds a CLI to the Go library. The previous v0.1.0 contains only the library.
+See [#46](https://github.com/stepport/stepport-go/issues/46) for the verification results.
 
 <a id="changes"></a>
 ## What changed since v0.1.0
@@ -19,10 +19,10 @@ in [#46](https://github.com/stepport/stepport-go/issues/46).
   line. Keep secrets out of paths and configuration keys.
 
 <a id="compatibility"></a>
-## Try the candidate
+## Install v0.2.0
 
-[Install the CLI and library](getting-started.md#consumer) at the same full
-commit SHA with the latest Go 1.26 patch. The public Go API, Godog v0.16.0
+[Install the CLI and library](getting-started.md#consumer) from the `v0.2.0`
+tag with the latest Go 1.26 patch. The public Go API, Godog v0.16.0
 dependency, step patterns, configuration, fixture formats and matching
 rules are unchanged. Keep [custom steps in your Go suite](core.md#existing).
 
@@ -36,5 +36,5 @@ with a new port without repeating completed payments ([#45](https://github.com/s
 ## Return to v0.1.0
 
 Restore the previous `go.mod`, `go.sum` and CI configuration. Remove the
-candidate binary and any snippets it generated, then run `go test ./...`.
+v0.2.0 binary and any snippets it generated, then run `go test ./...`.
 Reverting the client leaves changes made to test services in place.
