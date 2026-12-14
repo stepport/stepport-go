@@ -1,0 +1,37 @@
+{
+  "httpclient.status": {
+    "scope": "cucumber,gherkin",
+    "prefix": "sp-httpclient-status",
+    "description": "Check the selected HTTP status.",
+    "body": ["the HTTP response status should be ${1:201}"]
+  },
+  "httpclient.cookies": {
+    "scope": "cucumber,gherkin",
+    "prefix": "sp-httpclient-cookies",
+    "description": "Supply a name and value table of request cookies.",
+    "body": [
+      "I set the HTTP request cookies",
+      "  | name | value |",
+      "  | ${1:locale} | ${2:pt-BR} |"
+    ]
+  },
+  "httpclient.sendInline": {
+    "scope": "cucumber,gherkin",
+    "prefix": "sp-httpclient-sendInline",
+    "description": "Send a typed Doc String to an endpoint or method and URL.",
+    "body": [
+      "I send an HTTP request to \"${1:create-payment}\" with body",
+      "  \"\"\"json",
+      "  {\"customerId\":\"\\${customerId\\}\",\"amount\":0,\"currency\":\"BRL\"\\}",
+      "  \"\"\""
+    ]
+  },
+  "httpmock.field": {
+    "scope": "cucumber,gherkin",
+    "prefix": "sp-httpmock-field",
+    "description": "Compare one JSONPath or XPath result from the only recorded request.",
+    "body": [
+      "the HTTP mock \"${1:authorize-payment}\" request field \"${2:\\$.customerId}\" should equal \"${3:\\${customerId\\}}\""
+    ]
+  }
+}

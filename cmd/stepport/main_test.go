@@ -20,7 +20,7 @@ func writeFile(t *testing.T, path, contents string) {
 }
 
 func TestUsage(t *testing.T) {
-	for _, args := range [][]string{{"--help"}, {"check", "-h"}, {"run", "--help"}} {
+	for _, args := range [][]string{{"--help"}, {"check", "-h"}, {"run", "--help"}, {"snippets", "-h"}, {"snippets", "--help"}} {
 		var out, diag strings.Builder
 		if run(args, &out, &diag) != 0 || out.String() != usage || diag.Len() != 0 {
 			t.Errorf("unexpected help for %v", args)
@@ -31,6 +31,7 @@ func TestUsage(t *testing.T) {
 		{"check", "--tags"}, {"check", "--tags="}, {"check", "--tags", "@P01,"},
 		{"check", "--tags", "@P01 && @"}, {"check", "--tags", "~"},
 		{"check", "--tags", "@A or @B"}, {"check", "--tags", "&& @P01"},
+		{"snippets", "private.feature"}, {"snippets", "--config", "private.yaml"}, {"snippets", "--tags=@private"},
 	} {
 		var out, diag strings.Builder
 		if run(args, &out, &diag) != 2 || out.Len() != 0 || diag.String() != usage {

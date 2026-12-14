@@ -1,4 +1,4 @@
-// Command stepport checks or runs built-in HTTP scenarios.
+// Command stepport helps write, check and run built-in HTTP scenarios.
 package main
 
 import (
@@ -21,6 +21,8 @@ import (
 )
 
 const usage = `Usage: stepport {check|run} [--config FILE] [--tags EXPR] [PATH...]
+       stepport snippets
+  snippets        print VS Code snippets for built-in steps as JSON
   check           validate built-in steps offline
   run             validate first, then execute sequentially against test services
   --config FILE   StepPort YAML file (default stepport.yaml)
@@ -36,6 +38,18 @@ func main() {
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		return write(stdout, usage, 0)
+	}
+	if len(args) > 0 && args[0] == "snippets" {
+		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+			return write(stdout, usage, 0)
+		}
+		if len(args) != 1 {
+			return write(stderr, usage, 2)
+		}
+		if err := writeSnippets(stdout); err != nil {
+			return write(stderr, "stepport snippets: cannot export snippets\n", 1)
+		}
+		return 0
 	}
 	if len(args) == 0 || (args[0] != "check" && args[0] != "run") {
 		return write(stderr, usage, 2)
@@ -128,9 +142,14 @@ func hasLineFilter(paths []string) bool {
 	return false
 }
 
-func prepare(config, tags string, paths []string) (*selection, error) {
-	suite := stepport.New(stepport.WithConfig(config))
+func builtinSuite(options ...stepport.Option) *stepport.Suite {
+	suite := stepport.New(options...)
 	suite.Use(httpclient.New(), httpmock.New())
+	return suite
+}
+
+func prepare(config, tags string, paths []string) (*selection, error) {
+	suite := builtinSuite(stepport.WithConfig(config))
 	if err := suite.Validate(); err != nil {
 		return nil, fmt.Errorf("configuration: %w", err)
 	}

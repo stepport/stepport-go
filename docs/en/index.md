@@ -9,6 +9,7 @@ an existing Godog suite. No Docker environment is required.
 [Run your first HTTP scenario](getting-started.md) in a clean Go module
 or against an external service. Read the [candidate notes](getting-started.md#candidate)
 before adopting a revision.
+[Complete Gherkin steps in VS Code](snippets.md) while writing features.
 [Check a selection offline](check.md) before starting services.
 [Run the selected HTTP scenarios](run.md) against your test environment.
 
