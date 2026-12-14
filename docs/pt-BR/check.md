@@ -5,6 +5,7 @@ Antes de iniciar um serviço, use `stepport check` para detectar um filtro
 sem cenários, um erro de configuração ou um step que a suíte HTTP padrão
 não reconhece. O comando lê arquivos locais e variáveis de ambiente. Ele
 não inicia cenários nem envia requisições ao serviço ou ao WireMock.
+Para executar os cenários verificados, use [stepport run](run.md).
 
 <a id="example"></a>
 ## Experimente o exemplo HTTP
@@ -29,6 +30,8 @@ parado. Copie o binário para um diretório do PATH para verificar outro projeto
 Execute-o no diretório que contém `stepport.yaml` e `features/` ou informe
 `--config FILE` e um ou mais arquivos ou diretórios de features. Os caminhos
 são relativos ao diretório de execução. Informe as opções antes dos caminhos.
+Informe cada arquivo uma vez. A verificação de features inteiras rejeita
+caminhos diferentes para o mesmo arquivo.
 Valem as [regras de configuração](core.md#config) habituais, inclusive as
 sobrescritas por variáveis de ambiente.
 

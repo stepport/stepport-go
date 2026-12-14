@@ -5,6 +5,7 @@ Before starting a service, use `stepport check` to catch an empty tag selection,
 a configuration error or a step that the built-in HTTP suite cannot recognise.
 The command reads local files and environment variables. It starts no scenarios
 and sends no requests to your service or WireMock.
+To execute the checked scenarios, use [stepport run](run.md).
 
 <a id="example"></a>
 ## Try the HTTP example
@@ -28,6 +29,8 @@ Expect `Checked 1 scenario, 3 steps.` even with the service stopped.
 Copy the binary to your PATH to check another project. Run it in the directory
 containing `stepport.yaml` and `features/`, or pass `--config FILE` and one or
 more feature files or directories. Paths are relative to the working directory.
+Supply each file once. Different paths to the same file are rejected when
+checking whole features.
 Put flags before paths. The usual [configuration rules](core.md#config) apply,
 including environment overrides.
 
