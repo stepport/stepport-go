@@ -10,6 +10,8 @@ checks the customer, amount and decision while allowing a generated UUID.
 The last assertion counts bank calls independently of the response.
 The [P30 integration test](postgresql.md#run) combines P01 and P08 to check
 for duplicate rows in PostgreSQL. P01–P29 run without a database.
+The [Redis proposal](redis.md#replay) builds on P08 and P09. Its
+[offline examples](redis.md#verification) require no Redis server.
 
 <a id="run"></a>
 ## Run the HTTP acceptance tests
