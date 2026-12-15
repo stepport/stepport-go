@@ -1,43 +1,60 @@
 <a id="overview"></a>
-# Notas da versão v0.2.0 do StepPort Go
+# Notas da versão v0.3.0 do StepPort Go (rascunho)
 
-O [StepPort Go v0.2.0](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
-adiciona uma CLI à biblioteca Go. A versão anterior, v0.1.0, contém apenas a biblioteca.
-Consulte os resultados da verificação na [#46](https://github.com/stepport/stepport-go/issues/46).
+A candidata adiciona uma asserção opcional de leitura no PostgreSQL para
+suítes Go. Use o [commit testado](getting-started.md#consumer) para
+experimentá-la antes da criação da tag. A [v0.2.0](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
+continua sendo a versão publicada. Acompanhe os resultados da verificação
+na [issue #54](https://github.com/stepport/stepport-go/issues/54).
 
 <a id="changes"></a>
-## O que mudou desde a v0.1.0
+## O que mudou desde a v0.2.0
 
-- [`stepport check`](check.md) valida offline a configuração, a seleção de
-  cenários e a sintaxe dos steps do catálogo integrado. As fixtures são
-  resolvidas na execução.
-- [`stepport run`](run.md) valida a seleção e executa os cenários HTTP em
-  sequência contra serviços já ativos. Para na primeira falha.
-- [`stepport snippets`](snippets.md) gera sugestões em JSON para os 30 steps
-  do catálogo no VS Code sem ler a configuração do projeto.
-- [`stepport run --format junit`](run.md#junit) grava XML na saída padrão e
-  preserva o código de saída. Os relatórios identificam os cenários por
-  arquivo e linha. Evite segredos em caminhos e chaves de configuração.
+- [Registre uma consulta por nome](postgresql.md#read) em Go com SQL fixo,
+  parâmetros vinculados e uma conta de leitura. O step exige exatamente uma
+  linha com valores não nulos dos tipos `UUID`, `BigInt` ou `Text`. As
+  features e as fixtures não contêm SQL nem credenciais.
+- Cada asserção abre uma nova transação somente de leitura. O prazo de um
+  segundo cobre a conexão, a execução e a leitura. Não há novas tentativas.
+  Os [diagnósticos](postgresql.md#verification) distinguem linhas ausentes,
+  duplicadas e divergentes sem expor o conteúdo.
+- O [P30](postgresql.md#run) verifica o pagamento gravado após a criação e
+  novamente após a repetição. As duas leituras devem encontrar um único
+  pagamento com os mesmos dados. O mock do banco deve receber uma solicitação
+  de autorização. O Playground mantém as [chaves de idempotência](postgresql.md#storage)
+  em memória durante a execução de uma instância.
 
 <a id="compatibility"></a>
-## Instale a v0.2.0
+## Atualize a partir da v0.2.0
 
-[Instale a CLI e a biblioteca](getting-started.md#consumer) com a tag
-`v0.2.0` e o patch mais recente do Go 1.26. A API pública
-Go, a dependência do Godog v0.16.0, os padrões de steps, a configuração,
-os formatos de fixtures e as regras de correspondência permanecem iguais.
-Mantenha os [steps personalizados na sua suíte Go](core.md#existing).
+[Instale a CLI e a biblioteca juntas](getting-started.md#consumer) com o
+patch mais recente do Go 1.26. As suítes HTTP existentes dispensam mudanças.
+A API Go continua compatível. O Godog v0.16.0, as configurações YAML, os
+formatos de fixtures e as regras de correspondência permanecem iguais.
 
-A [suíte de pagamentos](payments.md#run) continua usando o
-[Playground 3ee229c](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0)
-e o WireMock 3.13.2-3. Se o RootlessKit indicar uma porta local ocupada ao
-ativar as notificações de P14 e P15, o executor tenta essa configuração
-mais uma vez com outra porta, sem repetir os pagamentos concluídos ([#45](https://github.com/stepport/stepport-go/issues/45)).
+O módulo agora requer o pgx v5.13.0. A CLI e o exemplo HTTP dispensam o
+driver. A CLI mantém os [30 steps integrados](../../spec/steps.json).
+Apenas suítes Go que registram `postgresql.New` podem usar o
+[step do PostgreSQL](../../spec/postgresql.json).
+
+A [suíte HTTP](payments.md#run) e o P30 fixam o
+[Playground d50e40c](https://github.com/stepport/stepport-playground/tree/d50e40c37285208368d3e02e2920abae710ee002) e o WireMock 3.13.2-3.
+Apenas o P30 inicia o PostgreSQL 17.12. O Playground tem ciclo de versões próprio.
 
 <a id="rollback"></a>
-## Volte à v0.1.0
+## Volte à v0.2.0
 
-Restaure as versões anteriores de `go.mod`, `go.sum` e da configuração de CI.
-Remova o binário da v0.2.0 e os snippets que ele gerou. Em seguida,
-execute `go test ./...`. A reversão do cliente mantém as alterações feitas
-nos serviços de teste.
+Restaure os testes, as features, o `go.mod`, o `go.sum` e a configuração de CI
+da v0.2.0. Remova os novos imports e registros do PostgreSQL. Em um diretório
+novo do [guia inicial](getting-started.md#consumer), use estes comandos para
+selecionar a v0.2.0 da biblioteca e da CLI e executar os testes novamente.
+
+```sh
+go get github.com/stepport/stepport-go@v0.2.0
+go mod tidy
+GOBIN="$PWD/bin" go install github.com/stepport/stepport-go/cmd/stepport@v0.2.0
+go test -count=1 ./...
+```
+
+Você pode manter os snippets existentes da CLI. A reversão do cliente
+preserva os dados dos serviços externos.

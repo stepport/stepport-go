@@ -47,7 +47,9 @@ python3 scripts/check_docs.py --base origin/main
 The consumer check installs the CLI from the checkout and uses a local
 module replacement in a temporary project with `GOWORK=off`, just as CI does.
 It tests both Go integrations and checks CLI output and request counts
-against a loopback health server. It needs no Docker.
+against a loopback health server. It then installs the PostgreSQL package at
+the selected version and checks registration and P30 step matching from that
+module. These checks need neither Docker nor a database.
 
 The fuzz runner discovers each Go target and runs it for five seconds with
 one worker. Commit minimised failures as regression cases after removing
@@ -81,8 +83,9 @@ the HTTP payment runner independent of the database.
    pre-v1 changes. Keep the Playground version independent.
 2. On the candidate commit, run all local checks,
    `go test -count=1 -v ./examples/core ./examples/http`
-   and `python3 scripts/run_payment.py`. Confirm the standalone and existing
-   Godog suites both run. Check expected failures, isolation and coverage.
+   and `python3 scripts/run_payment.py`. Run `python3 -B scripts/run_postgresql.py`
+   separately for P30. Confirm the standalone and existing Godog suites
+   both run. Check expected failures, isolation and coverage.
 3. Once the candidate commit is available on GitHub, follow the
    [quickstart](docs/en/getting-started.md#consumer). From that checkout,
    run `python3 scripts/check_consumer.py --revision "$(git rev-parse HEAD)"`

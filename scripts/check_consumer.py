@@ -1,4 +1,4 @@
-"""Test the CLI and Go examples in a fresh consumer module, without Docker."""
+"""Test the CLI, HTTP and PostgreSQL registration in a fresh module without Docker."""
 
 import argparse
 import json
@@ -26,6 +26,12 @@ def go(directory, env, *args):
     return subprocess.check_output(
         ["go", *args], cwd=directory, env=env, text=True, timeout=300
     )
+
+
+def passed_tests(directory, env, *args):
+    events = go(directory, env, "test", "-race", "-count=1", "-json", *args)
+    return {event["Test"] for event in map(json.loads, events.splitlines())
+            if event["Action"] == "pass" and "Test" in event}
 
 
 def install(directory, env, revision):
@@ -104,9 +110,7 @@ def exercise(server, binary, example, source, env):
                 f"{label}: expected {count} GET /health requests")
         server.requests.clear()
 
-    events = go(example, env, "test", "-race", "-count=1", "-json", "./...")
-    passed = {event.get("Test") for event in map(json.loads, events.splitlines())
-              if event["Action"] == "pass"}
+    passed = passed_tests(example, env, "./...")
     require({"TestStandalone", "TestExistingGodog"} <= passed, "missing passing Go examples")
     check_requests("Go examples", 2)
     print("TestStandalone and TestExistingGodog passed.")
@@ -147,6 +151,18 @@ def exercise(server, binary, example, source, env):
     print("CLI checks passed, including request counts, diagnostics, snippets JSON and JUnit XML.")
 
 
+def check_postgresql(directory, env):
+    # Opt in only after the HTTP checks. Use the consumer's selected module
+    # for the extension, the catalogue test and its P30 feature.
+    version = go(directory, env, "list", "-m", "-f", "{{.Version}}", MODULE).strip()
+    go(directory, env, "get", f"{MODULE}/postgresql@{version}")
+    go(directory, env, "mod", "verify")
+    passed = passed_tests(directory, env, "-run", "^TestPostgreSQLCatalogue$",
+                          f"{MODULE}/acceptance/postgresql")
+    require("TestPostgreSQLCatalogue" in passed, "missing passing PostgreSQL registration test")
+    print("PostgreSQL registration and P30 step matching passed without a database.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", help="install a remote full commit SHA instead of the checkout")
@@ -167,6 +183,7 @@ def main():
             finally:
                 server.shutdown()
                 thread.join()
+        check_postgresql(directory, env)
 
 
 if __name__ == "__main__":

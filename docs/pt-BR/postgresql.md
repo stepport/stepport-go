@@ -6,9 +6,9 @@ requisição duas vezes com a mesma chave. As duas respostas devem identificar
 o mesmo pagamento. A base deve conter um único registro de criação para o
 cliente e o banco deve ter recebido uma única solicitação de autorização.
 
-Use uma revisão que inclua a [extensão Go](../../postgresql). A tag v0.2.0
-é anterior à extensão. A CLI e a [suíte HTTP](payments.md#run) mantêm o
-catálogo integrado e dispensam banco de dados.
+A [extensão Go](../../postgresql) está disponível na
+[candidata à v0.3.0](release-notes.md). A CLI e a [suíte HTTP](payments.md#run)
+mantêm o catálogo integrado e dispensam banco de dados.
 
 <a id="run"></a>
 ## Execute P30 em ambiente isolado
@@ -38,6 +38,18 @@ Use bases descartáveis e dados sintéticos.
 
 <a id="read"></a>
 ## Registre uma consulta somente de leitura
+
+No seu módulo, defina `revision` com o SHA da candidata indicado no
+[guia inicial](getting-started.md#consumer). Instale a extensão nessa
+mesma revisão e verifique o registro dos steps do P30 sem banco de dados.
+
+```sh
+go get "github.com/stepport/stepport-go/postgresql@$revision"
+go test -count=1 -v -run '^TestPostgreSQLCatalogue$' github.com/stepport/stepport-go/acceptance/postgresql
+```
+
+O teste `TestPostgreSQLCatalogue` deve passar. Ele verifica a correspondência
+dos steps. Use o [executor isolado](#run) para executar o pagamento e ler a linha.
 
 Importe `github.com/stepport/stepport-go/postgresql` no teste Go. Use uma URL
 `postgres://` ou `postgresql://` com usuário, host e nome da base no servidor
