@@ -52,22 +52,33 @@ Feature: Payments
     def test_compiles_background_and_inherits_feature_tags(self):
         self.assertEqual(self.validate(self.feature), 1)
 
-    def test_postgres_is_opt_in_and_requires_globally_unique_scenario_ids(self):
+    def test_optional_suites_are_independent_and_require_globally_unique_ids(self):
         pg = {"step": {"id": "postgresql.row", "pattern": "one row"},
               "stepCases": [{"text": "one row", "expected": "postgresql.row"}]}
+        redis = {"step": {"id": "redis.record", "pattern": "one record"},
+                 "stepCases": [{"text": "one record", "expected": "redis.record"}]}
         replay = self.feature.replace("@P01", "@P30").replace("Created", "Replayed") + "    And one row\n"
+        expiry = self.feature.replace("@P01", "@P31").replace("Created", "Expiry") + "    And one record\n"
         with TemporaryDirectory() as directory:
-            http, database = (Path(directory) / name for name in ("http.feature", "database.feature"))
+            http, database, cache = (Path(directory) / name for name in ("http.feature", "pg.feature", "redis.feature"))
             http.write_text(self.feature, encoding="utf-8")
             database.write_text(replay, encoding="utf-8")
-            self.assertEqual(check_corpus([http], [database], self.forms, [], [], pg), 2)
+            cache.write_text(expiry, encoding="utf-8")
+            extensions = [([database], pg), ([cache], redis)]
+            self.assertEqual(check_corpus([http], self.forms, [], [], extensions), 3)
             with self.assertRaisesRegex(ValueError, "undefined"):
-                check_corpus([database], [http], self.forms, [], [], pg)
+                check_corpus([database], self.forms, [], [], extensions)
             with self.assertRaisesRegex(ValueError, "without scenarios"):
-                check_corpus([http], [], self.forms, [], [], pg)
+                check_corpus([http], self.forms, [], [], [([], pg)])
+            cache.write_text(expiry + "    And one row\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "undefined"):
+                check_corpus([http], self.forms, [], [], extensions)
+            cache.write_text(expiry.replace("@P31", "@P30"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unique @Pnn"):
+                check_corpus([http], self.forms, [], [], extensions)
             database.write_text(replay.replace("@P30", "@P01"), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "unique @Pnn"):
-                check_corpus([http], [database], self.forms, [], [], pg)
+                check_corpus([http], self.forms, [], [], extensions)
 
     def test_rejects_invalid_steps_and_metadata(self):
         for old, new, error in [

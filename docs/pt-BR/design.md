@@ -20,9 +20,11 @@ como a faixa de status serão validadas separadamente na execução. Esses
 parâmetros descrevem exemplos portáveis sem pressupor uma implementação
 específica de expressões no Godog.
 
-O [contrato do PostgreSQL](../../spec/postgresql.json) contém seus próprios
-`step` e `stepCases`. Só uma [suíte Go que registra a extensão](postgresql.md#read)
-reconhece `postgresql.row`. A CLI usa o catálogo integrado.
+Os contratos do [PostgreSQL](../../spec/postgresql.json) e do
+[Redis](../../spec/redis.json) definem seus próprios `step` e `stepCases`.
+Uma suíte Go só reconhece [`postgresql.row`](postgresql.md#read) ou
+[`redis.record`](redis.md#read) após registrar a extensão correspondente.
+A CLI usa o catálogo integrado.
 
 Use a Data Table com `name` e `value` da operação para configurar a requisição.
 Preserve a ordem de parâmetros de consulta repetidos. As opções substituem

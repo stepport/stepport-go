@@ -1,50 +1,107 @@
 <a id="overview"></a>
-# Proposta de verificação no Redis ao repetir um pagamento
+# Verifique a repetição de um pagamento no Redis
 
-A segunda requisição devolveu o pagamento original sem prolongar a validade
-do registro no Redis nem chamar o banco de novo? Esta proposta para a
-[issue #58](https://github.com/stepport/stepport-go/issues/58) inclui exemplos
-portáveis e um teste offline. Não adiciona driver, step executável ou
-configuração. A CLI, a [suíte HTTP](payments.md#run) e a
-[suíte do PostgreSQL](postgresql.md#run) mantêm os contratos atuais e
-dispensam um servidor Redis.
+O [P31](../../acceptance/redis/features/payment.feature) envia o mesmo
+pagamento duas vezes com a mesma chave de idempotência. As duas respostas
+devem identificar o pagamento original. O registro no Redis deve manter o
+instante de expiração original e o banco deve receber uma única requisição.
+
+A [extensão Go somente para leitura](../../redis) está disponível nesta revisão.
+Ela não faz parte da [v0.3.0](release-notes.md) nem do catálogo integrado
+da CLI. As [suítes HTTP](payments.md#run) e [do PostgreSQL](postgresql.md#run)
+funcionam sem Redis.
+
+<a id="run"></a>
+## Execute o P31 isoladamente
+
+Use Go 1.26, Python 3.12, Git e Docker Compose v2 com `--wait`. Execute o
+comando abaixo na raiz do repositório. Para obter a mesma revisão de um
+clone local, acrescente `../stepport-playground` ao comando.
+
+```sh
+python3 -B scripts/run_redis.py
+```
+
+O [executor](../../scripts/run_redis.py) verifica uma cópia limpa do
+[Playground 4996047](https://github.com/stepport/stepport-playground/tree/49960471c1823abc3d259c123b8510d42845a622)
+e compila o serviço localmente. Ele inicia duas instâncias do WireMock e um
+[primário Redis 7.4.12](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/redis/Dockerfile)
+dedicado com imagem fixada pelo digest. Cada execução usa credenciais novas
+e portas locais temporárias.
+
+O teste `TestRedisPayment` deve passar. A [suíte de integração](../../acceptance/redis)
+executa o P31 (`@needs-redis`) e cinco casos de falha. Ela verifica a ausência
+de um registro, um pagamento diferente, uma chave sem prazo de validade,
+a alteração do instante de expiração e a perda de um registro já observado.
+O teste prepara os dados com uma conta separada e confere se um registro
+alheio ao cenário permanece intacto após a limpeza. O executor remove seu
+projeto mesmo em caso de falha ou inicialização parcial.
+
+<a id="register"></a>
+## Registre a asserção em Go
+
+Importe `github.com/stepport/stepport-go/redis` no teste Go. Use dados
+sintéticos em uma rede isolada. A conexão não usa TLS. Forneça o host e a
+porta do primário em `addr` e a senha da conta `payment_reader` em
+`readerPassword`. Compartilhe com o serviço um novo UUID em minúsculas
+(`runID`). Antes do primeiro pagamento, obtenha a hora do primário com
+`TIME` e passe esse instante como um valor Go do tipo `time.Time`
+(`sampleTime`). O prazo de validade é fixo em 60 segundos.
+
+```go
+suite := stepport.New(stepport.WithConfig("stepport.yaml"))
+suite.Use(httpclient.New(), httpmock.New(), redis.New(redis.Config{
+    Name: "paymentReplay", Addr: addr, Password: readerPassword,
+    RunID: runID, BeforeCreate: sampleTime,
+}))
+```
+
+Use a [configuração HTTP](../../acceptance/redis/stepport.yaml) e um
+[executor Go](core.md#standalone). Após cada requisição, repita o mesmo step.
+
+```gherkin
+And the Redis record "paymentReplay" for "key" should keep payment "paymentId" and its expiry
+```
+
+O primeiro argumento seleciona o registro pelo nome e diferencia maiúsculas
+de minúsculas. Comece o nome com uma letra ASCII ou sublinhado, seguido de
+até 62 letras ASCII, dígitos ou sublinhados. Os demais argumentos indicam
+os nomes das variáveis do cenário. Defina `key` com o UUID enviado em
+`Idempotency-Key` e salve o campo `$.id` da primeira resposta como `paymentId`.
+Ambos devem ser UUIDs em minúsculas com hífens. Um registro desconhecido ou
+uma variável inválida gera uma falha antes da conexão. As features não
+podem fornecer endpoints, comandos, prefixos nem padrões de chaves. Mantenha
+credenciais fora de features, fixtures e logs.
 
 <a id="replay"></a>
 ## Verifique a criação e a repetição da requisição
 
-Use a [repetição do P08 e o conflito do P09](../../acceptance/features/idempotency.feature)
-com mocks isolados do cliente e do banco. Configure o banco para aprovar o
-pagamento.
-
-1. Gere UUIDs distintos em letras minúsculas para a execução, o cliente, a
-   chave de idempotência e a correlação de cada requisição. Confirme que a
-   chave exata está ausente no Redis. Antes do primeiro POST, leia a hora
-   do servidor primário e salve-a como `beforeCreateMs`.
+1. Use um novo cliente e uma nova chave. Confirme que a chave exata está ausente no Redis.
 2. Envie `POST /payments` com [1250 centavos em BRL](../../acceptance/fixtures/requests/payment.json),
    `Idempotency-Key` e `X-Correlation-ID`. Exija 201, o
    [corpo da resposta de autorização](../../acceptance/fixtures/responses/payment-created.json)
-   e o ID de correlação atual. Salve apenas `$.id` como `paymentId`. Confira
-   se `Location` é igual a `/payments/{paymentId}`. Leia o registro imediatamente.
+   e o ID de correlação atual. Salve `paymentId`, verifique `Location` e
+   leia o registro imediatamente.
 3. Defina de novo os dois headers, que valem para uma única requisição.
    Mantenha a chave e os dados de entrada e troque o ID de correlação.
    Exija 201, o corpo e o header Location originais e o novo ID de correlação.
    Leia novamente. Enquanto a chave estiver válida, as duas leituras devem
    retornar o ID original do pagamento e o mesmo instante de expiração.
-4. Antes da limpeza, examine os [registros do WireMock](../../acceptance/authorization_test.go)
-   de forma independente. Exija uma única consulta ao cliente e um único
-   `POST /authorizations` ao banco com os dados do teste e o primeiro ID
-   de correlação. Confirme o valor e a expiração no Redis por outra conexão,
-   sem usar a extensão. Nos testes do serviço, instrumente o código de
-   gravação para verificar se houve uma única tentativa. Um registro
-   inalterado por si só não revela uma segunda tentativa rejeitada.
+4. O [teste](../../acceptance/redis/payment_test.go) confere o valor e a
+   expiração no Redis de forma independente por outra conexão. Ele consulta
+   os dois históricos do WireMock para verificar se houve uma única consulta
+   ao cliente e um único `POST /authorizations` ao banco com os dados
+   originais e o primeiro ID de correlação. Os
+   [testes do serviço](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/internal/payments/redis_replay_test.go)
+   contam as tentativas de gravação porque um registro inalterado pode ocultar
+   uma segunda tentativa rejeitada.
 
 <a id="record"></a>
-## Defina o registro temporário
+## Entenda o registro temporário
 
-A fixture proposta para o Playground usa um servidor primário dedicado com
-Redis 7 ou posterior. Mantenha a ativação opcional e separada do PostgreSQL.
-Se ambos estiverem habilitados, rejeite a configuração antes de atender
-requisições. Por padrão, o serviço continua usando a memória.
+A [fixture do Playground](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/docs/pt-BR/redis.md#configuration)
+exige Redis 7 ou posterior. Por padrão, o serviço usa a memória e rejeita
+a ativação simultânea do Redis e do PostgreSQL.
 
 | Campo | Contrato |
 |---|---|
@@ -60,16 +117,15 @@ chave em uma instância compartilham a mesma reserva. Um pagamento sem chave
 não gera registro no Redis.
 
 Após uma decisão `AUTHORIZED` ou `DECLINED` para um novo pagamento com chave,
-mantenha a reserva e execute uma única vez `SET <key> <paymentId> NX PX 60000`
-com prazo limitado. Exija a confirmação antes de disponibilizar o pagamento
-em memória, enviar qualquer notificação aplicável ou retornar 201. Nesse
-momento, uma nova leitura no primário deve encontrar o registro. Alterações,
-estornos e exclusões mantêm o registro intacto.
+o serviço executa `SET <key> <paymentId> NX PX 60000` uma única vez. Aguarda
+a confirmação antes de disponibilizar o pagamento, enviar qualquer notificação
+aplicável ou retornar 201. Nesse momento, uma leitura no primário deve
+encontrar o registro. Alterações, estornos e exclusões mantêm o registro intacto.
 
 <a id="lifecycle"></a>
 ## Preserve a garantia de idempotência do pagamento
 
-A [reserva do Playground](https://github.com/stepport/stepport-playground/blob/d50e40c37285208368d3e02e2920abae710ee002/docs/pt-BR/index.md#lifecycle)
+A [reserva do Playground](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/docs/pt-BR/index.md#lifecycle)
 em memória determina se o serviço pode chamar o banco. O Redis expõe o ID
 original por tempo limitado. A expiração ou perda do registro nunca libera
 a reserva. Na mesma instância, repetir uma requisição idêntica ainda devolve
@@ -77,47 +133,36 @@ o resultado original, mesmo após a expiração ou exclusão. A repetição não
 restaura o pagamento, não grava no Redis nem chama as dependências de novo.
 Reiniciar o serviço ou usar outra instância pode permitir uma nova cobrança.
 
-- Rejeite entradas inválidas antes de chamar as dependências. Uma falha na
-  consulta do cliente libera a reserva. Após qualquer tentativa de chamar
-  o banco, guarde o resultado associado à chave, inclusive erros e timeouts.
-  Preserve os erros do banco sem gravar no Redis.
-- Compare o ID do cliente, o valor e a moeda após a decodificação. Uma
-  alteração válida, como outro cliente ou 9999 centavos, retorna 409
-  `IDEMPOTENCY_CONFLICT` sem acessar o registro nem chamar as dependências,
-  mesmo durante uma tentativa em curso. Requisições idênticas simultâneas
-  compartilham uma tentativa. Cancelar uma requisição em espera não
-  interrompe a que detém a reserva.
-- Se a gravação falhar ou a confirmação se perder, guarde 503
+- Entradas inválidas não geram chamadas. Uma falha na consulta do cliente
+  libera a reserva. O serviço guarda erros e timeouts do banco sem gravar no Redis.
+- Se o cliente, o valor ou a moeda mudar e a entrada continuar válida, o
+  serviço retorna 409 `IDEMPOTENCY_CONFLICT` sem acessar o registro nem chamar
+  as dependências, mesmo durante uma tentativa em curso. Requisições idênticas
+  simultâneas compartilham uma tentativa. Cancelar uma requisição em espera
+  não interrompe a que detém a reserva.
+- Sem a confirmação da gravação, o serviço guarda o resultado 503
   `PAYMENT_STORAGE_UNAVAILABLE` para a chave, mesmo se o cliente se desconectar.
-  Não retorne `Location`, não disponibilize o pagamento em memória nem envie
-  notificação. Nunca repita a cobrança ou a gravação. Uma gravação rejeitada
-  para uma chave ausente não deixa registro. Se a confirmação se perder,
-  pode haver zero ou um registro. Trate uma colisão de `NX` como falha e
-  preserve o registro preexistente.
+  Não há `Location`, pagamento em memória, notificação ou nova tentativa.
+  Uma gravação rejeitada para uma chave ausente não deixa registro. Se a
+  confirmação se perder, pode haver zero ou um registro. Uma colisão de
+  `NX` preserva o registro preexistente.
 
 <a id="read"></a>
 ## Observe uma chave sem alterá-la
 
-A suíte Go registra `paymentReplay` com as configurações de conexão, o ID
-da execução, o prazo de validade e a hora coletada antes da requisição.
-Vincule a chave sintética e o ID esperado do pagamento a partir do cenário.
-Rejeite um nome desconhecido ou UUID inválido antes de abrir a conexão.
-As features não podem fornecer endpoints, comandos, prefixos ou padrões de
-chaves. Use uma conta de leitura separada com acesso restrito ao prefixo
-desta execução e aos comandos abaixo.
+Restrinja a conta `payment_reader` ao prefixo de chaves desta execução
+e aos comandos abaixo. Mantenha a preparação, os pagamentos e as gravações
+fora da asserção.
 
-Em uma nova conexão com o primário, execute `GET`, `PEXPIRETIME` e `TIME`
-nessa ordem em uma única transação `MULTI` / `EXEC`. Os dois comandos que
-recebem uma chave usam a mesma chave derivada. Exija uma resposta completa
-com as três partes. Use a hora Unix do Redis em milissegundos,
-`seconds * 1000 + floor(microseconds / 1000)`. Mantenha a preparação,
-os pagamentos e as gravações fora da leitura. Não consulte em loop nem
-repita a tentativa.
+A extensão abre uma nova conexão com o primário. Executa `GET`, `PEXPIRETIME`
+e `TIME` nessa ordem em uma única transação `MULTI` / `EXEC`. Os dois
+comandos que recebem uma chave usam a mesma chave derivada. O relógio usa
+a hora Unix em milissegundos, `seconds * 1000 + floor(microseconds / 1000)`.
 
-O prazo de um segundo cobre a conexão, a execução e a leitura. Prevalecem
-prazos mais curtos de quem fez a chamada. O cancelamento impede ou interrompe
-a leitura. Descarte dados parciais. Feche a conexão em todos os casos.
-Verifique os resultados nesta ordem.
+O prazo de um segundo cobre a conexão, a autenticação, a execução e a leitura.
+Prevalecem prazos mais curtos de quem fez a chamada. O cancelamento impede
+ou interrompe a leitura. A extensão descarta dados parciais e fecha a conexão
+sem consultas em loop nem novas tentativas.
 
 | Resultado | Condição |
 |---|---|
@@ -128,21 +173,20 @@ Verifique os resultados nesta ordem.
 | `mismatch` | A comparação byte a byte da string com o ID esperado detecta uma diferença. |
 | `persistent` | A expiração −1 indica que o registro não tem prazo. |
 | `expired` | O tempo restante do valor retornado é zero ou negativo. |
-| `invalidTTL` | Restam mais de 60.000 ms ou o primeiro instante de expiração é anterior a `beforeCreateMs + 60000`. |
+| `invalidTTL` | Restam mais de 60.000 ms ou o primeiro instante de expiração é anterior a `BeforeCreate.UnixMilli() + 60000`. |
 | `changedExpiry` | O instante de expiração difere do observado na primeira leitura bem-sucedida. |
 | `match` | O valor esperado está válido e todas as verificações aplicáveis passam. |
 
-Guarde o instante de expiração da primeira leitura bem-sucedida apenas
-para este cenário, registro da extensão e chave exata. Nunca o sobrescreva
-em caso de falha. Compare os instantes absolutos em milissegundos nas
-leituras seguintes. Nos [exemplos](../../spec/redis.json), uma renovação
-pode adiar a expiração em 4.880 ms mesmo com a queda do tempo restante
-de 59.920 para 59.500 ms. Verificar apenas o tempo restante deixaria a
-renovação passar despercebida.
+Na primeira leitura bem-sucedida, a extensão guarda o ID do pagamento e o
+instante de expiração para este cenário, registro da extensão e chave exata.
+Falhas de leitura preservam ambos. Nos [exemplos](../../spec/redis.json),
+uma renovação pode adiar a expiração em 4.880 ms mesmo com a queda do
+tempo restante de 59.920 para 59.500 ms. Verificar apenas o tempo restante
+deixaria a renovação passar despercebida.
 
-Informe apenas o nome registrado e o resultado. Omita credenciais, endereços,
-erros brutos, chaves, digests, IDs, argumentos dos comandos e valores. Relate
-as falhas de limpeza junto à falha original, omitindo os mesmos dados.
+Os diagnósticos omitem credenciais, endereços, erros brutos, chaves, digests,
+IDs, argumentos dos comandos e valores. Os erros de limpeza acompanham a
+falha original e omitem os mesmos dados.
 
 <a id="verification"></a>
 ## Verifique o contrato
@@ -153,6 +197,7 @@ fixtures HTTP e avalia os [casos portáveis](../../spec/redis.json) sem Docker.
 
 ```sh
 go test -run '^TestRedisContract$' .
+go test ./redis ./acceptance/redis
 ```
 
 Os contadores abrangem a criação, a repetição, o conflito e a repetição após
@@ -161,23 +206,14 @@ separada e sua repetição. Cada caso substitui a segunda leitura de forma
 independente, exceto os casos `onCreate`, que substituem a primeira.
 Use um relógio controlado nos testes de expiração, sem pausas reais.
 
-1. O [Playground #25](https://github.com/stepport/stepport-playground/issues/25)
-   verificará a fixture de forma independente, incluindo disputa pela chave,
-   expiração, perda do registro e falhas de gravação. Fixe a imagem do Redis
-   pelo digest e registre o commit do serviço testado após o merge.
-2. O [StepPort Go #59](https://github.com/stepport/stepport-go/issues/59)
-   verificará e compilará esse SHA exato em uma cópia limpa, registrará
-   explicitamente a extensão em uma suíte Go isolada e exercitará esses casos.
-   Execute de novo as suítes HTTP e PostgreSQL separadamente. Até lá,
-   mantenha a revisão atual do serviço.
-3. Use um servidor Redis, um serviço e mocks descartáveis exclusivos por
-   execução. Ao adquirir cada recurso, registre a limpeza com prazo limitado,
-   inclusive para inicialização parcial, cancelamento e falha. Encerre
-   primeiro os processos que gravam no Redis. O código de teste separado
-   da extensão só pode remover uma chave conhecida da própria execução.
-   A verificação do valor e a remoção devem ser atômicas. Preserve registros
-   de terceiros ou de propriedade incerta. Nunca varra as chaves, exclua
-   chaves por correspondência de padrão nem esvazie a base.
-   Confirme que um registro de controle alheio ao cenário permanece intacto
-   após a limpeza. Em seguida, feche os clientes e remova apenas os recursos
-   desta execução.
+<a id="cleanup"></a>
+## Isole cada execução
+
+Use um serviço, um primário e mocks descartáveis. Ao adquirir cada recurso,
+registre a limpeza com prazo limitado, inclusive para inicialização parcial,
+cancelamento e falha. Encerre primeiro os processos que gravam no Redis.
+Preserve registros de terceiros ou de propriedade incerta. Se o teste
+precisar remover uma chave, confirme o valor e exclua a chave em uma única
+operação atômica, apenas se ela pertencer ao teste. Nunca varra as chaves,
+exclua por padrão nem esvazie a base. Feche os clientes e remova apenas
+os recursos da própria execução.

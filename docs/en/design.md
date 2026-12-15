@@ -19,9 +19,11 @@ The step text must match exactly after Gherkin removes the keyword.
 validated separately at runtime. These slots describe the portable examples,
 without assuming a particular Godog expression implementation.
 
-The [PostgreSQL contract](../../spec/postgresql.json) keeps its own `step` and
-`stepCases`. Only a [Go suite that registers the extension](postgresql.md#read)
-recognises `postgresql.row`. The CLI uses the built-in catalogue.
+The [PostgreSQL](../../spec/postgresql.json) and [Redis](../../spec/redis.json)
+contracts each define their own `step` and `stepCases`. A Go suite recognises
+[`postgresql.row`](postgresql.md#read) or [`redis.record`](redis.md#read)
+only after registering the corresponding extension. The CLI uses the built-in
+catalogue.
 
 Use the operation's `name` and `value` Data Table for request options.
 Keep repeated query rows in order. Options override defaults for one send,

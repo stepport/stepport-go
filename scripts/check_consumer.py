@@ -1,4 +1,4 @@
-"""Test the CLI, HTTP and PostgreSQL registration in a fresh module without Docker."""
+"""Test the CLI, HTTP and optional Go extensions in a fresh module without Docker."""
 
 import argparse
 import json
@@ -51,10 +51,10 @@ def install(directory, env, revision):
     shutil.copytree(source / "examples/http", example)
     go(directory, env, "mod", "tidy")
     go(directory, env, "mod", "verify")
-    # Installing the CLI or running the HTTP example must not link the optional reader.
+    # Installing the CLI or running the HTTP example must not link either optional reader.
     deps = go(directory, env, "list", "-deps", "-test", "./http", f"{MODULE}/cmd/stepport").splitlines()
-    require(not any(pkg.startswith(("github.com/jackc/pgx/", MODULE + "/postgresql")) for pkg in deps),
-            "HTTP consumer or CLI unexpectedly depends on PostgreSQL")
+    optional = ("github.com/jackc/pgx/", "github.com/gomodule/redigo/", MODULE + "/postgresql", MODULE + "/redis")
+    require(not any(pkg.startswith(optional) for pkg in deps), "HTTP consumer or CLI linked a storage reader")
     if revision:
         selected = json.loads(go(directory, env, "list", "-m", "-json", MODULE))
         build = json.loads(go(directory, env, "version", "-m", "-json", binary))
@@ -151,16 +151,17 @@ def exercise(server, binary, example, source, env):
     print("CLI checks passed, including request counts, diagnostics, snippets JSON and JUnit XML.")
 
 
-def check_postgresql(directory, env):
-    # Opt in only after the HTTP checks. Use the consumer's selected module
-    # for the extension, the catalogue test and its P30 feature.
+def check_extensions(directory, env):
+    # Test the catalogues and features from the same version as the HTTP consumer.
     version = go(directory, env, "list", "-m", "-f", "{{.Version}}", MODULE).strip()
-    go(directory, env, "get", f"{MODULE}/postgresql@{version}")
-    go(directory, env, "mod", "verify")
-    passed = passed_tests(directory, env, "-run", "^TestPostgreSQLCatalogue$",
-                          f"{MODULE}/acceptance/postgresql")
-    require("TestPostgreSQLCatalogue" in passed, "missing passing PostgreSQL registration test")
-    print("PostgreSQL registration and P30 step matching passed without a database.")
+    for name, scenario in (("PostgreSQL", "P30"), ("Redis", "P31")):
+        package = name.lower()
+        test = f"Test{name}Catalogue"
+        go(directory, env, "get", f"{MODULE}/{package}@{version}")
+        go(directory, env, "mod", "verify")
+        passed = passed_tests(directory, env, "-run", f"^{test}$", f"{MODULE}/acceptance/{package}")
+        require(test in passed, f"missing passing {name} registration test")
+        print(f"{name} registration and {scenario} step matching passed without a database.")
 
 
 def main():
@@ -183,7 +184,7 @@ def main():
             finally:
                 server.shutdown()
                 thread.join()
-        check_postgresql(directory, env)
+        check_extensions(directory, env)
 
 
 if __name__ == "__main__":

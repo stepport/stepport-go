@@ -30,9 +30,11 @@ type redisExchange struct {
 	Observation                 redisObservation
 }
 
-// Check the proposed contract against the existing payment fixtures offline.
+// Check the Redis contract against the existing payment fixtures offline.
 func TestRedisContract(t *testing.T) {
 	var contract struct {
+		Step                                    Step
+		StepCases                               []struct{ Text, Expected string }
 		RunID, IdempotencyKey                   string
 		Request                                 map[string]any
 		Read                                    redisRead

@@ -101,11 +101,17 @@ def check(paths, forms, cases, diagnostics=()):
     return len(names)
 
 
-def check_corpus(http, database, forms, cases, diagnostics, postgres):
-    # HTTP must cover its own catalogue without any optional extension. Checking
-    # both sets together also catches duplicate scenario IDs across the suites.
+def check_corpus(http, forms, cases, diagnostics, extensions):
+    # Keep HTTP self-contained. Each optional suite can use only the HTTP
+    # catalogue and its own step. Also check global IDs and ambiguities.
     check(http, forms, cases, diagnostics)
-    return check([*http, *database], [*forms, postgres["step"]], [*cases, *postgres["stepCases"]], diagnostics)
+    paths, all_forms, all_cases = list(http), list(forms), list(cases)
+    for features, spec in extensions:
+        check([*http, *features], [*forms, spec["step"]], [*cases, *spec["stepCases"]], diagnostics)
+        paths.extend(features)
+        all_forms.append(spec["step"])
+        all_cases.extend(spec["stepCases"])
+    return check(paths, all_forms, all_cases, diagnostics)
 
 
 if __name__ == "__main__":
@@ -113,11 +119,15 @@ if __name__ == "__main__":
         forms = json.loads(Path("spec/steps.json").read_text(encoding="utf-8"))
         cases = json.loads(Path("spec/step-cases.json").read_text(encoding="utf-8"))
         diagnostics = json.loads(Path("spec/diagnostics.json").read_text(encoding="utf-8"))
-        postgres = json.loads(Path("spec/postgresql.json").read_text(encoding="utf-8"))
         http = sorted(Path("acceptance/features").glob("*.feature"))
-        database = sorted(Path("acceptance/postgresql/features").glob("*.feature"))
-        count = check_corpus(http, database, forms, cases, diagnostics, postgres)
+        extensions = []
+        for name in ("postgresql", "redis"):
+            features = sorted(Path("acceptance", name, "features").glob("*.feature"))
+            spec = json.loads(Path("spec", name + ".json").read_text(encoding="utf-8"))
+            extensions.append((features, spec))
+        count = check_corpus(http, forms, cases, diagnostics, extensions)
     except (OSError, ValueError) as error:
         sys.exit(str(error))
-    print(f"Checked {count} scenarios, {len(forms) + 1} step forms (1 opt-in) "
-          f"and {len(cases) + len(postgres['stepCases'])} matching cases.")
+    matching = len(cases) + sum(len(spec["stepCases"]) for _, spec in extensions)
+    print(f"Checked {count} scenarios, {len(forms) + len(extensions)} step forms "
+          f"({len(extensions)} opt-in) and {matching} matching cases.")

@@ -47,9 +47,9 @@ python3 scripts/check_docs.py --base origin/main
 The consumer check installs the CLI from the checkout and uses a local
 module replacement in a temporary project with `GOWORK=off`, just as CI does.
 It tests both Go integrations and checks CLI output and request counts
-against a loopback health server. It then installs the PostgreSQL package at
-the selected version and checks registration and P30 step matching from that
-module. These checks need neither Docker nor a database.
+against a loopback health server. It then installs the PostgreSQL and Redis
+packages at the selected version and checks registration and P30 and P31 step
+matching from that module. These checks need neither Docker nor a database.
 
 The fuzz runner discovers each Go target and runs it for five seconds with
 one worker. Commit minimised failures as regression cases after removing
@@ -76,6 +76,10 @@ Compose project. [P30](docs/en/postgresql.md#run) uses the optional grammar
 in [spec/postgresql.json](spec/postgresql.json). Keep the built-in CLI and
 the HTTP payment runner independent of the database.
 
+For Redis changes, run `python3 -B scripts/run_redis.py` separately.
+[P31](docs/en/redis.md#run) uses the optional [Redis grammar](spec/redis.json)
+and a disposable primary. Keep fixture writes outside the read-only step.
+
 ## Check a release candidate
 
 1. Review changes to the [public contracts](docs/en/index.md#compatibility).
@@ -84,7 +88,8 @@ the HTTP payment runner independent of the database.
 2. On the candidate commit, run all local checks,
    `go test -count=1 -v ./examples/core ./examples/http`
    and `python3 scripts/run_payment.py`. Run `python3 -B scripts/run_postgresql.py`
-   separately for P30. Confirm the standalone and existing Godog suites
+   for P30 and `python3 -B scripts/run_redis.py` for P31 in separate stacks.
+   Confirm the standalone and existing Godog suites
    both run. Check expected failures, isolation and coverage.
 3. Once the candidate commit is available on GitHub, follow the
    [quickstart](docs/en/getting-started.md#consumer). From that checkout,
