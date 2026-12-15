@@ -1,11 +1,10 @@
 <a id="overview"></a>
-# Notas da versão v0.3.0 do StepPort Go (rascunho)
+# Notas da versão v0.3.0 do StepPort Go
 
-A candidata adiciona uma asserção opcional de leitura no PostgreSQL para
-suítes Go. Use o [commit testado](getting-started.md#consumer) para
-experimentá-la antes da criação da tag. A [v0.2.0](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
-continua sendo a versão publicada. Acompanhe os resultados da verificação
-na [issue #54](https://github.com/stepport/stepport-go/issues/54).
+O [StepPort Go v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
+adiciona uma asserção opcional de leitura no PostgreSQL para suítes Go.
+Consulte os testes da candidata na [issue #54](https://github.com/stepport/stepport-go/issues/54)
+e a verificação da tag publicada na [issue #56](https://github.com/stepport/stepport-go/issues/56).
 
 <a id="changes"></a>
 ## O que mudou desde a v0.2.0
