@@ -8,7 +8,7 @@ cliente e o banco deve ter recebido uma única solicitação de autorização.
 
 A [extensão Go](../../postgresql) está disponível na
 [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
-e na [candidata v0.4.0](release-notes.md). A CLI e a [suíte HTTP](payments.md#run)
+e na [v0.4.0](release-notes.md). A CLI e a [suíte HTTP](payments.md#run)
 mantêm o catálogo integrado e dispensam banco de dados.
 
 <a id="run"></a>
@@ -41,7 +41,7 @@ Use bases descartáveis e dados sintéticos.
 ## Registre uma consulta somente de leitura
 
 No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
-com o commit ou a tag da biblioteca. Instale a extensão e verifique o
+com a mesma tag da biblioteca (`v0.4.0`). Instale a extensão e verifique o
 registro do step do P30 sem banco de dados.
 
 ```sh

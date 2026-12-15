@@ -30,18 +30,16 @@ A [configuração](../../examples/http/stepport.yaml) associa `health` a
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-A [candidata v0.4.0](release-notes.md) usa o
-[commit que adicionou o Redis](https://github.com/stepport/stepport-go/commit/860eb27d08a4df6ab7fd5d1a4670a44168af1691).
-Para usar a [v0.3.0 publicada](https://github.com/stepport/stepport-go/releases/tag/v0.3.0),
-defina `revision=v0.3.0` na primeira linha. As duas versões aceitam este
-exemplo HTTP e a asserção do PostgreSQL. O Redis exige a candidata.
+Instale a CLI, a biblioteca e o exemplo pela [tag v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0).
+Se você clonou o repositório antes da publicação, execute primeiro
+`git fetch origin tag v0.4.0`.
 
 Comece em um clone completo. Use o mesmo terminal até o fim para manter
 `revision` e `consumer` disponíveis. O exemplo usa um módulo novo sem
 `replace` local.
 
 ```sh
-revision=860eb27d08a4df6ab7fd5d1a4670a44168af1691
+revision=v0.4.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -58,8 +56,7 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar a mesma pseudoversão Go terminada em `-860eb27d08a4`
-para a candidata ou `v0.3.0` para a versão publicada.
+Ambas devem indicar `v0.4.0`.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -123,7 +120,7 @@ Use [mocks HTTP](http-mock.md) para testar um pagamento com dependências extern
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-A candidata v0.4.0 mantém a API Go da v0.3.0, o Godog v0.16.0, o
+O StepPort Go v0.4.0 mantém a API Go da v0.3.0, o Godog v0.16.0, o
 [catálogo de steps](../../spec/steps.json), a configuração YAML,
 as [fixtures e templates](resources.md) e as regras de correspondência.
 Execute os cenários do [cliente HTTP](http-client.md) em sequência.

@@ -8,7 +8,7 @@ have received one authorisation request.
 
 The [Go extension](../../postgresql) is available in both
 [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
-and the [v0.4.0 candidate](release-notes.md). The CLI and the [HTTP suite](payments.md#run)
+and [v0.4.0](release-notes.md). The CLI and the [HTTP suite](payments.md#run)
 keep their built-in catalogue and need no database.
 
 <a id="run"></a>
@@ -39,7 +39,7 @@ own data. Use disposable databases and synthetic data.
 ## Register a read-only query
 
 In the [quickstart module](getting-started.md#consumer), keep `revision` set
-to the commit or tag used for the library. Install the extension and check
+to the same tag as the library (`v0.4.0`). Install the extension and check
 its registration against P30 without a database.
 
 ```sh

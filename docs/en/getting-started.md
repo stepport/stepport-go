@@ -30,18 +30,15 @@ The [configuration](../../examples/http/stepport.yaml) maps `health` to
 <a id="consumer"></a>
 ## Install the CLI and library
 
-The [v0.4.0 candidate](release-notes.md) uses the
-[commit that added Redis](https://github.com/stepport/stepport-go/commit/860eb27d08a4df6ab7fd5d1a4670a44168af1691).
-For the published [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0),
-set `revision=v0.3.0` in the first line. Both versions support this HTTP
-example and the PostgreSQL assertion. Redis requires the candidate.
+Install the CLI, library and example from the [v0.4.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.4.0).
+If your clone predates the release, run `git fetch origin tag v0.4.0` first.
 
 Start in a full clone. Use the same shell throughout so `revision` and
 `consumer` stay available. The example uses a new module without a local
 `replace`.
 
 ```sh
-revision=860eb27d08a4df6ab7fd5d1a4670a44168af1691
+revision=v0.4.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -58,8 +55,7 @@ go test -count=1 -v ./...
 ```
 
 Compare the StepPort version in the binary's `mod` line with `go list -m`.
-Both should show the same Go pseudo-version ending in `-860eb27d08a4`
-for the candidate, or `v0.3.0` for the published release.
+Both should show `v0.4.0`.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -121,7 +117,7 @@ Use [HTTP mocks](http-mock.md) to test a payment with external dependencies.
 <a id="candidate"></a>
 ## Compatibility and rollback
 
-The v0.4.0 candidate preserves the v0.3.0 Go API, Godog v0.16.0,
+StepPort Go v0.4.0 preserves the v0.3.0 Go API, Godog v0.16.0,
 [step catalogue](../../spec/steps.json), YAML configuration,
 [fixtures and templates](resources.md) and matching rules. Run [HTTP client](http-client.md)
 scenarios sequentially. Use the Go suite for custom steps.

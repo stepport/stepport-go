@@ -6,9 +6,8 @@ pagamento duas vezes com a mesma chave de idempotência. As duas respostas
 devem identificar o pagamento original. O registro no Redis deve manter o
 instante de expiração original e o banco deve receber uma única requisição.
 
-A [candidata v0.4.0](release-notes.md) adiciona a [extensão Go somente para leitura](../../redis).
-A [v0.3.0 publicada](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
-é anterior a esse step. A CLI, a [suíte HTTP](payments.md#run) e a
+O [StepPort Go v0.4.0](release-notes.md) adiciona a
+[extensão Go somente para leitura](../../redis). A CLI, a [suíte HTTP](payments.md#run) e a
 [suíte do PostgreSQL](postgresql.md#run) funcionam sem Redis.
 
 <a id="run"></a>
@@ -41,7 +40,7 @@ projeto mesmo em caso de falha ou inicialização parcial.
 ## Registre a asserção em Go
 
 No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
-com o commit da candidata. Os comandos verificam a correspondência dos
+em `v0.4.0`. Os comandos verificam a correspondência dos
 steps do P31 sem conexão com o Redis.
 
 ```sh

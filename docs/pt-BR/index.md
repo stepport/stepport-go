@@ -8,8 +8,8 @@ inclui uma extensão com configuração tipada e uma suíte Godog existente.
 Dispensa Docker.
 
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
-limpo ou contra um serviço externo. Leia as [notas da candidata v0.4.0](release-notes.md)
-antes de testar a extensão Redis em um projeto que usa a v0.3.0.
+limpo ou contra um serviço externo. Leia as [notas da versão v0.4.0](release-notes.md)
+antes de atualizar um projeto da v0.3.0 para usar a extensão Redis.
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
 [Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.
 [Execute os cenários HTTP selecionados](run.md) no seu ambiente de teste.
@@ -36,7 +36,7 @@ Fixe a revisão do StepPort Go no seu módulo. A API pode mudar antes da
 v1.0.0. Ao atualizar, compare a API pública Go, os [padrões dos steps](../../spec/steps.json),
 as configurações YAML, os formatos de fixtures e as regras de comparação.
 Execute suas features e seus [steps personalizados](core.md#existing) com a
-versão candidata. O Playground tem versão própria e o
+nova versão. O Playground tem versão própria e o
 [executor de aceitação](payments.md#run) fixa o commit usado.
 
 <a id="checks"></a>

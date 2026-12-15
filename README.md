@@ -1,19 +1,19 @@
 # StepPort Go
 
 StepPort Go runs Gherkin component tests with Godog.
-The [v0.4.0 candidate](docs/en/release-notes.md) adds a read-only
+[StepPort Go v0.4.0](docs/en/release-notes.md) adds a read-only
 [Redis assertion](docs/en/redis.md) for Go suites. Use it to check that
 replaying a payment preserves the payment ID and the original key expiry.
 
-## Try the candidate without Docker
+## Install v0.4.0 without Docker
 
 Start in a full clone of this repository with Git, tar, the latest Go 1.26
 patch and no `STEPPORT_` overrides. This example installs the CLI and library
-at the same commit. To use the [published v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
-for the HTTP example, set `revision=v0.3.0` in the first line.
+at the [v0.4.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.4.0).
+If your clone predates the release, run `git fetch origin tag v0.4.0` first.
 
 ```sh
-revision=860eb27d08a4df6ab7fd5d1a4670a44168af1691
+revision=v0.4.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
