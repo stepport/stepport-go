@@ -26,6 +26,8 @@ See the [grammar](design.md) and [notification examples](http-mock.md#waiting)
 for asynchronous checks.
 Use the [optional PostgreSQL extension](postgresql.md) in a Go suite to
 verify that creation and replay leave one payment row.
+Review the [proposed Redis contract](redis.md) for checking a payment ID
+and its expiry across a replay.
 
 <a id="compatibility"></a>
 ## Check compatibility

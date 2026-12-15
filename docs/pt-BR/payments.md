@@ -10,6 +10,8 @@ verifica cliente, valor e decisão e aceita um UUID gerado.
 A última asserção conta as chamadas ao banco independentemente da resposta.
 O [teste de integração P30](postgresql.md#run) combina P01 e P08 para detectar
 linhas duplicadas no PostgreSQL. P01–P29 dispensam banco de dados.
+A [proposta para o Redis](redis.md#replay) parte de P08 e P09. Os
+[exemplos offline](redis.md#verification) dispensam um servidor Redis.
 
 <a id="run"></a>
 ## Execute os testes de aceitação HTTP

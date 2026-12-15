@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -25,6 +26,9 @@ func readVectors(t *testing.T, filename string, dest any) {
 	dec.UseNumber()
 	if err := dec.Decode(dest); err != nil {
 		t.Fatal(err)
+	}
+	if dec.Decode(new(any)) != io.EOF {
+		t.Fatalf("%s: expected one JSON document", filename)
 	}
 }
 

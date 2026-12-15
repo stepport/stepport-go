@@ -26,6 +26,8 @@ para comparar respostas e salvar campos. Consulte a [gramática](design.md) e
 os [exemplos de notificações](http-mock.md#waiting) para verificações assíncronas.
 Use a [extensão opcional do PostgreSQL](postgresql.md) em uma suíte Go para
 confirmar que a criação e a repetição deixam uma só linha de pagamento.
+Consulte a [proposta de contrato do Redis](redis.md) para verificar o ID do
+pagamento e o vencimento da chave após a repetição.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade
