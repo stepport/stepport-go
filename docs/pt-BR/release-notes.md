@@ -1,12 +1,10 @@
 <a id="overview"></a>
-# Notas da versão v0.4.0 do StepPort Go (rascunho)
+# Notas da versão v0.4.0 do StepPort Go
 
-A candidata v0.4.0 adiciona uma asserção somente de leitura no Redis para
-suítes Go. [Instale a CLI e a biblioteca](getting-started.md#consumer) pelo
-[commit 860eb27](https://github.com/stepport/stepport-go/commit/860eb27d08a4df6ab7fd5d1a4670a44168af1691)
-para testá-la antes da criação da tag. A [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
-continua sendo a versão publicada. Consulte os testes da candidata na
-[issue #62](https://github.com/stepport/stepport-go/issues/62).
+O [StepPort Go v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0)
+adiciona uma asserção somente de leitura no Redis para suítes Go.
+[Instale a CLI e a biblioteca](getting-started.md#consumer) com `revision=v0.4.0`.
+Consulte os testes da versão na [issue #62](https://github.com/stepport/stepport-go/issues/62).
 
 <a id="changes"></a>
 ## O que mudou desde a v0.3.0
@@ -50,7 +48,7 @@ com Redis 7.4.12.
 Remova os imports, os registros da extensão e os steps do Redis. Restaure os
 testes, os arquivos do módulo e as configurações de CI da v0.3.0. No
 [módulo do guia inicial](getting-started.md#consumer), selecione a versão
-publicada e execute os testes HTTP novamente.
+anterior e execute os testes HTTP novamente.
 
 ```sh
 revision=v0.3.0

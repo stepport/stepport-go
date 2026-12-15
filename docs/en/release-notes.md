@@ -1,12 +1,10 @@
 <a id="overview"></a>
-# StepPort Go v0.4.0 release notes (draft)
+# StepPort Go v0.4.0 release notes
 
-The v0.4.0 candidate adds a read-only Redis assertion for Go suites.
-[Install the CLI and library](getting-started.md#consumer) from
-[commit 860eb27](https://github.com/stepport/stepport-go/commit/860eb27d08a4df6ab7fd5d1a4670a44168af1691)
-to try it before tagging. [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
-remains the published version. See [#62](https://github.com/stepport/stepport-go/issues/62)
-for the candidate checks.
+[StepPort Go v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0)
+adds a read-only Redis assertion for Go suites.
+[Install the CLI and library](getting-started.md#consumer) with `revision=v0.4.0`.
+See [#62](https://github.com/stepport/stepport-go/issues/62) for the release checks.
 
 <a id="changes"></a>
 ## What changed since v0.3.0
@@ -46,7 +44,7 @@ Redis 7.4.12 in separate stacks.
 
 Remove Redis imports, registrations and steps. Restore your v0.3.0 tests,
 module files and CI settings. In the [quickstart module](getting-started.md#consumer),
-select the published version and rerun the HTTP tests.
+select the previous version and rerun the HTTP tests.
 
 ```sh
 revision=v0.3.0

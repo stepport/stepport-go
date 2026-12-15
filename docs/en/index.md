@@ -7,8 +7,8 @@ the `net/http` security fixes). The example includes a typed extension and
 an existing Godog suite. No Docker environment is required.
 
 [Run your first HTTP scenario](getting-started.md) in a clean Go module
-or against an external service. Read the [v0.4.0 candidate notes](release-notes.md)
-before trying the Redis extension on a v0.3.0 project.
+or against an external service. Read the [v0.4.0 release notes](release-notes.md)
+before upgrading from v0.3.0 to use the Redis extension.
 [Complete Gherkin steps in VS Code](snippets.md) while writing features.
 [Check a selection offline](check.md) before starting services.
 [Run the selected HTTP scenarios](run.md) against your test environment.
@@ -35,7 +35,7 @@ the payment ID and the original expiry.
 Pin the StepPort Go revision in your module. The API can change before
 v1.0.0. When upgrading, compare the exported Go API, [step patterns](../../spec/steps.json),
 YAML settings, fixture formats and matching rules. Run your existing features
-and [custom steps](core.md#existing) against the candidate. The Playground
+and [custom steps](core.md#existing) against the new version. The Playground
 has its own version and the [acceptance runner](payments.md#run) pins its commit.
 
 <a id="checks"></a>
