@@ -26,8 +26,8 @@ See the [grammar](design.md) and [notification examples](http-mock.md#waiting)
 for asynchronous checks.
 Use the [optional PostgreSQL extension](postgresql.md) in a Go suite to
 verify that creation and replay leave one payment row.
-Review the [proposed Redis contract](redis.md) for checking a payment ID
-and its expiry across a replay.
+Use the [optional Redis extension](redis.md) to verify that replay preserves
+the payment ID and the original expiry.
 
 <a id="compatibility"></a>
 ## Check compatibility
@@ -59,7 +59,8 @@ python3 scripts/check_docs.py --base origin/main
 The scenario check parses Gherkin, expands backgrounds and verifies step
 matching. Go tests require every registered example in a success scenario
 and check P25 and P27 locally. Run the [HTTP suite](payments.md#run) for
-P01–P29 and the [PostgreSQL suite](postgresql.md#run) for P30.
+P01–P29, the [PostgreSQL suite](postgresql.md#run) for P30 and the
+[Redis suite](redis.md#run) for P31.
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning
 before submitting a pull request.

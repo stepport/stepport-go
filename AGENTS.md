@@ -54,6 +54,9 @@ verbatim in a successful payment scenario.
 - For [PostgreSQL](docs/en/postgresql.md) changes, also run
   `python3 -B scripts/run_postgresql.py`. Keep the optional Go extension
   separate from the built-in HTTP catalogue and the HTTP-only stack.
+- For [Redis](docs/en/redis.md) changes, run `python3 -B scripts/run_redis.py`
+  separately. Keep the read-only assertion opt-in and test against an
+  isolated primary with disposable credentials.
 
 ```sh
 gofmt -l .

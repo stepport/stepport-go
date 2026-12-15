@@ -1,44 +1,99 @@
 <a id="overview"></a>
-# Proposed Redis check for payment replay
+# Verify payment replay in Redis
 
-Did the second request return the original payment without extending the
-lifetime of its Redis entry or calling the bank again? This proposal for
-[#58](https://github.com/stepport/stepport-go/issues/58) adds portable examples
-and an offline test. It introduces no driver, runnable step or configuration.
-The CLI, [HTTP suite](payments.md#run) and [PostgreSQL suite](postgresql.md#run)
-keep their existing contracts and need no Redis server.
+[P31](../../acceptance/redis/features/payment.feature) sends the same keyed
+payment twice. Both responses must identify the original payment. The Redis
+entry must keep its original expiry and the bank must receive one request.
+
+The [read-only Go extension](../../redis) is available in this checkout.
+It is not part of [v0.3.0](release-notes.md) or the built-in CLI catalogue.
+The [HTTP suite](payments.md#run) and [PostgreSQL suite](postgresql.md#run)
+run independently of Redis.
+
+<a id="run"></a>
+## Run P31 in isolation
+
+Use Go 1.26, Python 3.12, Git and Docker Compose v2 with `--wait`. From the
+repository root, run the following command. To fetch the same revision from
+a local clone, append `../stepport-playground`.
+
+```sh
+python3 -B scripts/run_redis.py
+```
+
+The [runner](../../scripts/run_redis.py) verifies a clean checkout of
+[Playground 4996047](https://github.com/stepport/stepport-playground/tree/49960471c1823abc3d259c123b8510d42845a622)
+and builds it locally. It starts two WireMock instances and a dedicated
+[Redis 7.4.12 primary](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/redis/Dockerfile)
+pinned by digest. Each run has fresh credentials and temporary loopback ports.
+
+Expect `TestRedisPayment` to pass. The [integration suite](../../acceptance/redis)
+runs P31 (`@needs-redis`) and five failure cases. It checks for an absent
+entry, a different payment, a key without expiry, a changed expiry and
+loss of a previously observed entry. A separate fixture account prepares
+the test data. The suite checks that an unrelated entry survives scenario
+cleanup. The runner removes its project even after a failure or partial startup.
+
+<a id="register"></a>
+## Register the assertion in Go
+
+Import `github.com/stepport/stepport-go/redis` in your Go test. Use synthetic
+data on an isolated network. The connection uses no TLS. Pass the primary's
+host and port as `addr` and the password for `payment_reader` as
+`readerPassword`. Share a fresh lowercase UUID (`runID`) with the service.
+Before the first payment, sample the primary's `TIME` and pass that instant
+as a Go `time.Time` (`sampleTime`). The lifetime is fixed at 60 seconds.
+
+```go
+suite := stepport.New(stepport.WithConfig("stepport.yaml"))
+suite.Use(httpclient.New(), httpmock.New(), redis.New(redis.Config{
+    Name: "paymentReplay", Addr: addr, Password: readerPassword,
+    RunID: runID, BeforeCreate: sampleTime,
+}))
+```
+
+Use the [HTTP configuration](../../acceptance/redis/stepport.yaml) and a
+[Go runner](core.md#standalone). After each request, repeat the same step.
+
+```gherkin
+And the Redis record "paymentReplay" for "key" should keep payment "paymentId" and its expiry
+```
+
+The first argument selects the registered record by its case-sensitive
+name. Start the name with an ASCII letter or underscore, followed by up to
+62 ASCII letters, digits or underscores. The other arguments name scenario
+variables. Set `key` to the UUID sent in `Idempotency-Key` and save the first
+response's `$.id` as `paymentId`. Both must be lowercase, hyphenated UUIDs.
+An unknown record or invalid binding fails before connecting. Features
+cannot supply endpoints, commands, prefixes or key patterns. Keep credentials
+out of features, fixtures and logs.
 
 <a id="replay"></a>
 ## Check creation and replay
 
-Use the [P08 replay and P09 conflict](../../acceptance/features/idempotency.feature)
-with an approving bank and isolated customer and bank mocks.
-
-1. Choose distinct, fresh lowercase UUIDs for the run, customer, idempotency
-   key and each request trace. Check that the exact Redis key is absent.
-   Sample the primary's time as `beforeCreateMs` before the first POST.
+1. Start with a fresh customer and key. Confirm the exact Redis key is absent.
 2. Send `POST /payments` with [1250 centavos in BRL](../../acceptance/fixtures/requests/payment.json),
    `Idempotency-Key` and `X-Correlation-ID`. Require 201, the
    [authorised body](../../acceptance/fixtures/responses/payment-created.json)
-   and the current trace. Save only `$.id` as `paymentId`. Check
-   `Location` equals `/payments/{paymentId}`. Read the entry immediately.
+   and the current trace. Save `paymentId`, check `Location` and read the
+   entry immediately.
 3. Set both one-request headers again. Keep the key and input, change the
    trace. Require 201, the original body and location, and the new trace.
    Read again. Both reads must find the original ID and the same absolute
    expiry while the key is live.
-4. Before cleanup, inspect the [WireMock journals](../../acceptance/authorization_test.go)
-   independently. Require one customer lookup and one bank
-   `POST /authorizations` with the test inputs and first trace. A second
-   connection must confirm the Redis value and expiry independently of the
-   extension. Instrument the service writer in its own tests to count one
-   write attempt. An unchanged entry alone cannot detect a rejected second write.
+4. The [test harness](../../acceptance/redis/payment_test.go) independently checks
+   the Redis value and expiry over a second connection and inspects both
+   WireMock journals for one customer lookup and one bank `POST /authorizations`
+   with the original input and first trace. The
+   [service tests](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/internal/payments/redis_replay_test.go)
+   count write attempts because an unchanged entry can hide a rejected second write.
 
 <a id="record"></a>
-## Define the temporary entry
+## Understand the temporary entry
 
-The proposed Playground fixture uses a dedicated Redis 7 or newer primary.
-Keep it opt-in and separate from PostgreSQL. Reject enabling both stores
-together before serving requests. The default service stays in memory.
+The [Playground fixture](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/docs/en/redis.md#configuration)
+requires Redis 7 or newer. The service uses memory by default and rejects
+enabling Redis and PostgreSQL together.
 
 | Field | Contract |
 |---|---|
@@ -52,16 +107,15 @@ The synthetic test uses a UUID as the key. The HTTP service continues to
 accept an opaque, nonblank key. Two customers using the same key on one
 instance address the same reservation. An unkeyed payment has no Redis entry.
 
-After an `AUTHORIZED` or `DECLINED` decision for a new keyed payment, hold
-the reservation and issue one bounded `SET <key> <paymentId> NX PX 60000`.
-Require confirmation before publishing the payment in memory, sending any
-eligible notification or returning 201. A fresh primary read must see the
-entry at that point. Edits, refunds and deletes leave the entry unchanged.
+For a new keyed `AUTHORIZED` or `DECLINED` payment the service issues one
+`SET <key> <paymentId> NX PX 60000`. It waits for confirmation before publishing
+the payment, sending any eligible notification or returning 201. A primary
+read must then find the entry. Edits, refunds and deletes leave it unchanged.
 
 <a id="lifecycle"></a>
 ## Preserve the payment guarantee
 
-The [Playground reservation](https://github.com/stepport/stepport-playground/blob/d50e40c37285208368d3e02e2920abae710ee002/docs/en/index.md#lifecycle)
+The [Playground reservation](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/docs/en/index.md#lifecycle)
 in memory decides whether the bank may be called. Redis exposes the
 original ID for a limited time. Expiry or loss of the entry never releases
 the reservation. On the same instance an identical replay still returns
@@ -69,40 +123,33 @@ the original result, even after expiry or deletion, without restoring a
 payment, writing Redis or contacting dependencies again. A restart or a
 different instance can allow a new charge.
 
-- Reject invalid input before dependency calls. A failed customer lookup
-  releases the reservation. After any bank attempt retain the outcome for
-  the key, including errors and timeouts. Preserve bank errors without a write.
-- Compare the decoded customer ID, amount and currency. A changed valid
-  input, including a different customer or 9999 centavos, returns 409
-  `IDEMPOTENCY_CONFLICT` without touching the entry or calling dependencies,
-  even during an outstanding attempt. Identical concurrent requests share
-  one attempt. A cancelled waiter leaves the owner running.
-- If the write fails or its acknowledgement is lost, retain 503
+- Invalid input triggers no calls. A failed customer lookup releases the
+  reservation. The service retains bank errors and timeouts without a write.
+- If the customer, amount or currency changes and the input remains valid,
+  the service returns 409 `IDEMPOTENCY_CONFLICT` without touching the entry
+  or calling dependencies, even during an outstanding attempt. Identical
+  concurrent requests share one attempt. A cancelled waiter leaves the
+  owner running.
+- Without write confirmation the service retains 503
   `PAYMENT_STORAGE_UNAVAILABLE` for the key, even on client disconnect.
-  Return no `Location`, publish no live payment and send no notification.
-  Never retry the charge or write. A rejected write to an empty key leaves
-  no entry. A lost acknowledgement can leave zero or one. Treat an `NX`
-  collision as a failure and preserve the pre-existing entry.
+  There is no `Location`, live payment, notification or retry. A rejected
+  write to an empty key leaves no entry. A lost acknowledgement can leave
+  zero or one. An `NX` collision preserves the pre-existing entry.
 
 <a id="read"></a>
 ## Observe one key without mutation
 
-The Go suite registers `paymentReplay` with its connection settings, run ID,
-lifetime and pre-request time sample. Bind the synthetic key and expected
-payment ID from the scenario. Reject an unknown name or invalid UUID
-before connecting. Features cannot supply endpoints, commands, prefixes or
-key patterns. Use a separate reader restricted to this run's prefix and the
-commands below.
+Restrict `payment_reader` to this run's key prefix and the commands below.
+Keep setup, payments and writes outside the assertion.
 
-On one fresh primary connection, execute `GET`, `PEXPIRETIME` and `TIME`
-in that order inside one `MULTI` / `EXEC`. Both key commands use the same
-derived key. Require a complete three-part reply. Use Redis time in Unix
-milliseconds, `seconds * 1000 + floor(microseconds / 1000)`. Keep setup,
-payments and writes outside the read. Do not poll or retry.
+The extension opens one fresh connection to the primary. It runs `GET`,
+`PEXPIRETIME` and `TIME` in that order inside one `MULTI` / `EXEC`. Both key
+commands use the same derived key. The clock uses Unix milliseconds,
+`seconds * 1000 + floor(microseconds / 1000)`.
 
-One second covers connecting, executing and reading. Honour earlier caller
-deadlines. Cancellation prevents or stops the read. Discard partial data.
-Close the connection on every path. Check outcomes in this order.
+One second covers connection, authentication, execution and reading. Earlier
+caller deadlines apply. Cancellation prevents or stops the read. The extension
+discards partial data and closes the connection without polling or retrying.
 
 | Outcome | Condition |
 |---|---|
@@ -113,19 +160,19 @@ Close the connection on every path. Check outcomes in this order.
 | `mismatch` | The string differs from the expected ID byte for byte. |
 | `persistent` | Expiry −1 means the entry has no deadline. |
 | `expired` | A returned value has no positive time left. |
-| `invalidTTL` | More than 60,000 ms remain, or the first deadline predates `beforeCreateMs + 60000`. |
+| `invalidTTL` | More than 60,000 ms remain, or the first deadline predates `BeforeCreate.UnixMilli() + 60000`. |
 | `changedExpiry` | The absolute deadline differs from the first successful observation. |
 | `match` | The expected value is live and all applicable checks pass. |
 
-Save the first successful deadline only for this scenario, registration
-and exact key. Never overwrite it on failure. Compare absolute milliseconds
-on subsequent reads. In the [examples](../../spec/redis.json) a renewal can
+The first successful read saves the payment ID and absolute deadline for
+this scenario, registration and exact key. Failed reads leave them intact.
+In the [examples](../../spec/redis.json) a renewal can
 reduce the remaining lifetime from 59,920 to 59,500 ms while postponing the
 deadline by 4,880 ms. Checking the remaining time alone would miss it.
 
-Report only the registered name and outcome. Omit credentials, addresses,
-raw errors, keys, digests, IDs, command arguments and values. Keep cleanup
-errors alongside the original failure with the same redaction.
+Diagnostics omit credentials, addresses, raw errors, keys, digests, IDs,
+command arguments and values. Redacted cleanup errors accompany the
+original failure.
 
 <a id="verification"></a>
 ## Verify the contract
@@ -136,6 +183,7 @@ evaluates the [portable cases](../../spec/redis.json) without Docker.
 
 ```sh
 go test -run '^TestRedisContract$' .
+go test ./redis ./acceptance/redis
 ```
 
 The counters cover creation, replay, conflict and a replay after expiry
@@ -143,18 +191,13 @@ on one instance. `postBankFailure` describes a separate attempt and replay.
 Each case replaces the second read independently, except `onCreate` cases
 which replace the first. Use controlled time for expiry tests, without sleeps.
 
-1. [Playground #25](https://github.com/stepport/stepport-playground/issues/25)
-   will verify the fixture independently, including contention, expiry,
-   loss and write failures. Pin the Redis image by digest and record the
-   tested merged service commit.
-2. [StepPort Go #59](https://github.com/stepport/stepport-go/issues/59)
-   will verify and build that exact SHA in a clean checkout, explicitly
-   register the extension in an isolated Go suite and exercise these cases.
-   Rerun HTTP and PostgreSQL separately. Keep the existing pin until then.
-3. Give each run its own disposable Redis server, service and mocks.
-   Register bounded cleanup as resources are acquired, including on partial
-   startup, cancellation and failure. Stop writers first. A separate harness
-   may remove only a known, owned key with an atomic value check. Leave
-   uncertain or foreign entries alone. Never scan, delete by pattern or
-   flush a database. Check an unrelated sentinel survives scenario cleanup,
-   then close clients and tear down only the run's resources.
+<a id="cleanup"></a>
+## Isolate each run
+
+Use a disposable service, primary and mocks. Register bounded cleanup as
+resources are acquired, including on partial startup, cancellation and
+failure. Stop writers first. Leave uncertain or foreign entries alone.
+If your harness must remove an individual key, check its value and delete
+it atomically only when it belongs to the test. Never scan, delete by
+pattern or flush a database. Close clients and tear down only the run's
+resources.

@@ -1,4 +1,17 @@
 {
+  "step": {
+    "id": "redis.record",
+    "pattern": "the Redis record {string} for {string} should keep payment {string} and its expiry",
+    "example": "the Redis record \"paymentReplay\" for \"key\" should keep payment \"paymentId\" and its expiry"
+  },
+  "stepCases": [
+    {"text": "the Redis record \"paymentReplay\" for \"key\" should keep payment \"paymentId\" and its expiry", "expected": "redis.record"},
+    {"text": "the Redis record \"\" for \"key\" should keep payment \"paymentId\" and its expiry", "expected": "undefined"},
+    {"text": "the Redis record \"paymentReplay\" for key should keep payment \"paymentId\" and its expiry", "expected": "undefined"},
+    {"text": "the Redis record \"paymentReplay\" for \"key\" should keep payment \"\" and its expiry", "expected": "undefined"},
+    {"text": "the Redis record \"paymentReplay\" for \"key\" should keep payment \"paymentId\"", "expected": "undefined"},
+    {"text": "the Redis record \"paymentReplay\" for \"key\" should keep payment \"paymentId\" and its expiry within \"1s\"", "expected": "undefined"}
+  ],
   "runId": "22222222-2222-4222-8222-222222222222",
   "idempotencyKey": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   "request": {
