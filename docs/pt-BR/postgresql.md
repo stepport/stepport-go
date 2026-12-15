@@ -7,7 +7,8 @@ o mesmo pagamento. A base deve conter um único registro de criação para o
 cliente e o banco deve ter recebido uma única solicitação de autorização.
 
 A [extensão Go](../../postgresql) está disponível na
-[versão v0.3.0](release-notes.md). A CLI e a [suíte HTTP](payments.md#run)
+[v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
+e na [candidata v0.4.0](release-notes.md). A CLI e a [suíte HTTP](payments.md#run)
 mantêm o catálogo integrado e dispensam banco de dados.
 
 <a id="run"></a>
@@ -39,12 +40,12 @@ Use bases descartáveis e dados sintéticos.
 <a id="read"></a>
 ## Registre uma consulta somente de leitura
 
-No seu módulo Go, instale a mesma versão usada no
-[guia inicial](getting-started.md#consumer) e verifique o registro
-dos steps do P30 sem banco de dados.
+No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
+com o commit ou a tag da biblioteca. Instale a extensão e verifique o
+registro do step do P30 sem banco de dados.
 
 ```sh
-go get github.com/stepport/stepport-go/postgresql@v0.3.0
+go get "github.com/stepport/stepport-go/postgresql@$revision"
 go test -count=1 -v -run '^TestPostgreSQLCatalogue$' github.com/stepport/stepport-go/acceptance/postgresql
 ```
 

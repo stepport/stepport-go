@@ -6,10 +6,10 @@ pagamento duas vezes com a mesma chave de idempotência. As duas respostas
 devem identificar o pagamento original. O registro no Redis deve manter o
 instante de expiração original e o banco deve receber uma única requisição.
 
-A [extensão Go somente para leitura](../../redis) está disponível nesta revisão.
-Ela não faz parte da [v0.3.0](release-notes.md) nem do catálogo integrado
-da CLI. As [suítes HTTP](payments.md#run) e [do PostgreSQL](postgresql.md#run)
-funcionam sem Redis.
+A [candidata v0.4.0](release-notes.md) adiciona a [extensão Go somente para leitura](../../redis).
+A [v0.3.0 publicada](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
+é anterior a esse step. A CLI, a [suíte HTTP](payments.md#run) e a
+[suíte do PostgreSQL](postgresql.md#run) funcionam sem Redis.
 
 <a id="run"></a>
 ## Execute o P31 isoladamente
@@ -39,6 +39,18 @@ projeto mesmo em caso de falha ou inicialização parcial.
 
 <a id="register"></a>
 ## Registre a asserção em Go
+
+No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
+com o commit da candidata. Os comandos verificam a correspondência dos
+steps do P31 sem conexão com o Redis.
+
+```sh
+go get "github.com/stepport/stepport-go/redis@$revision"
+go test -count=1 -v -run '^TestRedisCatalogue$' github.com/stepport/stepport-go/acceptance/redis
+```
+
+O teste `TestRedisCatalogue` deve passar. Use o [executor isolado](#run)
+para executar o pagamento e verificar o registro no servidor primário.
 
 Importe `github.com/stepport/stepport-go/redis` no teste Go. Use dados
 sintéticos em uma rede isolada. A conexão não usa TLS. Forneça o host e a
