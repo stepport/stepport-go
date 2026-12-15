@@ -1,40 +1,58 @@
 <a id="overview"></a>
-# StepPort Go v0.2.0 release notes
+# StepPort Go v0.3.0 release notes (draft)
 
-[StepPort Go v0.2.0](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
-adds a CLI to the Go library. The previous v0.1.0 contains only the library.
-See [#46](https://github.com/stepport/stepport-go/issues/46) for the verification results.
+The candidate adds an optional read-only PostgreSQL assertion for Go
+suites. Use the [tested commit](getting-started.md#consumer) to try it
+before tagging. [v0.2.0](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
+remains the published version. Follow [#54](https://github.com/stepport/stepport-go/issues/54)
+for the verification results.
 
 <a id="changes"></a>
-## What changed since v0.1.0
+## What changed since v0.2.0
 
-- [`stepport check`](check.md) validates configuration, feature selection and
-  built-in step syntax offline. It leaves fixture resolution to execution.
-- [`stepport run`](run.md) validates the selection, then runs HTTP scenarios
-  sequentially against running services. It stops at the first failure.
-- [`stepport snippets`](snippets.md) generates VS Code completions for all
-  30 built-in steps as JSON without reading project configuration.
-- [`stepport run --format junit`](run.md#junit) writes XML to standard output
-  and preserves the exit status. Reports identify scenarios by file and
-  line. Keep secrets out of paths and configuration keys.
+- [Register a named query](postgresql.md#read) in Go with fixed SQL, bound
+  parameters and a reader account. The step expects exactly one row with
+  non-null `UUID`, `BigInt` or `Text` values. Features and fixtures contain
+  neither SQL nor credentials.
+- Each assertion opens a fresh read-only transaction. One second covers
+  connection, execution and reading. There are no retries. [Diagnostics](postgresql.md#verification)
+  distinguish missing, duplicate and mismatched rows without exposing their contents.
+- [P30](postgresql.md#run) checks the stored payment after creation and
+  again after replay. Both reads must find the same single payment. The
+  bank mock must receive one authorisation request. The Playground keeps
+  [idempotency keys](postgresql.md#storage) in memory for one running instance.
 
 <a id="compatibility"></a>
-## Install v0.2.0
+## Upgrade from v0.2.0
 
-[Install the CLI and library](getting-started.md#consumer) from the `v0.2.0`
-tag with the latest Go 1.26 patch. The public Go API, Godog v0.16.0
-dependency, step patterns, configuration, fixture formats and matching
-rules are unchanged. Keep [custom steps in your Go suite](core.md#existing).
+[Install the CLI and library together](getting-started.md#consumer) with
+the latest Go 1.26 patch. Existing HTTP suites need no changes. The Go API
+remains compatible, and Godog v0.16.0, YAML settings, fixture formats and
+matching rules are unchanged.
 
-The [payment suite](payments.md#run) still uses
-[Playground 3ee229c](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0)
-and WireMock 3.13.2-3. If RootlessKit reports a busy loopback port while
-enabling notifications for P14 and P15, the runner retries setup once
-with a new port without repeating completed payments ([#45](https://github.com/stepport/stepport-go/issues/45)).
+The module now requires pgx v5.13.0. The CLI and HTTP example do not link
+the driver. The CLI keeps its [30 built-in steps](../../spec/steps.json).
+Only Go suites that register `postgresql.New` can use the
+[PostgreSQL step](../../spec/postgresql.json).
+
+The [HTTP suite](payments.md#run) and P30 pin
+[Playground d50e40c](https://github.com/stepport/stepport-playground/tree/d50e40c37285208368d3e02e2920abae710ee002) and WireMock 3.13.2-3.
+Only P30 starts PostgreSQL 17.12. The Playground has its own release cycle.
 
 <a id="rollback"></a>
-## Return to v0.1.0
+## Return to v0.2.0
 
-Restore the previous `go.mod`, `go.sum` and CI configuration. Remove the
-v0.2.0 binary and any snippets it generated, then run `go test ./...`.
-Reverting the client leaves changes made to test services in place.
+Restore your v0.2.0 tests, features, `go.mod`, `go.sum` and CI configuration.
+Remove any new PostgreSQL imports and registrations. In a fresh
+[quickstart](getting-started.md#consumer) directory, use these commands
+to select v0.2.0 for the library and CLI and rerun the tests.
+
+```sh
+go get github.com/stepport/stepport-go@v0.2.0
+go mod tidy
+GOBIN="$PWD/bin" go install github.com/stepport/stepport-go/cmd/stepport@v0.2.0
+go test -count=1 ./...
+```
+
+You can keep the existing CLI snippets. Rolling back the client leaves
+data in external services intact.

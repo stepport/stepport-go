@@ -30,16 +30,17 @@ A [configuração](../../examples/http/stepport.yaml) associa `health` a
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-O [StepPort Go v0.2.0](release-notes.md) inclui a CLI e a biblioteca.
-A versão anterior, v0.1.0, oferece apenas a biblioteca.
+A [candidata à v0.3.0](release-notes.md) ainda não tem tag. Os comandos
+abaixo usam o commit que introduziu a extensão do PostgreSQL. Para testar a
+[v0.2.0 publicada](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
+com o mesmo exemplo HTTP, defina `revision=v0.2.0`.
 
-Use o mesmo terminal até o fim. Em um clone antigo, baixe a tag com
-`git fetch origin tag v0.2.0`. O exemplo, a CLI e a biblioteca abaixo usam
-a mesma tag em um diretório novo, sem `replace` local. Para testar um
-commit específico, baixe o commit e atribua o SHA completo a `revision`.
+Comece em um clone completo e use o mesmo terminal até o fim. Em um clone
+antigo, execute `git fetch origin main --tags`. O exemplo, a CLI e a biblioteca
+usam a mesma revisão em um diretório novo, sem `replace` local.
 
 ```sh
-revision=v0.2.0
+revision=2534ba1bc14812ec8542387d50f9f27db1fa1f17
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -56,8 +57,8 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar `v0.2.0`. Para um commit sem tag, o Go pode exibir
-uma pseudoversão que termina com o SHA abreviado.
+As versões devem coincidir. Para o commit acima, o Go deve exibir uma
+pseudoversão que termina em `2534ba1bc148`.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -68,9 +69,9 @@ importação da suíte de aceitação.
 
 Em um módulo existente, copie a feature, a fixture, a configuração e o teste
 escolhido para um mesmo pacote de testes. Preserve a estrutura dos diretórios.
-Execute `go get github.com/stepport/stepport-go@v0.2.0` e, em seguida,
-`go mod tidy` e confira as versões selecionadas do StepPort e do Godog.
-Pule a etapa `go mod init`.
+Execute `go get "github.com/stepport/stepport-go@$revision"` com a mesma
+revisão. Em seguida, execute `go mod tidy` e confira as versões selecionadas
+do StepPort e do Godog. Pule a etapa `go mod init`.
 
 <a id="offline"></a>
 ## Verifique o exemplo offline
@@ -121,7 +122,7 @@ Use [mocks HTTP](http-mock.md) para testar um pagamento com dependências extern
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-O StepPort Go v0.2.0 mantém a API Go da v0.1.0, o Godog v0.16.0, o
+A candidata mantém a API Go da v0.2.0, o Godog v0.16.0, o
 [catálogo de steps](../../spec/steps.json), a configuração YAML,
 as [fixtures e templates](resources.md) e as regras de correspondência.
 Execute os cenários do [cliente HTTP](http-client.md) em sequência.
@@ -129,10 +130,11 @@ Use a suíte Go para steps personalizados.
 Os seletores implementam os [subconjuntos documentados](assertions.md#selectors). Use
 registros dedicados do WireMock para [verificações com prazo](http-mock.md#waiting).
 
-Confira a [compatibilidade](index.md#compatibility) a cada atualização.
-Para reverter, restaure as versões anteriores de `go.mod`, `go.sum` e da
-configuração de CI, remova o binário da v0.2.0 e os snippets gerados e
-execute `go test ./...`. As alterações feitas nos serviços de teste permanecem.
+A CLI e este exemplo HTTP dispensam o driver do PostgreSQL. Para
+[registrar uma consulta somente leitura](postgresql.md#read) em uma suíte
+Go, use a revisão candidata. Confira a [compatibilidade](index.md#compatibility)
+a cada atualização e mantenha as [instruções de reversão para a v0.2.0](release-notes.md#rollback)
+junto à configuração de CI.
 
 Esta revisão testa o [Playground d50e40c](https://github.com/stepport/stepport-playground/tree/d50e40c37285208368d3e02e2920abae710ee002)
 com WireMock 3.13.2-3. O Playground tem versionamento independente.
