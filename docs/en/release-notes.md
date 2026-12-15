@@ -1,57 +1,62 @@
 <a id="overview"></a>
-# StepPort Go v0.3.0 release notes
+# StepPort Go v0.4.0 release notes (draft)
 
-[StepPort Go v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
-adds an optional read-only PostgreSQL assertion for Go suites.
-See [#54](https://github.com/stepport/stepport-go/issues/54) for the candidate checks and
-[#56](https://github.com/stepport/stepport-go/issues/56) for the published tag verification.
+The v0.4.0 candidate adds a read-only Redis assertion for Go suites.
+[Install the CLI and library](getting-started.md#consumer) from
+[commit 860eb27](https://github.com/stepport/stepport-go/commit/860eb27d08a4df6ab7fd5d1a4670a44168af1691)
+to try it before tagging. [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
+remains the published version. See [#62](https://github.com/stepport/stepport-go/issues/62)
+for the candidate checks.
 
 <a id="changes"></a>
-## What changed since v0.2.0
+## What changed since v0.3.0
 
-- [Register a named query](postgresql.md#read) in Go with fixed SQL, bound
-  parameters and a reader account. The step expects exactly one row with
-  non-null `UUID`, `BigInt` or `Text` values. Features and fixtures contain
-  neither SQL nor credentials.
-- Each assertion opens a fresh read-only transaction. One second covers
-  connection, execution and reading. There are no retries. [Diagnostics](postgresql.md#verification)
-  distinguish missing, duplicate and mismatched rows without exposing their contents.
-- [P30](postgresql.md#run) checks the stored payment after creation and
-  again after replay. Both reads must find the same single payment. The
-  bank mock must receive one authorisation request. The Playground keeps
-  [idempotency keys](postgresql.md#storage) in memory for one running instance.
+- [Register `redis.New`](redis.md#register) with a scoped reader account on
+  an isolated Redis 7 or newer primary. Use a trusted test network because
+  the connection uses no TLS. Keep credentials out of features and fixtures.
+- The [new step](../../spec/redis.json) checks the payment ID and the
+  original 60-second expiry. It compares absolute deadlines using Redis time.
+  Each read has a one-second budget, honours earlier caller deadlines and
+  runs once. [Diagnostics](redis.md#read) omit keys, values and credentials.
+- [P31](redis.md#run) sends the same payment twice and checks both HTTP
+  responses, the Redis entry after each request and one bank call. The
+  [Playground](redis.md#lifecycle) keeps the reservation in memory even
+  after the entry expires. A restart or a different instance can allow
+  another charge.
 
 <a id="compatibility"></a>
-## Upgrade from v0.2.0
+## Upgrade from v0.3.0
 
-[Install the CLI and library together](getting-started.md#consumer) with
-the latest Go 1.26 patch. Existing HTTP suites need no changes. The Go API
-remains compatible, and Godog v0.16.0, YAML settings, fixture formats and
-matching rules are unchanged.
+Use the latest Go 1.26 patch. Existing HTTP and PostgreSQL suites need no
+changes. The existing Go API, Godog v0.16.0, YAML settings, fixture formats
+and matching rules remain compatible.
 
-The module now requires pgx v5.13.0. The CLI and HTTP example do not link
-the driver. The CLI keeps its [30 built-in steps](../../spec/steps.json).
-Only Go suites that register `postgresql.New` can use the
-[PostgreSQL step](../../spec/postgresql.json).
+The module adds Redigo v1.9.3 for the optional Redis reader. The CLI and
+HTTP example link neither storage driver. The CLI keeps its
+[30 built-in steps](../../spec/steps.json). Each storage step requires
+explicit registration in Go.
 
-The [HTTP suite](payments.md#run) and P30 pin
-[Playground d50e40c](https://github.com/stepport/stepport-playground/tree/d50e40c37285208368d3e02e2920abae710ee002) and WireMock 3.13.2-3.
-Only P30 starts PostgreSQL 17.12. The Playground has its own release cycle.
+The payment suites pin [Playground 4996047](https://github.com/stepport/stepport-playground/tree/49960471c1823abc3d259c123b8510d42845a622)
+and WireMock 3.13.2-3. Run the [HTTP suite](payments.md#run) without a
+database, [P30](postgresql.md#run) with PostgreSQL 17.12 and P31 with
+Redis 7.4.12 in separate stacks.
 
 <a id="rollback"></a>
-## Return to v0.2.0
+## Return to v0.3.0
 
-Restore your v0.2.0 tests, features, `go.mod`, `go.sum` and CI configuration.
-Remove any new PostgreSQL imports and registrations. In a fresh
-[quickstart](getting-started.md#consumer) directory, use these commands
-to select v0.2.0 for the library and CLI and rerun the tests.
+Remove Redis imports, registrations and steps. Restore your v0.3.0 tests,
+module files and CI settings. In the [quickstart module](getting-started.md#consumer),
+select the published version and rerun the HTTP tests.
 
 ```sh
-go get github.com/stepport/stepport-go@v0.2.0
+revision=v0.3.0
+go get "github.com/stepport/stepport-go@$revision"
 go mod tidy
-GOBIN="$PWD/bin" go install github.com/stepport/stepport-go/cmd/stepport@v0.2.0
+GOBIN="$PWD/bin" go install "github.com/stepport/stepport-go/cmd/stepport@$revision"
+go version -m "$PWD/bin/stepport"
+go list -m github.com/stepport/stepport-go
 go test -count=1 ./...
 ```
 
-You can keep the existing CLI snippets. Rolling back the client leaves
-data in external services intact.
+The binary's `mod` line and `go list -m` should both show `v0.3.0`.
+Rolling back the client leaves data in external services intact.

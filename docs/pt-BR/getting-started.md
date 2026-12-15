@@ -30,13 +30,18 @@ A [configuração](../../examples/http/stepport.yaml) associa `health` a
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-O exemplo, a CLI e a biblioteca usam a [tag v0.3.0](release-notes.md).
-Use o mesmo terminal até o fim. Em um clone antigo, baixe a tag com
-`git fetch origin tag v0.3.0`. Os comandos criam um módulo novo sem
+A [candidata v0.4.0](release-notes.md) usa o
+[commit que adicionou o Redis](https://github.com/stepport/stepport-go/commit/860eb27d08a4df6ab7fd5d1a4670a44168af1691).
+Para usar a [v0.3.0 publicada](https://github.com/stepport/stepport-go/releases/tag/v0.3.0),
+defina `revision=v0.3.0` na primeira linha. As duas versões aceitam este
+exemplo HTTP e a asserção do PostgreSQL. O Redis exige a candidata.
+
+Comece em um clone completo. Use o mesmo terminal até o fim para manter
+`revision` e `consumer` disponíveis. O exemplo usa um módulo novo sem
 `replace` local.
 
 ```sh
-revision=v0.3.0
+revision=860eb27d08a4df6ab7fd5d1a4670a44168af1691
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -53,7 +58,8 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar `v0.3.0`.
+Ambas devem indicar a mesma pseudoversão Go terminada em `-860eb27d08a4`
+para a candidata ou `v0.3.0` para a versão publicada.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -117,7 +123,7 @@ Use [mocks HTTP](http-mock.md) para testar um pagamento com dependências extern
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-O StepPort Go v0.3.0 mantém a API Go da v0.2.0, o Godog v0.16.0, o
+A candidata v0.4.0 mantém a API Go da v0.3.0, o Godog v0.16.0, o
 [catálogo de steps](../../spec/steps.json), a configuração YAML,
 as [fixtures e templates](resources.md) e as regras de correspondência.
 Execute os cenários do [cliente HTTP](http-client.md) em sequência.
@@ -125,11 +131,11 @@ Use a suíte Go para steps personalizados.
 Os seletores implementam os [subconjuntos documentados](assertions.md#selectors). Use
 registros dedicados do WireMock para [verificações com prazo](http-mock.md#waiting).
 
-A CLI e este exemplo HTTP dispensam o driver do PostgreSQL. Para
-[registrar uma consulta somente leitura](postgresql.md#read) em uma suíte
-Go, instale a extensão na versão `v0.3.0`. Confira a [compatibilidade](index.md#compatibility)
-a cada atualização e mantenha as [instruções de reversão para a v0.2.0](release-notes.md#rollback)
-junto à configuração de CI.
+A CLI e este exemplo HTTP dispensam os dois drivers de armazenamento.
+Para testar o [PostgreSQL](postgresql.md#read) ou o [Redis](redis.md#register),
+instale a extensão na mesma revisão da biblioteca. Confira a
+[compatibilidade](index.md#compatibility) e mantenha as
+[instruções de reversão para a v0.3.0](release-notes.md#rollback) junto à configuração de CI.
 
 Esta revisão testa o [Playground 4996047](https://github.com/stepport/stepport-playground/tree/49960471c1823abc3d259c123b8510d42845a622)
 com WireMock 3.13.2-3. O Playground tem versionamento independente.

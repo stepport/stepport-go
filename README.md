@@ -1,18 +1,19 @@
 # StepPort Go
 
 StepPort Go runs Gherkin component tests with Godog.
-[StepPort Go v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0) adds a read-only
-[PostgreSQL assertion](docs/en/postgresql.md) for Go suites. Use it to
-check that replaying a payment leaves one stored row.
+The [v0.4.0 candidate](docs/en/release-notes.md) adds a read-only
+[Redis assertion](docs/en/redis.md) for Go suites. Use it to check that
+replaying a payment preserves the payment ID and the original key expiry.
 
-## Try v0.3.0 without Docker
+## Try the candidate without Docker
 
-Use Git, tar and the latest Go 1.26 patch. Start in a clone of this
-repository with the `v0.3.0` tag and no `STEPPORT_` overrides. The commands
-install the CLI and library at the same version and run an HTTP example.
+Start in a full clone of this repository with Git, tar, the latest Go 1.26
+patch and no `STEPPORT_` overrides. This example installs the CLI and library
+at the same commit. To use the [published v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
+for the HTTP example, set `revision=v0.3.0` in the first line.
 
 ```sh
-revision=v0.3.0
+revision=860eb27d08a4df6ab7fd5d1a4670a44168af1691
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -35,7 +36,8 @@ The CLI exits with 0 on success, 1 on failure or an empty selection, and
 Follow the [quickstart](docs/en/getting-started.md#service) to run against
 your service and [collect JUnit XML](docs/en/run.md#junit). Try
 [payments](docs/en/payments.md) for a WireMock example. The CLI keeps its
-30 built-in steps. Only Go suites that register the extension can use
-the PostgreSQL step. See [how to return to v0.2.0](docs/en/release-notes.md#rollback).
+30 built-in steps. Go suites can register the [PostgreSQL](docs/en/postgresql.md#read)
+and [Redis](docs/en/redis.md#register) assertions separately.
+See [how to return to v0.3.0](docs/en/release-notes.md#rollback).
 
 [English](docs/en/index.md) · [Português brasileiro](docs/pt-BR/index.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)

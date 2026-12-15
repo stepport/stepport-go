@@ -5,10 +5,10 @@
 payment twice. Both responses must identify the original payment. The Redis
 entry must keep its original expiry and the bank must receive one request.
 
-The [read-only Go extension](../../redis) is available in this checkout.
-It is not part of [v0.3.0](release-notes.md) or the built-in CLI catalogue.
-The [HTTP suite](payments.md#run) and [PostgreSQL suite](postgresql.md#run)
-run independently of Redis.
+The [v0.4.0 candidate](release-notes.md) adds the [read-only Go extension](../../redis).
+The published [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0) predates
+this step. The CLI, [HTTP suite](payments.md#run) and
+[PostgreSQL suite](postgresql.md#run) run independently of Redis.
 
 <a id="run"></a>
 ## Run P31 in isolation
@@ -36,6 +36,18 @@ cleanup. The runner removes its project even after a failure or partial startup.
 
 <a id="register"></a>
 ## Register the assertion in Go
+
+In the [quickstart module](getting-started.md#consumer), keep `revision` set
+to the candidate commit. These commands check step matching against P31
+without connecting to Redis.
+
+```sh
+go get "github.com/stepport/stepport-go/redis@$revision"
+go test -count=1 -v -run '^TestRedisCatalogue$' github.com/stepport/stepport-go/acceptance/redis
+```
+
+Expect `TestRedisCatalogue` to pass. Use the [isolated runner](#run) to
+execute the payment and verify the entry on a live primary.
 
 Import `github.com/stepport/stepport-go/redis` in your Go test. Use synthetic
 data on an isolated network. The connection uses no TLS. Pass the primary's
