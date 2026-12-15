@@ -1,20 +1,18 @@
 # StepPort Go
 
-StepPort Go runs Gherkin component tests with Godog. The
-[v0.3.0 candidate](docs/en/release-notes.md) adds a read-only
+StepPort Go runs Gherkin component tests with Godog.
+[StepPort Go v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0) adds a read-only
 [PostgreSQL assertion](docs/en/postgresql.md) for Go suites. Use it to
 check that replaying a payment leaves one stored row.
 
-## Try the candidate without Docker
+## Try v0.3.0 without Docker
 
-Use Git, tar and the latest Go 1.26 patch. Start in a full clone of this
-repository with no `STEPPORT_` overrides. The commands install the CLI and
-library at the same commit and run an HTTP example. To stay on the
-[published version](https://github.com/stepport/stepport-go/releases/tag/v0.2.0),
-use `revision=v0.2.0` instead.
+Use Git, tar and the latest Go 1.26 patch. Start in a clone of this
+repository with the `v0.3.0` tag and no `STEPPORT_` overrides. The commands
+install the CLI and library at the same version and run an HTTP example.
 
 ```sh
-revision=2534ba1bc14812ec8542387d50f9f27db1fa1f17
+revision=v0.3.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"

@@ -1,11 +1,10 @@
 <a id="overview"></a>
-# StepPort Go v0.3.0 release notes (draft)
+# StepPort Go v0.3.0 release notes
 
-The candidate adds an optional read-only PostgreSQL assertion for Go
-suites. Use the [tested commit](getting-started.md#consumer) to try it
-before tagging. [v0.2.0](https://github.com/stepport/stepport-go/releases/tag/v0.2.0)
-remains the published version. Follow [#54](https://github.com/stepport/stepport-go/issues/54)
-for the verification results.
+[StepPort Go v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
+adds an optional read-only PostgreSQL assertion for Go suites.
+See [#54](https://github.com/stepport/stepport-go/issues/54) for the candidate checks and
+[#56](https://github.com/stepport/stepport-go/issues/56) for the published tag verification.
 
 <a id="changes"></a>
 ## What changed since v0.2.0

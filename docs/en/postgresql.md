@@ -7,7 +7,7 @@ database must contain one creation row for the customer and the bank must
 have received one authorisation request.
 
 The [Go extension](../../postgresql) is available in the
-[v0.3.0 candidate](release-notes.md). The CLI and the [HTTP suite](payments.md#run)
+[v0.3.0 release](release-notes.md). The CLI and the [HTTP suite](payments.md#run)
 keep their built-in catalogue and need no database.
 
 <a id="run"></a>
@@ -37,12 +37,12 @@ own data. Use disposable databases and synthetic data.
 <a id="read"></a>
 ## Register a read-only query
 
-In your own module, set `revision` to the candidate SHA from the
-[quickstart](getting-started.md#consumer). Install the extension at that
-same revision and check its registration against P30 without a database.
+In your Go module, install the same version as the
+[quickstart](getting-started.md#consumer) and check the registration
+against P30 without a database.
 
 ```sh
-go get "github.com/stepport/stepport-go/postgresql@$revision"
+go get github.com/stepport/stepport-go/postgresql@v0.3.0
 go test -count=1 -v -run '^TestPostgreSQLCatalogue$' github.com/stepport/stepport-go/acceptance/postgresql
 ```
 
