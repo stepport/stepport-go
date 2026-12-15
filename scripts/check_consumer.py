@@ -45,6 +45,10 @@ def install(directory, env, revision):
     shutil.copytree(source / "examples/http", example)
     go(directory, env, "mod", "tidy")
     go(directory, env, "mod", "verify")
+    # Installing the CLI or running the HTTP example must not link the optional reader.
+    deps = go(directory, env, "list", "-deps", "-test", "./http", f"{MODULE}/cmd/stepport").splitlines()
+    require(not any(pkg.startswith(("github.com/jackc/pgx/", MODULE + "/postgresql")) for pkg in deps),
+            "HTTP consumer or CLI unexpectedly depends on PostgreSQL")
     if revision:
         selected = json.loads(go(directory, env, "list", "-m", "-json", MODULE))
         build = json.loads(go(directory, env, "version", "-m", "-json", binary))

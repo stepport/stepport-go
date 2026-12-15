@@ -68,6 +68,12 @@ For HTTP changes, also [run the payment tests](docs/en/payments.md#run).
 The acceptance job builds the pinned Playground from source. Keep its
 revision explicit and check the WireMock digest when updating it.
 
+For PostgreSQL changes, run `python3 -B scripts/run_postgresql.py` separately.
+It builds the same revision and its pinned PostgreSQL fixture in a disposable
+Compose project. [P30](docs/en/postgresql.md#run) uses the optional grammar
+in [spec/postgresql.json](spec/postgresql.json). Keep the built-in CLI and
+the HTTP payment runner independent of the database.
+
 ## Check a release candidate
 
 1. Review changes to the [public contracts](docs/en/index.md#compatibility).

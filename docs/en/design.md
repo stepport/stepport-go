@@ -11,13 +11,17 @@ Use the [scenario checks](index.md#checks) to verify the language.
 <a id="grammar"></a>
 ## How a step matches
 
-The [catalogue](../../spec/steps.json) pairs each stable operation ID
+The [built-in catalogue](../../spec/steps.json) pairs each stable operation ID
 with a pattern and any required argument. The prefix identifies the owner.
 The step text must match exactly after Gherkin removes the keyword.
 `{string}` accepts nonempty double-quoted text with `\"` and `\\` escapes.
 `{int}` accepts unsigned ASCII digits. Values such as status ranges are
 validated separately at runtime. These slots describe the portable examples,
 without assuming a particular Godog expression implementation.
+
+The [PostgreSQL contract](../../spec/postgresql.json) keeps its own `step` and
+`stepCases`. Only a [Go suite that registers the extension](postgresql.md#read)
+recognises `postgresql.row`. The CLI uses the built-in catalogue.
 
 Use the operation's `name` and `value` Data Table for request options.
 Keep repeated query rows in order. Options override defaults for one send,

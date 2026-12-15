@@ -14,7 +14,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAYGROUND = "https://github.com/stepport/stepport-playground.git"
-REVISION = "3ee229c63bd27c3c7e0066c0e28000aac178fbc0"
+REVISION = "d50e40c37285208368d3e02e2920abae710ee002"
 
 
 def checkout(directory, source):
@@ -25,7 +25,7 @@ def checkout(directory, source):
     def git(*args):
         return subprocess.run(
             ["git", "-c", "credential.helper=", *args], cwd=directory, env=env,
-            check=True, text=True, stdout=subprocess.PIPE,
+            check=True, text=True, stdout=subprocess.PIPE, timeout=90,
         ).stdout.strip()
 
     git("init", "--quiet")

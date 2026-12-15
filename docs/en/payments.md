@@ -8,15 +8,15 @@ uses an amount in minor units (1250 means BRL 12.50).
 The [response](../../acceptance/fixtures/responses/payment-created.json)
 checks the customer, amount and decision while allowing a generated UUID.
 The last assertion counts bank calls independently of the response.
-The [PostgreSQL proposal](postgresql.md#replay) combines P01 and P08 to
-check for duplicate records. The current suite needs no database.
+The [P30 integration test](postgresql.md#run) combines P01 and P08 to check
+for duplicate rows in PostgreSQL. P01–P29 run without a database.
 
 <a id="run"></a>
-## Run the acceptance tests
+## Run the HTTP acceptance tests
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/3ee229c63bd27c3c7e0066c0e28000aac178fbc0),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/d50e40c37285208368d3e02e2920abae710ee002),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 For P14 and P15 it adds a third instance and recreates the Playground with
 notifications enabled. It uses temporary loopback ports and removes its stack
@@ -83,7 +83,7 @@ for routing, inspection and isolation.
 ## Verify notifications
 
 For external services, first finish the run above. Start the Playground
-with its [notification overlay](https://github.com/stepport/stepport-playground/blob/3ee229c63bd27c3c7e0066c0e28000aac178fbc0/docs/en/index.md#notifications).
+with its [notification overlay](https://github.com/stepport/stepport-playground/blob/d50e40c37285208368d3e02e2920abae710ee002/docs/en/index.md#notifications).
 Keep the other environment variables and update any changed ports.
 Run just the [notification tests](../../acceptance/notifications_test.go)
 using [notifications.yaml](../../acceptance/notifications.yaml).
@@ -118,6 +118,7 @@ Enable notification delivery only for P14–P15.
 | [Transport](../../acceptance/features/transport.feature) | P21 round trip a cookie, P22 inspect a redirect, P23 follow it to health, P24 preserve XML text, P28 revisit a timed response | [Test-only routes](https://github.com/stepport/stepport-playground/issues/6) |
 | [Diagnostics](../../acceptance/features/diagnostics.feature) | P25 fail before sending, P26 locate a mismatch, P27 hide a token | P25 and P27 use a local receiver. P26 uses [payment creation](https://github.com/stepport/stepport-playground/issues/4). |
 | [Mocks](../../acceptance/features/mocks.feature) | P29 match a query value, check both values and reuse a captured amount | Direct call to the bank WireMock |
+| [PostgreSQL](../../acceptance/postgresql/features/payment.feature) | P30 authorise and replay with one stored row and one bank call | [Optional creation record](https://github.com/stepport/stepport-playground/issues/21) |
 
 A decline creates a payment record, so P02 expects 201 with `DECLINED`.
 P03 creates nothing. Retry a customer GET once on 503. Do not replay a

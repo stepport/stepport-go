@@ -1,4 +1,16 @@
 {
+  "step": {
+    "id": "postgresql.row",
+    "pattern": "the PostgreSQL query {string} should return one row using {string}",
+    "example": "the PostgreSQL query \"paymentByCustomer\" should return one row using \"postgresql/payment.json\""
+  },
+  "stepCases": [
+    {"text": "the PostgreSQL query \"paymentByCustomer\" should return one row using \"postgresql/payment.json\"", "expected": "postgresql.row"},
+    {"text": "the PostgreSQL query \"\" should return one row using \"postgresql/payment.json\"", "expected": "undefined"},
+    {"text": "the PostgreSQL query \"paymentByCustomer\" should return one row", "expected": "undefined"},
+    {"text": "the PostgreSQL query \"paymentByCustomer\" should return one row using postgresql/payment.json", "expected": "undefined"},
+    {"text": "the PostgreSQL query \"paymentByCustomer\" should return one row using \"postgresql/payment.json\" within \"1s\"", "expected": "undefined"}
+  ],
   "idempotencyKey": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   "request": {
     "customerId": "11111111-1111-4111-8111-111111111111",
