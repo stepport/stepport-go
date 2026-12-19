@@ -14,6 +14,7 @@ Feature: Handle dependency failures without repeating a charge
       | X-Correlation-ID | ${traceId} |
     When I send an HTTP request to "create-payment" using "requests/payment.json"
     Then the HTTP response status should be 201
+    And the HTTP response field "$.status" should equal "AUTHORIZED"
     And the HTTP mock "customer-recovers" should have been called 2 times
     And every request to HTTP mock "customer-recovers" should have header "X-Correlation-ID" equal to "${traceId}"
     And every request to HTTP mock "customer-recovers" should omit header "Authorization"
@@ -31,6 +32,7 @@ Feature: Handle dependency failures without repeating a charge
       | X-Correlation-ID | ${traceId} |
     When I send an HTTP request to "create-payment" using "requests/payment.json"
     Then the HTTP response status should be 503
+    And the HTTP response field "$.code" should equal "CUSTOMER_UNAVAILABLE"
     And the HTTP mock "customer-unavailable" should have been called 2 times
     And every request to HTTP mock "customer-unavailable" should have header "X-Correlation-ID" equal to "${traceId}"
     And every request to HTTP mock "customer-unavailable" should omit header "Authorization"

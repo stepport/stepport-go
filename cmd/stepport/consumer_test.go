@@ -64,7 +64,7 @@ func TestCheckConsumerFeatures(t *testing.T) {
 			name: "base payments",
 			dir:  "../../acceptance",
 			args: []string{"check", "--tags", "~@expected-failure && ~@needs-notifications", "features"},
-			want: "Checked 24 scenarios, 234 steps.\n",
+			want: "Checked 24 scenarios, 236 steps.\n",
 		},
 		{
 			name: "notifications inherit the feature tag",
