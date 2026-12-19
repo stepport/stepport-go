@@ -50,17 +50,37 @@ func (c Comparison) Validate() error {
 }
 
 func (c Comparison) Match(expected, actual any) error {
-	if err := c.Validate(); err != nil {
-		return err
-	}
-	// Compile once so invalid matchers cannot hide behind a missing field
-	// or a failed candidate, and regexes are reused across candidates.
-	run := comparison{Comparison: c, pairsLeft: 65536}
-	test, err := run.compile("$", expected, c.Literal)
+	test, err := c.prepare(expected)
 	if err != nil {
 		return err
 	}
 	return test(actual)
+}
+
+func (c Comparison) prepare(expected any) (check, error) {
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	run := comparison{Comparison: c, pairsLeft: 65536}
+	return run.compile("$", expected, c.Literal)
+}
+
+// Matching reuses the compiled expectation and the unordered pair budget
+// across candidates. Only an ordinary difference rules out one candidate.
+func (c Comparison) Matching(expected any, candidates []any) ([]int, error) {
+	test, err := c.prepare(expected)
+	if err != nil {
+		return nil, err
+	}
+	var matches []int
+	for i, candidate := range candidates {
+		if err := test(candidate); err == nil {
+			matches = append(matches, i)
+		} else if _, ok := err.(difference); !ok {
+			return nil, err
+		}
+	}
+	return matches, nil
 }
 
 func (c *comparison) compile(path string, expected any, literal bool) (check, error) {

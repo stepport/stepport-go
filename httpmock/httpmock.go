@@ -71,6 +71,7 @@ func (extension) Register(r *stepport.Registry) error {
 		Usage: "Enable a complete mock from a JSON or YAML Doc String.", Example: `the HTTP mock "probe" is enabled with definition`,
 	}, mocks.enable(inlineDefinition))
 	registerChecks(r)
+	registerProviderChecks(r, providers)
 	return nil
 }
 

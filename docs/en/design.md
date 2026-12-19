@@ -39,6 +39,8 @@ activation, including calls before an assertion starts. Use the negative
 form for zero, `once` for one and `{int} times` for two or more. An immediate
 count is a snapshot. A [positive wait](http-mock.md#waiting) may finish early.
 A negative check requires silence over the entire window.
+Use [HTTP observations](http-observations.md) for a provider baseline,
+checks on every request, fixture-based selection and bounded counts.
 
 [Matching examples](../../spec/step-cases.json) include invalid syntax and
 custom conflicts. A step with two candidates is ambiguous even if one is

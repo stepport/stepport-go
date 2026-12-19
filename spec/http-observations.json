@@ -1,21 +1,29 @@
 {
+  "steps": {
+    "observe": "httpmock.observe",
+    "silent": "httpmock.silent",
+    "matched": "httpmock.matched",
+    "only": "httpmock.only",
+    "every": "httpmock.everyHeader",
+    "absent": "httpmock.omitHeader",
+    "fixture": "httpmock.everyRequest",
+    "header": "httpmock.saveHeaderMatching",
+    "field": "httpmock.saveFieldMatching",
+    "exact": "httpmock.windowExact",
+    "minimum": "httpmock.windowMinimum",
+    "maximum": "httpmock.windowMaximum"
+  },
   "proposals": {
-    "observe": "I start observing HTTP provider {string}",
-    "silent": "the HTTP provider {string} should have received no requests",
-    "matched": "the HTTP provider {string} should have no unmatched requests",
-    "only": "the HTTP provider {string} should have served only HTTP mock {string}",
-    "every": "every request to HTTP mock {string} should have header {string} equal to {string}",
-    "absent": "every request to HTTP mock {string} should omit header {string}",
-    "attempt": "the HTTP mock {string} attempt {int} should have recorded status {int}",
-    "exact": "the HTTP mock {string} call count over {string} should equal {int}"
+    "attempt": "the HTTP mock {string} attempt {int} should have recorded status {int}"
   },
   "events": {
     "bank": {"mock": "authorize-payment", "headers": {"X-Correlation-ID": ["trace"]}},
     "wrong": {"mock": null, "method": "POST", "path": "/authorizations/v2"},
+    "wrongMethod": {"mock": null, "method": "GET", "path": "/authorizations"},
     "foreign": {"mock": "other"},
-    "retry": {"mock": "customer-recovers", "headers": {"X-Correlation-ID": ["trace"]}, "interval": [1, 3], "configured": 503, "recorded": 503},
-    "ok": {"mock": "customer-recovers", "headers": {"x-correlation-id": ["trace"]}, "interval": [4, 6], "configured": 200, "recorded": 200},
-    "changed": {"mock": "customer-recovers", "headers": {"X-Correlation-ID": ["different"], "Authorization": ["synthetic"]}},
+    "retry": {"mock": "customer-recovers", "matches": ["requests/customer-lookup.yaml"], "headers": {"X-Correlation-ID": ["trace"]}, "interval": [1, 3], "configured": 503, "recorded": 503},
+    "ok": {"mock": "customer-recovers", "matches": ["requests/customer-lookup.yaml"], "headers": {"x-correlation-id": ["trace"]}, "interval": [4, 6], "configured": 200, "recorded": 200},
+    "changed": {"mock": "customer-recovers", "matches": [], "headers": {"X-Correlation-ID": ["different"], "Authorization": ["synthetic"]}},
     "empty": {"mock": "customer-recovers", "headers": {"X-Correlation-ID": ["trace", "trace"], "Authorization": [""]}},
     "overlap": {"mock": "customer-recovers", "interval": [2, 5], "recorded": 200},
     "tie": {"mock": "customer-recovers", "interval": [3, 5], "recorded": 200},
@@ -24,7 +32,10 @@
     "down1": {"mock": "customer-unavailable", "interval": [1, 2], "recorded": 503},
     "down2": {"mock": "customer-unavailable", "interval": [3, 4], "recorded": 503},
     "notice": {"mock": "notify-customer"},
-    "duplicate": {"mock": "notify-customer"}
+    "duplicate": {"mock": "notify-customer"},
+    "probe": {"mock": "probe", "matches": ["requests/bank-probe.yaml"], "headers": {"X-Channel": ["mobile"]}, "fields": {"$.amount": [1250]}},
+    "otherProbe": {"mock": "probe", "matches": [], "headers": {"X-Channel": ["other"]}, "fields": {"$.amount": [1000]}},
+    "secondProbe": {"mock": "probe", "matches": ["requests/bank-probe.yaml"]}
   },
   "cases": [
     {
@@ -55,11 +66,17 @@
       ]
     },
     {
+      "name": "P05 wrong method violates bank silence",
+      "provider": "bank", "reads": [[0, ["wrongMethod"]]],
+      "checks": [["silent", ["bank"], "fail"], ["matched", ["bank"], "fail"]]
+    },
+    {
       "name": "P10 reversed journal order",
       "provider": "customer", "reads": [[0, ["ok", "retry"]]],
       "checks": [
         ["every", ["customer-recovers", "X-Correlation-ID", "trace"], "pass"],
         ["absent", ["customer-recovers", "Authorization"], "pass"],
+        ["fixture", ["customer-recovers", "requests/customer-lookup.yaml"], "pass"],
         ["attempt", ["customer-recovers", 1, 503], "pass"],
         ["attempt", ["customer-recovers", 2, 200], "pass"],
         ["attempt", ["customer-recovers", 3, 200], "fail"]
@@ -71,6 +88,7 @@
       "checks": [
         ["every", ["customer-recovers", "X-Correlation-ID", "trace"], "fail"],
         ["absent", ["customer-recovers", "Authorization"], "fail"],
+        ["fixture", ["customer-recovers", "requests/customer-lookup.yaml"], "fail"],
         ["attempt", ["customer-recovers", 1, 503], "unavailable"]
       ]
     },
@@ -129,6 +147,16 @@
       "checks": [["silent", ["bank"], "unavailable"]]
     },
     {
+      "name": "P14 minimum reached before the deadline",
+      "provider": "notification", "reads": [[0, ["notice"]]],
+      "checks": [["minimum", ["notify-customer", "2s", 1], "pass"], ["exact", ["notify-customer", "2s", 1], "unavailable"]]
+    },
+    {
+      "name": "P14 no delivery through the deadline",
+      "provider": "notification", "reads": [[0, []], [2000, []]],
+      "checks": [["minimum", ["notify-customer", "2s", 1], "fail"], ["exact", ["notify-customer", "2s", 1], "fail"]]
+    },
+    {
       "name": "P14 one early notification in repeated snapshots",
       "provider": "notification", "reads": [[0, ["notice"]], [2000, ["notice"]]],
       "checks": [["exact", ["notify-customer", "2s", 1], "pass"]]
@@ -136,7 +164,7 @@
     {
       "name": "P14 late duplicate visible on the final read",
       "provider": "notification", "reads": [[0, ["notice"]], [2001, ["duplicate", "notice"]]],
-      "checks": [["exact", ["notify-customer", "2s", 1], "fail"]]
+      "checks": [["exact", ["notify-customer", "2s", 1], "fail"], ["maximum", ["notify-customer", "2s", 1], "fail"]]
     },
     {
       "name": "P14 duplicate event ID in one snapshot",
@@ -151,7 +179,7 @@
     {
       "name": "P15 quiet through the deadline",
       "provider": "notification", "reads": [[0, []], [2000, []]],
-      "checks": [["exact", ["notify-customer", "2s", 0], "pass"]]
+      "checks": [["exact", ["notify-customer", "2s", 0], "pass"], ["maximum", ["notify-customer", "2s", 0], "pass"]]
     },
     {
       "name": "P15 final read missing",
@@ -171,7 +199,26 @@
     {
       "name": "P15 delivery on the boundary",
       "provider": "notification", "reads": [[0, []], [2000, ["notice"]]],
-      "checks": [["exact", ["notify-customer", "2s", 0], "fail"]]
+      "checks": [["exact", ["notify-customer", "2s", 0], "fail"], ["maximum", ["notify-customer", "2s", 0], "fail"]]
+    },
+    {
+      "name": "P29 one matching request among two",
+      "provider": "bank", "reads": [[0, ["otherProbe", "probe"]]],
+      "checks": [
+        ["header", ["X-Channel", "probe", "requests/bank-probe.yaml", "capturedChannel"], "pass"],
+        ["field", ["$.amount", "probe", "requests/bank-probe.yaml", "selectedAmount"], "pass"],
+        ["fixture", ["probe", "requests/bank-probe.yaml"], "fail"]
+      ]
+    },
+    {
+      "name": "P29 ambiguous capture",
+      "provider": "bank", "reads": [[0, ["secondProbe", "probe"]]],
+      "checks": [["header", ["X-Channel", "probe", "requests/bank-probe.yaml", "capturedChannel"], "fail"]]
+    },
+    {
+      "name": "P29 no matching request",
+      "provider": "bank", "reads": [[0, ["otherProbe"]]],
+      "checks": [["field", ["$.amount", "probe", "requests/bank-probe.yaml", "selectedAmount"], "fail"]]
     }
   ]
 }

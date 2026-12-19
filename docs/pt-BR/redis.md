@@ -23,9 +23,9 @@ python3 -B scripts/run_redis.py
 ```
 
 O [executor](../../scripts/run_redis.py) verifica uma cópia limpa do
-[Playground 4996047](https://github.com/stepport/stepport-playground/tree/49960471c1823abc3d259c123b8510d42845a622)
+[Playground 1a2e83a](https://github.com/stepport/stepport-playground/tree/1a2e83a4f1da294cd74027f77a407de7bd1b829d)
 e compila o serviço localmente. Ele inicia duas instâncias do WireMock e um
-[primário Redis 7.4.12](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/redis/Dockerfile)
+[primário Redis 7.4.12](https://github.com/stepport/stepport-playground/blob/1a2e83a4f1da294cd74027f77a407de7bd1b829d/redis/Dockerfile)
 dedicado com imagem fixada pelo digest. Cada execução usa credenciais novas
 e portas locais temporárias.
 
@@ -104,14 +104,14 @@ credenciais fora de features, fixtures e logs.
    os dois históricos do WireMock para verificar se houve uma única consulta
    ao cliente e um único `POST /authorizations` ao banco com os dados
    originais e o primeiro ID de correlação. Os
-   [testes do serviço](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/internal/payments/redis_replay_test.go)
+   [testes do serviço](https://github.com/stepport/stepport-playground/blob/1a2e83a4f1da294cd74027f77a407de7bd1b829d/internal/payments/redis_replay_test.go)
    contam as tentativas de gravação porque um registro inalterado pode ocultar
    uma segunda tentativa rejeitada.
 
 <a id="record"></a>
 ## Entenda o registro temporário
 
-A [fixture do Playground](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/docs/pt-BR/redis.md#configuration)
+A [fixture do Playground](https://github.com/stepport/stepport-playground/blob/1a2e83a4f1da294cd74027f77a407de7bd1b829d/docs/pt-BR/redis.md#configuration)
 exige Redis 7 ou posterior. Por padrão, o serviço usa a memória e rejeita
 a ativação simultânea do Redis e do PostgreSQL.
 
@@ -137,7 +137,7 @@ encontrar o registro. Alterações, estornos e exclusões mantêm o registro int
 <a id="lifecycle"></a>
 ## Preserve a garantia de idempotência do pagamento
 
-A [reserva do Playground](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/docs/pt-BR/index.md#lifecycle)
+A [reserva do Playground](https://github.com/stepport/stepport-playground/blob/1a2e83a4f1da294cd74027f77a407de7bd1b829d/docs/pt-BR/index.md#lifecycle)
 em memória determina se o serviço pode chamar o banco. O Redis expõe o ID
 original por tempo limitado. A expiração ou perda do registro nunca libera
 a reserva. Na mesma instância, repetir uma requisição idêntica ainda devolve

@@ -41,3 +41,22 @@ Feature: Inspect the request served by an inline HTTP mock
     And the HTTP mock "probe" request should match "requests/bank-probe.yaml"
     And I save the HTTP mock "probe" request field "$.amount" as "capturedAmount"
     And the HTTP response field "$.acceptedAmount" should equal "${capturedAmount}"
+    Given I set the HTTP request headers
+      | name      | value  |
+      | X-Channel | mobile |
+    And I set the HTTP request cookies
+      | name   | value |
+      | locale | pt-BR |
+    And I set the HTTP request query parameters
+      | name | value |
+      | tag  | other |
+      | tag  | trial |
+    When I send an HTTP request to "POST ${env.BANK_URL}/probe/${customerId}" with body
+      """json
+      {"customerId":"${customerId}","amount":1250}
+      """
+    Then the HTTP response status should be 201
+    And the HTTP mock "probe" should have been called 2 times
+    And I save header "X-Channel" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "capturedChannel"
+    And I save field "$.amount" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "selectedAmount"
+    And the HTTP response field "$.acceptedAmount" should equal "${selectedAmount}"

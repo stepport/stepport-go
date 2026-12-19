@@ -33,19 +33,22 @@ func TestNotifications(t *testing.T) {
 			if observed.customer == "" {
 				t.Fatal("missing customerId")
 			}
+			// Time the exact count in P14 and the original silence check in P15.
+			// Setup, preceding steps, journal inspection and cleanup are excluded.
+			if observed.stepStarted.IsZero() || observed.finalStepDuration < 2*time.Second {
+				t.Error("final notification check ended before the full 2s window")
+			}
 			observed.checkCalls(t, tag)
 			checkStoredPayment(t, tag, observed.payment, observed.customer)
 			calls := observed.calls[2]
 			if tag == "@P15" {
-				// Time the final step alone, excluding setup, payment processing,
-				// journal inspection and cleanup.
-				if observed.stepStarted.IsZero() || observed.finalStepDuration < 2*time.Second {
-					t.Error("negative observation ended before the full 2s window")
-				}
 				if len(calls) != 0 || observed.payment != "" {
 					t.Error("the decline triggered notification traffic or inherited a payment ID")
 				}
 				return
+			}
+			if observed.trace == "" {
+				t.Fatal("missing original correlation ID")
 			}
 			if len(calls) != 1 {
 				t.Fatalf("expected one notification, got %d", len(calls))
@@ -59,7 +62,7 @@ func TestNotifications(t *testing.T) {
 			if req.Method != http.MethodPost || req.URL != "/notifications" || req.header("Content-Type") != "application/json" {
 				t.Error("unexpected notification method, path or media type")
 			}
-			req.checkTrace(t, observed.calls[1][0].Request.header("X-Correlation-ID"))
+			req.checkTrace(t, observed.trace)
 			var body map[string]string
 			if err := json.Unmarshal([]byte(req.Body), &body); err != nil || len(body) != 1 || body["paymentId"] != observed.payment {
 				t.Error("notification must contain only the saved payment ID")

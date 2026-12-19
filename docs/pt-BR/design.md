@@ -43,6 +43,9 @@ para zero, `once` para uma e `{int} times` para duas ou mais. A contagem
 imediata reflete aquele instante. Uma [espera positiva](http-mock.md#waiting)
 pode terminar antes do prazo. A verificação negativa exige ausência de
 chamadas durante toda a janela.
+Use as [observações HTTP](http-observations.md) para registrar o estado inicial
+do provider, conferir todas as requisições, selecionar por fixture e contar
+chamadas dentro de uma janela.
 
 Os [exemplos de correspondência](../../spec/step-cases.json) incluem sintaxe
 inválida e conflitos com steps próprios. Duas definições compatíveis tornam

@@ -28,17 +28,34 @@ func checkInlineMock(t *testing.T) {
 	if status, report := runScenario(t, suite, inlineMockTag, &observed); status != 0 {
 		t.Fatal(report)
 	}
-	if len(observed.calls[0]) != 0 || len(observed.calls[1]) != 1 {
-		t.Fatal("expected only one call to the bank")
+	if len(observed.calls[0]) != 0 || len(observed.calls[1]) != 2 {
+		t.Fatal("expected two calls to the bank and none to the customer service")
 	}
-	call := observed.calls[1][0]
+	paths := map[string]bool{
+		"/probe/" + observed.customer + "?tag=payment&tag=trial": true,
+		"/probe/" + observed.customer + "?tag=other&tag=trial":   true,
+	}
+	for _, call := range observed.calls[1] {
+		if !paths[call.Request.URL] {
+			t.Fatal("unexpected or repeated probe path or query order")
+		}
+		delete(paths, call.Request.URL)
+		checkProbe(t, observed, bank, call)
+	}
+	if observed.capturedAmount != "1250" || observed.selectedAmount != "1250" || observed.capturedChannel != "mobile" {
+		t.Error("expected the original and selected numeric amounts and the selected channel")
+	}
+}
+
+func checkProbe(t *testing.T, observed observation, bank string, call event) {
+	t.Helper()
 	if call.StubMapping.ID == "" || observed.before[bank+"/__admin/mappings/"+call.StubMapping.ID] ||
 		call.ResponseDefinition.Status != 201 {
 		t.Error("expected the new bank mock to serve the request")
 	}
 	r := call.Request
-	if observed.customer == "" || r.Method != "POST" || r.URL != "/probe/"+observed.customer+"?tag=payment&tag=trial" {
-		t.Error("unexpected probe method, path or query order")
+	if observed.customer == "" || r.Method != "POST" {
+		t.Error("unexpected probe method or missing customer")
 	}
 	if r.header("X-Channel") != "mobile" || r.header("Cookie") != "locale=pt-BR" || r.header("Content-Type") != "application/json" {
 		t.Error("missing or incorrect probe headers")
@@ -54,8 +71,5 @@ func checkInlineMock(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(r.Body), &body); err != nil || body.CustomerID != observed.customer || body.Amount != 1250 {
 		t.Error("unexpected probe body")
-	}
-	if observed.capturedAmount != "1250" {
-		t.Error("expected the captured request amount to remain a number")
 	}
 }

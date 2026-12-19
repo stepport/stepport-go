@@ -1,0 +1,7 @@
+method: GET
+path: "/customers/${customerId}"
+headers:
+  X-Correlation-Id: ["${traceId}"]
+  Authorization: "#{absent}"
+  Idempotency-Key: "#{absent}"
+body: ""

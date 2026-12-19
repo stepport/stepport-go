@@ -1,21 +1,18 @@
 <a id="overview"></a>
-# Proposed HTTP mock observations
+# Observe HTTP mocks
 
-This is the [design for #66](https://github.com/stepport/stepport-go/issues/66).
-The phrases below are **drafts**. They are undefined in the current CLI and
-Go suite. Use the [HTTP mock guide](http-mock.md) for runnable steps.
-
-In P10 the feature counts two customer lookups. The independent
-[Go checks](../../acceptance/authorization_test.go) also check their paths,
-correlation IDs and configured replies. How would a consumer detect an
-extra request to the wrong path, or a retry that lost its correlation ID?
+A zero count for the bank mock can hide a call to the wrong path. Observe the
+whole provider to catch that mistake. Inspect all calls to one mock to catch
+a retry that lost its correlation ID. For asynchronous deliveries, choose a
+window long enough to detect late duplicates. See the [mock setup](http-mock.md)
+and the [payment scenarios](payments.md#run) for the complete examples.
 
 <a id="scope"></a>
 ## Observe one provider
 
-Start an observation on a dedicated provider before sending the payment.
-Here and below each block illustrates proposed phrases for a particular
-check. Place setup before the action and assertions after it.
+In [P04](../../acceptance/features/authorization.feature), enable the bank mock
+and start observing its dedicated provider before sending the payment.
+Run the two assertions after the payment. Each reads the journal once.
 
 ```gherkin
 Given I start observing HTTP provider "bank"
@@ -23,17 +20,15 @@ Then the HTTP provider "bank" should have no unmatched requests
 And the HTTP provider "bank" should have served only HTTP mock "authorize-payment"
 ```
 
-Capture a complete baseline of request event IDs. An observation belongs to
-one scenario and one provider instance. Reject a second start for that pair.
-Compare each full snapshot with the baseline. Count each new ID once, even
-if several reads contain it. Identical requests with distinct IDs are separate
-attempts. A mapping ID identifies a route and may cover many calls.
+The first step saves the full set of request event IDs. A second start on
+the same instance in one scenario fails. Each assertion covers all new IDs
+through its own read, including calls with missing or incorrect correlation.
+The baseline stays fixed. Identical requests with different IDs count
+separately. WireMock can give an unmatched request a synthetic mapping ID,
+so StepPort checks `wasMatched` before using that ID.
 
-Include every new request in that provider's journal, even an unmatched
-request or one handled by an unrelated mapping. Do not filter by correlation
-before checking for unexpected traffic. An incorrect correlation is itself a
-possible failure. The test environment must isolate the provider from other
-clients and retain its entire journal through the final read.
+Use an instance isolated from other clients and retain the full journal
+through the last check. A response sequence can have several mappings.
 
 | Provider check | Passing evidence |
 |---|---|
@@ -42,7 +37,7 @@ clients and retain its entire journal through the final read.
 | Only the named mock | At least one new event exists and every event belongs to a mapping of that active mock on the provider. |
 
 For example, a POST to `/authorizations/v2` can leave the count for
-`/authorizations` at zero and still violate the following P11 check.
+`/authorizations` at zero and still violate the following check in P05 and P11.
 
 ```gherkin
 Then the HTTP provider "bank" should have received no requests
@@ -59,15 +54,47 @@ Both zero and multiple matches fail. A filter affects only that check.
 ```gherkin
 Then every request to HTTP mock "customer-recovers" should have header "X-Correlation-ID" equal to "${traceId}"
 And every request to HTTP mock "customer-recovers" should omit header "Authorization"
-And the HTTP mock "customer-recovers" attempt 1 should have recorded status 503
-And the HTTP mock "customer-recovers" attempt 2 should have recorded status 200
+And every request to HTTP mock "customer-recovers" should match "requests/customer-lookup.yaml"
 ```
 
-Use an explicit trace on the original request as in P04. Both universal
-checks require at least one call. Compare header names case-insensitively.
-Equality requires one exact value on each request. An empty value still
-counts as a present header. Missing header evidence cannot establish absence.
-Check the total separately to catch an extra attempt.
+In P10 and P11, set a trace on the original request. Each `every` check
+requires at least one call. Header names are case-insensitive. Equality
+requires exactly one matching value per call. An empty header is present.
+Missing header evidence cannot establish absence. Check the total separately.
+
+The [lookup fixture](../../acceptance/fixtures/requests/customer-lookup.yaml)
+checks the method, escaped path, headers and empty body on both attempts.
+Use the [request format](http-mock.md#inspection) for repeated headers, query
+values, cookies and body fields. The fixture compares the escaped path as
+recorded. For a single path segment containing `a/b`, supply `a%2Fb` in a
+fixture placeholder. Routing escapes raw path parameters separately.
+The fixture file can be at most 1 MiB. The [unordered comparison limit](assertions.md#extensions)
+applies to the entire selection.
+
+In [P29](../../acceptance/features/mocks.feature) both calls match the route,
+but only one has the two query values in the required order.
+
+```gherkin
+Then I save header "X-Channel" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "capturedChannel"
+And I save field "$.amount" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "selectedAmount"
+```
+
+Each capture reads the mock again and evaluates the fixture once against
+that set. The selected header must have one value. A JSONPath or XPath must
+return one result. JSON numbers retain their type. Missing request details,
+an invalid fixture or an undecodable structured body fail the selection
+even when another request matches. Journal order plays no role.
+
+<a id="order"></a>
+## Proposed attempt ordering
+
+Only the next two examples are drafts for [#69](https://github.com/stepport/stepport-go/issues/69).
+The CLI and Go suite do not recognise these phrases yet.
+
+```gherkin
+Then the HTTP mock "customer-recovers" attempt 1 should have recorded status 503
+And the HTTP mock "customer-recovers" attempt 2 should have recorded status 200
+```
 
 Attempts start at one. Reject zero and fail an out-of-range selection.
 Require evidence of a unique sequence on one provider, such as strictly
@@ -86,8 +113,18 @@ the reply. Assert the payment result and side effects independently.
 <a id="windows"></a>
 ## Count over a whole window
 
+P14 replays the authorised payment with the same key before checking the count.
+
 ```gherkin
-Then the HTTP mock "notify-customer" call count over "2s" should equal 1
+Then the HTTP mock "notify-customer" call count over "2s" should be at least 1
+And the HTTP mock "notify-customer" call count over "2s" should equal 1
+```
+
+P15 limits calls after a decline, then runs the original silence check.
+Each step starts its own window.
+
+```gherkin
+Then the HTTP mock "notify-customer" call count over "2s" should be at most 0
 ```
 
 Use the [wait rules](assertions.md#wait). Count calls since activation,
@@ -96,17 +133,19 @@ duration at step entry on a monotonic clock. Read immediately, then poll
 only the journal. Include a final bounded read starting at or after the
 deadline, including any calls visible to that read. Never repeat the action.
 
-An exact count or maximum can fail early on excess. Success requires the
-full window. A minimum can pass as soon as it is reached. Keep the existing
-positive wait and negative silence check unchanged. A cancellation or failed
-read cannot prove an exact count or silence.
+Counts are nonnegative integers. An exact count or maximum fails early
+on excess and requires the full window to pass. A minimum succeeds as
+soon as a complete read reaches the target, including zero on the initial
+read. If the target is still unmet after the final read, the step fails.
+Cancellation, lost event IDs and read errors fail the check. The original
+[wait steps](http-mock.md#waiting) retain their retry rules.
 
 <a id="payments"></a>
 ## Verify payment outcomes independently
 
 Use the [pinned Playground](payments.md#run) and enable the notification
 overlay only for P14 and P15.
-Keep the existing Go checks independent of the proposed assertions.
+The [Go checks](../../acceptance/authorization_test.go) read the journals independently.
 
 | Scenario | Expected observations |
 |---|---|
@@ -114,7 +153,7 @@ Keep the existing Go checks independent of the proposed assertions.
 | P10 | Two lookups for the same customer and trace, 503 then 200. One bank request and one authorised payment with status 201. |
 | P11 | Two 503 replies, no bank traffic, no payment and HTTP 503 with `CUSTOMER_UNAVAILABLE`. |
 | P14 | HTTP 201 and one notification with the saved payment ID and trace. The exact count must catch a late duplicate even after the first delivery satisfied the existing wait. |
-| P15 | A declined payment with HTTP 201 and no notification through the last read at two seconds. |
+| P15 | A declined payment with HTTP 201 and no notification through two consecutive two-second windows. |
 
 <a id="failure"></a>
 ## Handle incomplete evidence
@@ -134,7 +173,7 @@ pre-existing and foreign events alone. Never reset the provider. Report
 cleanup failures separately and discard the isolated stack if necessary.
 
 <a id="offline"></a>
-## Review the proposal offline
+## Check the contract offline
 
 Run this command from the repository root with Python 3.12.
 
@@ -148,10 +187,8 @@ unmatched. Intervals share a provider clock. Each read pairs elapsed
 milliseconds with all visible IDs, an error or a cancellation. Checks give an
 operation, arguments and expected outcome. Only `pass` succeeds.
 
-The [offline test](../../scripts/test_scenarios_observations.py) evaluates
-synthetic evidence and checks the draft phrases against the
-[grammar](design.md#grammar). No step, API, CLI option, configuration or
-Playground pin changes. Before registering each phrase, check custom step
-conflicts and include the example in a passing payment scenario.
-Implementation is tracked in [#67](https://github.com/stepport/stepport-go/issues/67)
-through [#70](https://github.com/stepport/stepport-go/issues/70).
+The [offline test](../../scripts/test_scenarios_observations.py) uses
+`matches` and `fields` as inputs from fixture comparison and field selection.
+It checks the [catalogue](../../spec/steps.json) and keeps proposed attempt
+ordering separate. Check custom steps for [conflicts](design.md#grammar)
+before upgrading.

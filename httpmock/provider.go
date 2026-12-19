@@ -12,6 +12,9 @@ import (
 // Assertions see the requests it served, never a provider's matching language.
 type provider interface {
 	enable(context.Context, route, []reply) (activation, error)
+	instance() string
+	snapshot(context.Context) (snapshot, error)
+	mappingIDs(activation) []string
 }
 
 type activation interface {
@@ -39,6 +42,7 @@ type reply struct {
 }
 
 type recordedRequest struct {
+	ID           string
 	Method, Path string
 	Headers      http.Header
 	Query        url.Values

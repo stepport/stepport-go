@@ -66,7 +66,7 @@ definition under a new name.
 
 Count calls served by this mock since activation, across all replies.
 An immediate negative check examines the journal at that moment.
-Header, field, extraction and whole-request checks require exactly one call.
+Singular header, field, extraction and whole-request checks require exactly one call.
 Use JSONPath or XPath for a body field. Saving a field preserves its type.
 
 The [P29 fixture](../../acceptance/fixtures/requests/bank-probe.yaml)
@@ -77,8 +77,10 @@ Query, header and cookie values are arrays of strings. Header keys use Go's
 canonical spelling. The media type selects JSON or YAML decoding for the body.
 Other bodies are text. Use synthetic data in mocks and journals.
 
-See the [observation proposal](http-observations.md) for draft checks
-covering unexpected provider traffic, individual retries and late duplicates.
+Use [provider observations](http-observations.md#scope) to catch unexpected
+traffic even on unrelated routes. To [inspect retries](http-observations.md#attempts),
+check every call or select a unique request with a fixture. These steps do
+not change which calls subsequent checks see.
 
 <a id="waiting"></a>
 ## Check asynchronous calls
@@ -106,7 +108,8 @@ Then the HTTP mock "notify-customer" should receive no calls for "2s"
 A positive wait retries an empty journal, an interrupted or refused connection
 and WireMock 502, 503 or 504 responses. An invalid or disabled journal fails
 immediately. A negative wait fails on any read error because silence cannot
-be established. See [timing and cancellation](assertions.md#wait).
+be established. To detect late duplicates, use an [exact count over a
+window](http-observations.md#windows). See [timing and cancellation](assertions.md#wait).
 
 <a id="isolation"></a>
 ## Keep scenarios isolated
