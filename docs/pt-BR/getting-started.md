@@ -131,7 +131,7 @@ Use a suíte Go para steps personalizados.
 Os seletores implementam os [subconjuntos documentados](assertions.md#selectors). Use
 registros dedicados do WireMock para [verificações com prazo](http-mock.md#waiting).
 
-Os 12 novos [steps de mocks HTTP](http-observations.md) exigem a CLI e a
+Os 18 novos [steps de mocks HTTP](http-observations.md) exigem a CLI e a
 biblioteca desta revisão. Verifique se há conflitos com seus próprios steps.
 
 A CLI e este exemplo HTTP dispensam os dois drivers de armazenamento.

@@ -28,14 +28,28 @@ func checkInlineMock(t *testing.T) {
 	if status, report := runScenario(t, suite, inlineMockTag, &observed); status != 0 {
 		t.Fatal(report)
 	}
-	if len(observed.calls[0]) != 0 || len(observed.calls[1]) != 2 {
-		t.Fatal("expected two calls to the bank and none to the customer service")
+	if len(observed.calls[0]) != 0 || len(observed.calls[1]) != 3 {
+		t.Fatal("expected two probes and a receipt on the bank and no customer calls")
+	}
+	// The test sent both probes synchronously before asking for the receipt.
+	// Check the raw reverse-chronological journal independently of timings.
+	receipt := observed.calls[1][0]
+	if receipt.Request.Method != "GET" || receipt.Request.URL != "/receipts/"+observed.customer || receipt.Response.Status != 204 {
+		t.Fatal("expected the receipt as the last request")
+	}
+	for key := range receipt.Request.Headers {
+		if strings.EqualFold(key, "Authorization") {
+			t.Fatal("Playground credentials reached the receipt endpoint")
+		}
 	}
 	paths := map[string]bool{
 		"/probe/" + observed.customer + "?tag=payment&tag=trial": true,
 		"/probe/" + observed.customer + "?tag=other&tag=trial":   true,
 	}
-	for _, call := range observed.calls[1] {
+	for _, call := range observed.calls[1][1:] {
+		if call.StubMapping.ID == receipt.StubMapping.ID || call.Response.Status != 201 {
+			t.Error("expected a recorded probe reply on a separate route")
+		}
 		if !paths[call.Request.URL] {
 			t.Fatal("unexpected or repeated probe path or query order")
 		}

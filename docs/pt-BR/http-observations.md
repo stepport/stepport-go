@@ -96,34 +96,85 @@ causam falha na seleção mesmo que outra requisição corresponda. A ordem dos
 eventos no registro não influencia a seleção.
 
 <a id="order"></a>
-## Proposta de ordenação das tentativas
+## Associe cada tentativa à resposta
 
-Apenas os dois próximos exemplos são rascunhos da [issue #69](https://github.com/stepport/stepport-go/issues/69).
-A CLI e a suíte Go ainda não reconhecem esses steps.
+No [P10](../../acceptance/features/resilience.feature), confira se a segunda
+consulta devolveu o ID esperado do cliente. No P11 as duas tentativas retornam 503.
 
 ```gherkin
 Then the HTTP mock "customer-recovers" attempt 1 should have recorded status 503
+And the HTTP mock "customer-recovers" attempt 2 request should match "requests/customer-lookup.yaml"
 And the HTTP mock "customer-recovers" attempt 2 should have recorded status 200
+And the HTTP mock "customer-recovers" attempt 2 should have recorded header "Content-Type" equal to "application/json"
+And the HTTP mock "customer-recovers" attempt 2 recorded body should match "responses/customer.json"
 ```
 
-Numere as tentativas a partir de um. Rejeite o índice zero e falhe se a
-tentativa selecionada estiver fora do intervalo. Exija evidências de uma
-ordem inequívoca no mesmo provider, como intervalos de requisição medidos
-pelo mesmo relógio e separados por uma diferença estritamente positiva.
-Se o fim de um intervalo coincidir com o início de outro ou se os intervalos
-se sobrepuserem, a ordem fica ambígua sem evidências mais fortes. Sem dados
-de tempo, a ordem fica indisponível. A posição no array do registro, a ordem
-de configuração dos mocks e os horários de servidores distintos não bastam
-para estabelecê-la. Para comprovar que a aplicação aguarda a aprovação do
-serviço de clientes antes de chamar o banco, mantenha a consulta em aberto,
-verifique se o banco não recebe chamadas, libere a consulta e confira a
-requisição ao banco.
+Numere as tentativas a partir de um. Zero e índices fora do intervalo causam
+falha. Cada step lê o registro completo do provider uma vez e seleciona os
+eventos atendidos pelo mock ativo desde a ativação. Espere as chamadas
+terminarem antes da inspeção. A requisição e a resposta registrada têm o
+mesmo ID de evento. Uma resposta ausente mantém a requisição na sequência.
+O campo `responseDefinition` do evento descreve a configuração.
+As verificações da resposta usam o campo `response` do evento.
 
-A resposta configurada descreve o mapeamento. Para verificar o status
-registrado, é preciso que a resposta esteja associada ao mesmo ID de evento.
-Uma resposta interrompida pode ter status registrado e corpo incompleto.
-Nenhum desses dados comprova que a aplicação leu a resposta. Verifique o
-resultado do pagamento e os efeitos da operação de forma independente.
+- A verificação de status, header ou corpo exige um intervalo concluído no
+  provider e um status registrado válido. Os nomes dos headers ignoram
+  diferenças entre maiúsculas e minúsculas. Exija um único valor exato.
+  Use [fixtures de resposta](assertions.md) para JSON ou YAML estruturado,
+  XML e texto.
+- O WireMock pode truncar o corpo registrado sem aviso. O StepPort dá
+  preferência aos bytes registrados em Base64 e compara o tamanho com o da
+  resposta estática. Um corpo ausente, truncado, inconsistente ou grande
+  demais causa falha na verificação do corpo. O limite após a decodificação
+  é de 1 MiB dentro do limite de 4 MiB do registro.
+- Uma falha registrada como `emptyResponse` ou `connectionReset` tem
+  precedência sobre um status sintético como 200. O P32 confere a falha
+  e verifica de forma independente o resultado 502 da aplicação.
+
+```gherkin
+Then the HTTP mock "broken-bank" attempt 1 should have recorded fault "emptyResponse"
+```
+
+Só o registro da resposta não comprova que a aplicação a leu. Verifique
+separadamente o resultado do pagamento e os efeitos da operação.
+
+<a id="sequence"></a>
+## Determine a ordem das chamadas
+
+O P10 e o P11 usam sequências de respostas do WireMock. Quando exatamente um
+evento corresponde a cada estado, os IDs dos mapeamentos, o nome do cenário
+e os estados exigidos e seguintes registrados comprovam a **ordem de
+correspondência**. Isso funciona até com duas respostas 503 idênticas ou um
+empate de horários. A ordem de entrega continua desconhecida. Se um intervalo
+estritamente anterior contradisser essa sequência, a verificação falha.
+
+Sem uma sequência completa e única, várias tentativas exigem intervalos
+estritamente separados na mesma instância. O WireMock registra o início em
+`request.loggedDate` e a duração em `timing.totalTime`, ambos em milissegundos.
+A soma desses valores dá o fim do intervalo. A falta de dados de tempo torna
+a ordem indisponível. Limites coincidentes ou sobreposição tornam a ordem
+ambígua. A posição no array do registro e a ordem de configuração não
+determinam o índice.
+
+No [P29](../../acceptance/features/mocks.feature), duas chamadas de teste
+precedem a consulta do recibo em outra rota da mesma instância do banco.
+
+```gherkin
+Then the HTTP mock "probe" should have been called before HTTP mock "receipt"
+```
+
+Os dois mocks devem estar ativos e ser distintos. Cada um precisa de pelo
+menos um evento. Todas as chamadas ao primeiro mock devem terminar antes
+do início da primeira chamada ao segundo. A verificação usa uma única leitura
+do mesmo registro. O StepPort rejeita comparações entre relógios de providers
+independentes.
+
+O [teste de causalidade](../../acceptance/testdata/causal/customer_before_bank_test.go)
+usa o handler da revisão fixada do Playground com dois servidores isolados.
+Mantém a consulta do cliente em aberto, verifica que o banco não recebeu
+chamadas, libera a consulta e exige uma autorização. Uma chamada antecipada
+injetada no teste confirma que o detector funciona. O teste observa a chegada
+da requisição ao banco.
 
 <a id="windows"></a>
 ## Conte as chamadas durante uma janela inteira
@@ -214,6 +265,7 @@ sucesso.
 
 O [teste offline](../../scripts/test_scenarios_observations.py) usa
 `matches` e `fields` como entradas da comparação de fixtures e da seleção de
-campos. Ele confere o [catálogo](../../spec/steps.json) e mantém separada a
-proposta de ordenação de tentativas. Verifique se há
-[conflitos](design.md#grammar) com steps personalizados antes de atualizar.
+campos. O objeto `reply` descreve a evidência registrada. O par `transition`
+indica a posição verificada do estado e o tamanho da sequência. O teste
+confere os exemplos com base no [catálogo](../../spec/steps.json). Verifique
+se há [conflitos](design.md#grammar) com steps personalizados antes de atualizar.

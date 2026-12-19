@@ -81,6 +81,9 @@ Use [provider observations](http-observations.md#scope) to catch unexpected
 traffic even on unrelated routes. To [inspect retries](http-observations.md#attempts),
 check every call or select a unique request with a fixture. These steps do
 not change which calls subsequent checks see.
+Use [attempt numbers](http-observations.md#order) to check the request,
+recorded status, headers, body or fault for a particular call. Compare
+[two routes](http-observations.md#sequence) on one shared journal.
 
 <a id="waiting"></a>
 ## Check asynchronous calls

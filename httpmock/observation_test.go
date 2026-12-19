@@ -83,7 +83,7 @@ func TestProviderObservations(t *testing.T) {
 			w := journalServer(t, tc.reads...)
 			ps := map[string]provider{"bank": w}
 			ctx := context.WithValue(t.Context(), observationsKey{}, make(observations))
-			ctx = context.WithValue(ctx, activeKey{}, activeMocks{"pay": wireStub{w, []string{first, second}}})
+			ctx = context.WithValue(ctx, activeKey{}, activeMocks{"pay": wireStub{server: w, ids: []string{first, second}}})
 			args := stepport.Arguments{Values: []string{"bank"}}
 			if err := observeProvider.step(ps)(ctx, args); err != nil {
 				t.Fatal(err)

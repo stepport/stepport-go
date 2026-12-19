@@ -16,6 +16,7 @@ import (
 )
 
 func registerChecks(r *stepport.Registry) {
+	registerAttemptChecks(r)
 	registerRequestChecks(r)
 	registerWindowChecks(r)
 	r.Step(stepport.Step{

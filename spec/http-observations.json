@@ -11,31 +11,51 @@
     "field": "httpmock.saveFieldMatching",
     "exact": "httpmock.windowExact",
     "minimum": "httpmock.windowMinimum",
-    "maximum": "httpmock.windowMaximum"
-  },
-  "proposals": {
-    "attempt": "the HTTP mock {string} attempt {int} should have recorded status {int}"
+    "maximum": "httpmock.windowMaximum",
+    "attempt": "httpmock.attemptStatus",
+    "attemptRequest": "httpmock.attemptRequest",
+    "attemptHeader": "httpmock.attemptHeader",
+    "attemptBody": "httpmock.attemptBody",
+    "attemptFault": "httpmock.attemptFault",
+    "before": "httpmock.before"
   },
   "events": {
     "bank": {"mock": "authorize-payment", "headers": {"X-Correlation-ID": ["trace"]}},
     "wrong": {"mock": null, "method": "POST", "path": "/authorizations/v2"},
     "wrongMethod": {"mock": null, "method": "GET", "path": "/authorizations"},
     "foreign": {"mock": "other"},
-    "retry": {"mock": "customer-recovers", "matches": ["requests/customer-lookup.yaml"], "headers": {"X-Correlation-ID": ["trace"]}, "interval": [1, 3], "configured": 503, "recorded": 503},
-    "ok": {"mock": "customer-recovers", "matches": ["requests/customer-lookup.yaml"], "headers": {"x-correlation-id": ["trace"]}, "interval": [4, 6], "configured": 200, "recorded": 200},
+    "retry": {
+      "mock": "customer-recovers", "matches": ["requests/customer-lookup.yaml"], "headers": {"X-Correlation-ID": ["trace"]},
+      "interval": [1, 3], "transition": [1, 2], "configured": 503, "reply": {"status": 503}
+    },
+    "ok": {
+      "mock": "customer-recovers", "matches": ["requests/customer-lookup.yaml"], "headers": {"x-correlation-id": ["trace"]},
+      "interval": [3, 6], "transition": [2, 2], "configured": 200,
+      "reply": {"status": 200, "headers": {"content-type": ["application/json"]}, "matches": ["responses/customer.json"]}
+    },
     "changed": {"mock": "customer-recovers", "matches": [], "headers": {"X-Correlation-ID": ["different"], "Authorization": ["synthetic"]}},
     "empty": {"mock": "customer-recovers", "headers": {"X-Correlation-ID": ["trace", "trace"], "Authorization": [""]}},
-    "overlap": {"mock": "customer-recovers", "interval": [2, 5], "recorded": 200},
-    "tie": {"mock": "customer-recovers", "interval": [3, 5], "recorded": 200},
-    "noReply": {"mock": "customer-recovers", "interval": [4, 6], "configured": 200},
-    "differentReply": {"mock": "customer-recovers", "interval": [4, 6], "configured": 200, "recorded": 503},
-    "down1": {"mock": "customer-unavailable", "interval": [1, 2], "recorded": 503},
-    "down2": {"mock": "customer-unavailable", "interval": [3, 4], "recorded": 503},
+    "overlap": {"mock": "customer-recovers", "interval": [2, 5], "reply": {"status": 200}},
+    "tie": {"mock": "customer-recovers", "interval": [3, 5], "reply": {"status": 200}},
+    "contradiction": {"mock": "customer-recovers", "interval": [0, 0], "transition": [2, 2], "reply": {"status": 200}},
+    "noReply": {"mock": "customer-recovers", "matches": ["requests/customer-lookup.yaml"], "interval": [4, 6], "configured": 200},
+    "inFlight": {"mock": "customer-recovers", "reply": {"status": 200}},
+    "differentReply": {"mock": "customer-recovers", "interval": [4, 6], "configured": 200, "reply": {"status": 503}},
+    "partial": {
+      "mock": "customer-recovers", "interval": [4, 6], "matches": [],
+      "reply": {"status": 200, "headers": {"X-Trace": ["first", "second"]}, "truncated": true, "matches": ["responses/customer.json"]}
+    },
+    "down1": {"mock": "customer-unavailable", "interval": [1, 4], "transition": [1, 2], "reply": {"status": 503}},
+    "down2": {"mock": "customer-unavailable", "interval": [3, 5], "transition": [2, 2], "reply": {"status": 503}},
     "notice": {"mock": "notify-customer"},
     "duplicate": {"mock": "notify-customer"},
-    "probe": {"mock": "probe", "matches": ["requests/bank-probe.yaml"], "headers": {"X-Channel": ["mobile"]}, "fields": {"$.amount": [1250]}},
-    "otherProbe": {"mock": "probe", "matches": [], "headers": {"X-Channel": ["other"]}, "fields": {"$.amount": [1000]}},
-    "secondProbe": {"mock": "probe", "matches": ["requests/bank-probe.yaml"]}
+    "probe": {"mock": "probe", "interval": [1, 2], "matches": ["requests/bank-probe.yaml"], "headers": {"X-Channel": ["mobile"]}, "fields": {"$.amount": [1250]}},
+    "otherProbe": {"mock": "probe", "interval": [3, 5], "matches": [], "headers": {"X-Channel": ["other"]}, "fields": {"$.amount": [1000]}},
+    "secondProbe": {"mock": "probe", "matches": ["requests/bank-probe.yaml"]},
+    "receipt": {"mock": "receipt", "interval": [6, 7]},
+    "tiedReceipt": {"mock": "receipt", "interval": [5, 7]},
+    "overlappingReceipt": {"mock": "receipt", "interval": [4, 7]},
+    "emptyResponse": {"mock": "broken-bank", "reply": {"fault": "emptyResponse", "status": 200}}
   },
   "cases": [
     {
@@ -71,7 +91,7 @@
       "checks": [["silent", ["bank"], "fail"], ["matched", ["bank"], "fail"]]
     },
     {
-      "name": "P10 reversed journal order",
+      "name": "P10 transition order despite reversed journal and tied times",
       "provider": "customer", "reads": [[0, ["ok", "retry"]]],
       "checks": [
         ["every", ["customer-recovers", "X-Correlation-ID", "trace"], "pass"],
@@ -79,6 +99,11 @@
         ["fixture", ["customer-recovers", "requests/customer-lookup.yaml"], "pass"],
         ["attempt", ["customer-recovers", 1, 503], "pass"],
         ["attempt", ["customer-recovers", 2, 200], "pass"],
+        ["attemptRequest", ["customer-recovers", 2, "requests/customer-lookup.yaml"], "pass"],
+        ["attemptHeader", ["customer-recovers", 2, "Content-Type", "application/json"], "pass"],
+        ["attemptBody", ["customer-recovers", 2, "responses/customer.json"], "pass"],
+        ["attemptBody", ["customer-recovers", 2, "responses/authorized.json"], "fail"],
+        ["attempt", ["customer-recovers", 0, 503], "fail"],
         ["attempt", ["customer-recovers", 3, 200], "fail"]
       ]
     },
@@ -114,17 +139,45 @@
       "checks": [["attempt", ["customer-recovers", 1, 503], "ambiguous"]]
     },
     {
+      "name": "P10 transition contradicts strictly reversed timing",
+      "provider": "customer", "reads": [[0, ["retry", "contradiction"]]],
+      "checks": [["attempt", ["customer-recovers", 1, 503], "ambiguous"]]
+    },
+    {
       "name": "P10 configured reply only",
       "provider": "customer", "reads": [[0, ["noReply", "retry"]]],
-      "checks": [["attempt", ["customer-recovers", 2, 200], "unavailable"]]
+      "checks": [
+        ["attemptRequest", ["customer-recovers", 2, "requests/customer-lookup.yaml"], "pass"],
+        ["attempt", ["customer-recovers", 2, 200], "unavailable"],
+        ["attemptHeader", ["customer-recovers", 2, "Content-Type", "application/json"], "unavailable"],
+        ["attemptBody", ["customer-recovers", 2, "responses/customer.json"], "unavailable"]
+      ]
+    },
+    {
+      "name": "P10 status without completion evidence",
+      "provider": "customer", "reads": [[0, ["inFlight"]]],
+      "checks": [["attempt", ["customer-recovers", 1, 200], "unavailable"]]
     },
     {
       "name": "P10 actual status differs from configuration",
-      "provider": "customer", "reads": [[0, ["retry", "differentReply"]]],
-      "checks": [["attempt", ["customer-recovers", 2, 200], "fail"]]
+      "provider": "customer", "reads": [[0, ["differentReply", "retry"]]],
+      "checks": [
+        ["attempt", ["customer-recovers", 2, 503], "pass"],
+        ["attempt", ["customer-recovers", 2, 200], "fail"]
+      ]
     },
     {
-      "name": "P11 exhausted retries",
+      "name": "P10 repeated response header and truncated body",
+      "provider": "customer", "reads": [[0, ["partial", "retry"]]],
+      "checks": [
+        ["attemptRequest", ["customer-recovers", 2, "requests/customer-lookup.yaml"], "fail"],
+        ["attemptHeader", ["customer-recovers", 2, "X-Trace", "first"], "fail"],
+        ["attemptBody", ["customer-recovers", 2, "responses/customer.json"], "unavailable"],
+        ["attempt", ["customer-recovers", 2, 200], "pass"]
+      ]
+    },
+    {
+      "name": "P11 state transitions distinguish overlapping 503 replies",
       "provider": "customer", "reads": [[0, ["down2", "down1"]]],
       "checks": [
         ["attempt", ["customer-unavailable", 1, 503], "pass"],
@@ -219,6 +272,45 @@
       "name": "P29 no matching request",
       "provider": "bank", "reads": [[0, ["otherProbe"]]],
       "checks": [["field", ["$.amount", "probe", "requests/bank-probe.yaml", "selectedAmount"], "fail"]]
+    },
+    {
+      "name": "P29 both probes precede the receipt on one journal",
+      "provider": "bank", "reads": [[0, ["receipt", "otherProbe", "probe"]]],
+      "checks": [["before", ["probe", "receipt"], "pass"], ["before", ["receipt", "probe"], "fail"]]
+    },
+    {
+      "name": "P29 receipt tied with the last probe",
+      "provider": "bank", "reads": [[0, ["probe", "otherProbe", "tiedReceipt"]]],
+      "checks": [["before", ["probe", "receipt"], "ambiguous"]]
+    },
+    {
+      "name": "P29 receipt overlaps only the second probe",
+      "provider": "bank", "reads": [[0, ["probe", "otherProbe", "overlappingReceipt"]]],
+      "checks": [["before", ["probe", "receipt"], "ambiguous"]]
+    },
+    {
+      "name": "P29 missing timing",
+      "provider": "bank", "reads": [[0, ["secondProbe", "receipt"]]],
+      "checks": [["before", ["probe", "receipt"], "unavailable"]]
+    },
+    {
+      "name": "P29 missing receipt",
+      "provider": "bank", "reads": [[0, ["probe"]]],
+      "checks": [["before", ["probe", "receipt"], "fail"]]
+    },
+    {
+      "name": "P29 independent provider clocks",
+      "provider": "bank", "mockProviders": {"get-customer": "customer"}, "reads": [[0, ["probe"]]],
+      "checks": [["before", ["get-customer", "probe"], "unavailable"]]
+    },
+    {
+      "name": "P32 recorded fault invalidates synthetic response status",
+      "provider": "bank", "reads": [[0, ["emptyResponse"]]],
+      "checks": [
+        ["attemptFault", ["broken-bank", 1, "emptyResponse"], "pass"],
+        ["attemptFault", ["broken-bank", 1, "connectionReset"], "fail"],
+        ["attempt", ["broken-bank", 1, 200], "unavailable"]
+      ]
     }
   ]
 }

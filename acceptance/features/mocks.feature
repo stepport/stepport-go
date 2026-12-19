@@ -60,3 +60,8 @@ Feature: Inspect the request served by an inline HTTP mock
     And I save header "X-Channel" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "capturedChannel"
     And I save field "$.amount" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "selectedAmount"
     And the HTTP response field "$.acceptedAmount" should equal "${selectedAmount}"
+
+    Given the HTTP mock "receipt" is enabled
+    When I send an HTTP request to "GET ${env.BANK_URL}/receipts/${customerId}"
+    Then the HTTP response status should be 204
+    And the HTTP mock "probe" should have been called before HTTP mock "receipt"

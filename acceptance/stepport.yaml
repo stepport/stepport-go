@@ -39,7 +39,13 @@ httpmock:
     customer-unavailable:
       provider: customer
       request: {method: GET, path: "/customers/${customerId}"}
-      response: {status: 503}
+      responses:
+        - {status: 503}
+        - {status: 503}
+    receipt:
+      provider: bank
+      request: {method: GET, path: "/receipts/${customerId}"}
+      response: {status: 204}
     authorize-payment:
       provider: bank
       request: {method: POST, path: /authorizations}

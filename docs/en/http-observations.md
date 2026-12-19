@@ -86,29 +86,78 @@ an invalid fixture or an undecodable structured body fail the selection
 even when another request matches. Journal order plays no role.
 
 <a id="order"></a>
-## Proposed attempt ordering
+## Pair each attempt with its reply
 
-Only the next two examples are drafts for [#69](https://github.com/stepport/stepport-go/issues/69).
-The CLI and Go suite do not recognise these phrases yet.
+In [P10](../../acceptance/features/resilience.feature), verify that the retry
+for this customer returned the expected ID. In P11 both attempts return 503.
 
 ```gherkin
 Then the HTTP mock "customer-recovers" attempt 1 should have recorded status 503
+And the HTTP mock "customer-recovers" attempt 2 request should match "requests/customer-lookup.yaml"
 And the HTTP mock "customer-recovers" attempt 2 should have recorded status 200
+And the HTTP mock "customer-recovers" attempt 2 should have recorded header "Content-Type" equal to "application/json"
+And the HTTP mock "customer-recovers" attempt 2 recorded body should match "responses/customer.json"
 ```
 
-Attempts start at one. Reject zero and fail an out-of-range selection.
-Require evidence of a unique sequence on one provider, such as strictly
-separated request intervals on one clock. A tied boundary or overlap makes
-the order ambiguous without stronger evidence. Missing timing evidence
-leaves order unavailable. Journal array position, mock setup order and
-timestamps from different servers cannot establish it. To prove the bank
-waits for customer approval, hold the lookup open, observe bank silence,
-then release the lookup and verify the bank request.
+Number attempts from one. Zero and out-of-range indices fail. Each step
+reads the complete provider journal once and selects events served by the
+active mock since activation. Finish the calls before inspecting them.
+The request and recorded reply share the same event ID. A missing reply
+leaves the request in the sequence. The event's `responseDefinition`
+describes what was configured. Reply checks use the event's `response`.
 
-The configured reply describes the mapping. A recorded status needs a
-response on the same event ID. An interrupted reply may have a recorded
-status and an incomplete body. Neither proves that the application read
-the reply. Assert the payment result and side effects independently.
+- A status, header or body check requires a completed provider interval
+  and a valid recorded status. Compare header names case-insensitively and
+  require one exact value. Body checks use [response fixtures](assertions.md)
+  for structured JSON or YAML, XML and text.
+- WireMock can shorten the logged body silently. StepPort prefers the
+  recorded Base64 bytes and checks their length against the static reply
+  size. Missing, truncated, inconsistent or oversized bodies fail the body
+  check. The decoded limit is 1 MiB within the 4 MiB journal limit.
+- A recorded `emptyResponse` or `connectionReset` fault takes precedence
+  over a synthetic status such as 200. P32 checks the fault and verifies
+  the application's own 502 result independently.
+
+```gherkin
+Then the HTTP mock "broken-bank" attempt 1 should have recorded fault "emptyResponse"
+```
+
+A recorded response alone cannot establish that the application read it.
+Check the payment result and side effects separately.
+
+<a id="sequence"></a>
+## Determine call order
+
+P10 and P11 use WireMock response sequences. When exactly one event matches
+each state, the recorded mapping IDs, scenario name and required and next
+states establish the **matching order**. This works even for two identical
+503 replies or a tied timestamp. It does not establish delivery order.
+A strictly reversed interval contradicting that chain fails the check.
+
+Without a unique complete chain, multiple attempts require strictly separated
+intervals on the same instance. WireMock records a start in `request.loggedDate`
+and a duration in `timing.totalTime`, both in milliseconds. Each interval
+ends at the sum of those values. Missing timing makes the order unavailable.
+Tied boundaries or overlap make it ambiguous. Neither the journal array
+position nor the setup order determines the index.
+
+In [P29](../../acceptance/features/mocks.feature) two probes precede a
+receipt lookup on another route of the same bank instance.
+
+```gherkin
+Then the HTTP mock "probe" should have been called before HTTP mock "receipt"
+```
+
+Both mocks must be active and distinct. Each needs at least one event.
+All calls to the first mock must end before the first call to the second
+mock begins. This check uses one snapshot of one journal.
+StepPort rejects comparisons across independent provider clocks.
+
+The [causal test](../../acceptance/testdata/causal/customer_before_bank_test.go)
+uses the pinned Playground handler with two isolated servers. It holds the
+customer lookup open, checks that the bank received no calls, then releases
+the lookup and requires one authorisation. An injected early call verifies
+the detector. The test observes arrival at the bank.
 
 <a id="windows"></a>
 ## Count over a whole window
@@ -189,6 +238,7 @@ operation, arguments and expected outcome. Only `pass` succeeds.
 
 The [offline test](../../scripts/test_scenarios_observations.py) uses
 `matches` and `fields` as inputs from fixture comparison and field selection.
-It checks the [catalogue](../../spec/steps.json) and keeps proposed attempt
-ordering separate. Check custom steps for [conflicts](design.md#grammar)
-before upgrading.
+The `reply` object describes recorded evidence. A `transition` pair gives
+the verified state position and sequence length. The test checks the
+[catalogue](../../spec/steps.json) against the examples. Check custom steps
+for [conflicts](design.md#grammar) before upgrading.

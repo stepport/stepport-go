@@ -9,7 +9,7 @@ A [resposta](../../acceptance/fixtures/responses/payment-created.json)
 verifica cliente, valor e decisão e aceita um UUID gerado.
 A última asserção conta as chamadas ao banco independentemente da resposta.
 O [teste de integração P30](postgresql.md#run) combina P01 e P08 para detectar
-linhas duplicadas no PostgreSQL. P01–P29 dispensam banco de dados.
+linhas duplicadas no PostgreSQL. P01–P29 e P32 dispensam banco de dados.
 O [teste de integração P31](redis.md#run) verifica o ID do pagamento e o
 instante de expiração no Redis após cada requisição. Os
 [exemplos offline](redis.md#verification) dispensam um servidor Redis.
@@ -28,6 +28,12 @@ e remove os recursos do próprio projeto Compose ao terminar.
 ```sh
 python3 scripts/run_payment.py
 ```
+
+Antes de iniciar o Compose, o executor usa `-overlay` do Go para executar o
+[teste de consulta antes da autorização](http-observations.md#sequence) com o
+handler da revisão fixada. O fluxo normal e o controle negativo precisam passar.
+Os arquivos do Playground permanecem intactos. Executar apenas os comandos para
+serviços externos abaixo deixa esse teste separado de fora.
 
 Ao ativar as notificações, o RootlessKit pode indicar uma porta local
 ocupada no Playground ou no mock de notificações deste projeto. Nesse
@@ -68,7 +74,7 @@ go test -count=1 -race -v -tags=acceptance -skip '^TestNotifications$' ./accepta
 ```
 
 O [teste](../../acceptance/authorization_test.go) executa P01 duas vezes e cobre
-P02–P13, P16–P24, P26 e P28. Requisições GET independentes verificam
+P02–P13, P16–P24, P26, P28 e P32. Requisições GET independentes verificam
 decisões persistidas, atualizações, estornos, exclusões e ausência de duplicatas.
 Os registros dos dois mocks permitem conferir cliente, valor, ID de correlação
 e contagem de chamadas. Cenários de transporte devem manter ambos os registros
@@ -89,12 +95,18 @@ P10 e P11 comparam as duas consultas ao serviço de clientes com a
 Cada uma deve levar o ID de correlação original e omitir `Authorization` e
 `Idempotency-Key`. Em P10, a segunda consulta tem sucesso após um erro 503
 e o banco recebe uma requisição. Em P11, as duas consultas retornam 503 e
-o Playground responde com 503 sem criar um pagamento.
+o Playground responde com 503 sem criar um pagamento. Confira as
+[respostas registradas](http-observations.md#order) em cada tentativa.
+O P10 também verifica o tipo de mídia e o
+[cliente retornado](../../acceptance/fixtures/responses/customer.json).
+O P32 simula o encerramento da conexão sem resposta. Verifique a falha
+`emptyResponse` registrada, o status 502 da aplicação e a ausência de pagamento.
 
 O [P29](../../acceptance/mocks_test.go) envia duas requisições diretamente
 ao WireMock do banco. Ambas correspondem a `tag=trial`. Só a requisição com
 os valores `payment, trial` nessa ordem corresponde à [fixture](../../acceptance/fixtures/requests/bank-probe.yaml)
-usada para extrair `X-Channel` e o valor numérico do pagamento.
+usada para extrair `X-Channel` e o valor numérico do pagamento. As duas
+chamadas devem preceder uma terceira requisição à rota de recibos na mesma instância.
 
 Use `httpclient.New()` e `httpmock.New()` dos pacotes `httpclient` e `httpmock`
 do módulo com o [exemplo de suíte](design.md#standalone). Veja os [formatos de
@@ -143,7 +155,7 @@ de mocks isolados. Ative o envio de notificações só em P14–P15.
 | [Autorização](../../acceptance/features/authorization.feature) | P01 autorizar, P02 registrar recusa, P03 rejeitar cliente desconhecido antes da cobrança, P04 propagar correlação e identidade | [Chamadas ao cliente e ao banco](https://github.com/stepport/stepport-playground/issues/4) |
 | [Validação](../../acceptance/features/validation.feature) | P05 rejeitar valor zero, P06 exigir correlação, P07 exigir credenciais antes de chamar dependências | [Validação da entrada](https://github.com/stepport/stepport-playground/issues/4) |
 | [Idempotência](../../acceptance/features/idempotency.feature) | P08 devolver o resultado original, P09 rejeitar outro valor com a mesma chave | [Armazenamento isolado de chaves](https://github.com/stepport/stepport-playground/issues/6) |
-| [Resiliência](../../acceptance/features/resilience.feature) | P10 recuperar na segunda tentativa, P11 parar após duas consultas, P12 esgotar o prazo do banco, P13 rejeitar JSON malformado | [Tratamento de falhas](https://github.com/stepport/stepport-playground/issues/7) |
+| [Resiliência](../../acceptance/features/resilience.feature) | P10 recuperar na segunda tentativa, P11 parar após duas consultas, P12 esgotar o prazo do banco, P13 rejeitar JSON malformado, P32 detectar uma conexão encerrada | [Tratamento de falhas](https://github.com/stepport/stepport-playground/issues/7) |
 | [Notificações](../../acceptance/features/notifications.feature) | P14 notificar uma única vez mesmo com a repetição do pagamento, P15 observar ausência de notificações após recusa | [Envio assíncrono](https://github.com/stepport/stepport-playground/issues/7) |
 | [Ciclo de vida](../../acceptance/features/lifecycle.feature) | P16 consultar por ID, P17 filtrar por status repetido, P18 persistir alteração, P19 impedir segundo estorno, P20 excluir e confirmar ausência | [Operações sobre o recurso](https://github.com/stepport/stepport-playground/issues/6) |
 | [Transporte](../../acceptance/features/transport.feature) | P21 enviar e receber um cookie, P22 inspecionar redirecionamento, P23 segui-lo até o health check, P24 preservar texto XML, P28 retomar uma resposta e conferir seu tempo | [Rotas exclusivas para testes](https://github.com/stepport/stepport-playground/issues/6) |

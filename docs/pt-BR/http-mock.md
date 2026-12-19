@@ -84,6 +84,9 @@ Use a [observação do provider](http-observations.md#scope) para detectar
 tráfego inesperado até em outras rotas. Para [inspecionar tentativas](http-observations.md#attempts),
 confira todas as chamadas ou selecione uma única requisição com uma fixture.
 Esses steps preservam as chamadas visíveis às verificações seguintes.
+Use o [número da tentativa](http-observations.md#order) para conferir a
+requisição, o status, os headers, o corpo ou a falha registrados em uma
+chamada. Compare [duas rotas](http-observations.md#sequence) no mesmo registro.
 
 <a id="waiting"></a>
 ## Verifique chamadas assíncronas

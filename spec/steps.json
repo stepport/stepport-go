@@ -40,5 +40,11 @@
   {"id": "httpmock.saveFieldMatching", "pattern": "I save field {string} from HTTP mock {string} request matching {string} as {string}"},
   {"id": "httpmock.windowExact", "pattern": "the HTTP mock {string} call count over {string} should equal {int}"},
   {"id": "httpmock.windowMinimum", "pattern": "the HTTP mock {string} call count over {string} should be at least {int}"},
-  {"id": "httpmock.windowMaximum", "pattern": "the HTTP mock {string} call count over {string} should be at most {int}"}
+  {"id": "httpmock.windowMaximum", "pattern": "the HTTP mock {string} call count over {string} should be at most {int}"},
+  {"id": "httpmock.attemptStatus", "pattern": "the HTTP mock {string} attempt {int} should have recorded status {int}"},
+  {"id": "httpmock.attemptHeader", "pattern": "the HTTP mock {string} attempt {int} should have recorded header {string} equal to {string}"},
+  {"id": "httpmock.attemptBody", "pattern": "the HTTP mock {string} attempt {int} recorded body should match {string}"},
+  {"id": "httpmock.attemptRequest", "pattern": "the HTTP mock {string} attempt {int} request should match {string}"},
+  {"id": "httpmock.attemptFault", "pattern": "the HTTP mock {string} attempt {int} should have recorded fault {string}"},
+  {"id": "httpmock.before", "pattern": "the HTTP mock {string} should have been called before HTTP mock {string}"}
 ]
