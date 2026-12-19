@@ -111,6 +111,26 @@ func (s *Scenario) MatchFixture(name string, actual any) error {
 	return s.compare(want, actual, s.assertions.Fixtures[path.Clean(name)])
 }
 
+// MatchFixtureCandidates returns the zero-based indices matching a JSON or
+// YAML fixture, in input order. Resolve placeholders once for the whole set.
+// An invalid fixture, candidate or comparison aborts the entire selection.
+func (s *Scenario) MatchFixtureCandidates(name string, candidates []any) ([]int, error) {
+	want, err := fixture.Expectation(s.fixtures, name, s.lookup)
+	if err != nil {
+		return nil, s.protect(err)
+	}
+	values := make([]any, len(candidates))
+	for i, candidate := range candidates {
+		values[i], err = copyValue(candidate, 0)
+		if err != nil {
+			return nil, s.protect(fmt.Errorf("invalid candidate %d: %w", i, err))
+		}
+	}
+	options := s.assertions.Fixtures[path.Clean(name)]
+	matches, err := options.comparison(s.matchers).Matching(want, values)
+	return matches, s.protect(err)
+}
+
 func (s *Scenario) compare(expected, actual any, options MatchOptions) error {
 	got, err := copyValue(actual, 0)
 	if err != nil {

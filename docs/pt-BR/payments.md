@@ -19,7 +19,7 @@ instante de expiração no Redis após cada requisição. Os
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/49960471c1823abc3d259c123b8510d42845a622),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/1a2e83a4f1da294cd74027f77a407de7bd1b829d),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Para P14 e P15, adiciona uma terceira instância
 e recria o Playground com notificações ativadas. Usa portas locais temporárias
@@ -45,10 +45,11 @@ depender dos matchers do StepPort.
 
 Para obter a mesma revisão de um clone local, acrescente `../stepport-playground`
 ao comando. Para usar serviços existentes, dispense o script e ajuste as URLs
-e o token sintético abaixo. Use instâncias dedicadas com registro de requisições
-ativo e sem tráfego concorrente. Enquanto estiver ativo, o mock do banco aceita
-qualquer POST para `/authorizations`. Defina `BANK_TIMEOUT=500ms` e mantenha as notificações
-desativadas. Reinicie a aplicação para descartar os pagamentos.
+e o token sintético abaixo. Use instâncias dedicadas sem tráfego concorrente.
+Preserve o histórico completo de requisições até a limpeza. Enquanto estiver
+ativo, o mock do banco aceita qualquer POST para `/authorizations`. Defina
+`BANK_TIMEOUT=500ms` e mantenha as notificações desativadas. Reinicie a
+aplicação para descartar os pagamentos.
 
 Os testes de referência comparam as URLs abaixo com eventuais sobrescritas
 de destino do StepPort antes de acessar os serviços. Remova as sobrescritas
@@ -76,8 +77,24 @@ inalterados. P26 deve indicar em
 apenas os mapeamentos criados por ela e os registros das respectivas chamadas,
 inclusive em caso de falha. Os testes preparam outros mapeamentos, chamadas
 e estados de sequência e verificam se permanecem intactos.
-O [P29](../../acceptance/mocks_test.go) chama o WireMock diretamente para
-verificar o roteamento e a inspeção sem depender do serviço de pagamentos.
+
+P04, P05 e P11 começam a observar o banco antes de enviar o pagamento.
+P04 exige uma única requisição nova, atendida por `authorize-payment` com o
+cliente e o ID de correlação esperados. P05 e P11 exigem que não haja novas
+requisições. Uma chamada à rota errada causa falha mesmo que a contagem do
+mock pareça correta.
+
+P10 e P11 comparam as duas consultas ao serviço de clientes com a
+[fixture de consulta](../../acceptance/fixtures/requests/customer-lookup.yaml).
+Cada uma deve levar o ID de correlação original e omitir `Authorization` e
+`Idempotency-Key`. Em P10, a segunda consulta tem sucesso após um erro 503
+e o banco recebe uma requisição. Em P11, as duas consultas retornam 503 e
+o Playground responde com 503 sem criar um pagamento.
+
+O [P29](../../acceptance/mocks_test.go) envia duas requisições diretamente
+ao WireMock do banco. Ambas correspondem a `tag=trial`. Só a requisição com
+os valores `payment, trial` nessa ordem corresponde à [fixture](../../acceptance/fixtures/requests/bank-probe.yaml)
+usada para extrair `X-Channel` e o valor numérico do pagamento.
 
 Use `httpclient.New()` e `httpmock.New()` dos pacotes `httpclient` e `httpmock`
 do módulo com o [exemplo de suíte](design.md#standalone). Veja os [formatos de
@@ -89,7 +106,7 @@ Consulte o [guia de mocks](http-mock.md) para roteamento, inspeção e isolament
 ## Verifique as notificações
 
 Para serviços externos, termine primeiro a execução acima. Inicie o Playground
-com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/docs/pt-BR/index.md#notifications).
+com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/1a2e83a4f1da294cd74027f77a407de7bd1b829d/docs/pt-BR/index.md#notifications).
 Mantenha as demais variáveis de ambiente e atualize as portas que mudaram.
 Execute apenas os [testes de notificação](../../acceptance/notifications_test.go)
 com [notifications.yaml](../../acceptance/notifications.yaml).
@@ -99,10 +116,17 @@ export NOTIFICATION_URL=http://127.0.0.1:9093
 go test -count=1 -race -v -tags=acceptance -run '^TestNotifications$' ./acceptance
 ```
 
-P14 verifica a entrega com o ID salvo do pagamento. P15 observa um pagamento
-recusado por dois segundos. Leituras independentes conferem os registros de
-requisições dos três serviços, os IDs de correlação, a decisão persistida e a
-limpeza. Os testes também medem a duração do step negativo.
+P14 aguarda uma notificação com o ID do pagamento e o ID de correlação
+original. Repete o pagamento com a mesma chave e um novo ID de correlação.
+As duas respostas 201 identificam o mesmo pagamento. A primeira entrega já
+satisfaz o mínimo de uma notificação. A contagem exata continua por dois
+segundos após a repetição para detectar duplicatas tardias.
+
+P15 verifica um pagamento recusado em duas janelas consecutivas de dois
+segundos. Primeiro define o limite de zero chamadas e depois aplica a
+verificação original de ausência de notificações. Nos dois cenários, os
+testes medem a duração do último step e conferem de forma independente os
+históricos dos três serviços, a decisão persistida e a limpeza.
 Sem `NOTIFICATION_URL`, esse grupo é ignorado.
 
 <a id="contract"></a>
@@ -120,11 +144,11 @@ de mocks isolados. Ative o envio de notificações só em P14–P15.
 | [Validação](../../acceptance/features/validation.feature) | P05 rejeitar valor zero, P06 exigir correlação, P07 exigir credenciais antes de chamar dependências | [Validação da entrada](https://github.com/stepport/stepport-playground/issues/4) |
 | [Idempotência](../../acceptance/features/idempotency.feature) | P08 devolver o resultado original, P09 rejeitar outro valor com a mesma chave | [Armazenamento isolado de chaves](https://github.com/stepport/stepport-playground/issues/6) |
 | [Resiliência](../../acceptance/features/resilience.feature) | P10 recuperar na segunda tentativa, P11 parar após duas consultas, P12 esgotar o prazo do banco, P13 rejeitar JSON malformado | [Tratamento de falhas](https://github.com/stepport/stepport-playground/issues/7) |
-| [Notificações](../../acceptance/features/notifications.feature) | P14 notificar após autorização, P15 observar ausência de notificações após recusa | [Envio assíncrono](https://github.com/stepport/stepport-playground/issues/7) |
+| [Notificações](../../acceptance/features/notifications.feature) | P14 notificar uma única vez mesmo com a repetição do pagamento, P15 observar ausência de notificações após recusa | [Envio assíncrono](https://github.com/stepport/stepport-playground/issues/7) |
 | [Ciclo de vida](../../acceptance/features/lifecycle.feature) | P16 consultar por ID, P17 filtrar por status repetido, P18 persistir alteração, P19 impedir segundo estorno, P20 excluir e confirmar ausência | [Operações sobre o recurso](https://github.com/stepport/stepport-playground/issues/6) |
 | [Transporte](../../acceptance/features/transport.feature) | P21 enviar e receber um cookie, P22 inspecionar redirecionamento, P23 segui-lo até o health check, P24 preservar texto XML, P28 retomar uma resposta e conferir seu tempo | [Rotas exclusivas para testes](https://github.com/stepport/stepport-playground/issues/6) |
 | [Diagnósticos](../../acceptance/features/diagnostics.feature) | P25 falhar antes do envio, P26 localizar divergência, P27 ocultar token | P25 e P27 usam um servidor local. P26 usa a [criação de pagamento](https://github.com/stepport/stepport-playground/issues/4). |
-| [Mocks](../../acceptance/features/mocks.feature) | P29 rotear por um valor de consulta, conferir os dois valores e reutilizar o valor monetário extraído | Chamada direta ao WireMock do banco |
+| [Mocks](../../acceptance/features/mocks.feature) | P29 selecionar uma entre duas requisições e extrair o canal e o valor | Chamadas diretas ao WireMock do banco |
 | [PostgreSQL](../../acceptance/postgresql/features/payment.feature) | P30 autorizar e repetir com uma única linha gravada e uma chamada ao banco | [Registro de criação opcional](https://github.com/stepport/stepport-playground/issues/21) |
 | [Redis](../../acceptance/redis/features/payment.feature) | P31 repetir com o ID original do pagamento, a mesma expiração e uma chamada ao banco | [Registro temporário opcional](https://github.com/stepport/stepport-playground/issues/25) |
 

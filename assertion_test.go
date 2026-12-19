@@ -150,6 +150,53 @@ assertions:
 	}
 }
 
+func TestMatchFixtureCandidates(t *testing.T) {
+	sc := newScenario(time.Now, nil)
+	sc.fixtures = t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(sc.fixtures, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("filter.yaml", "code: '${token()}'\namount: '#{number}'\n")
+	write("invalid.json", `"#{unknown}"`)
+	write("items.json", "["+strings.Repeat("null,", 199)+"null]")
+	sc.assertions.Fixtures = map[string]MatchOptions{
+		"filter.yaml": {AllowExtraFields: true},
+		"items.json":  {UnorderedArrays: true},
+	}
+	var renders int
+	sc.functions = map[string]func(*Scenario) (any, error){
+		"token": func(*Scenario) (any, error) {
+			renders++
+			return "#{ignore}", nil
+		},
+	}
+	match := map[string]any{"code": "#{ignore}", "amount": 1, "extra": true}
+	different := map[string]any{"code": "other", "amount": 1}
+	got, err := sc.MatchFixtureCandidates("./filter.yaml", []any{different, match, nil, match})
+	if !reflect.DeepEqual(got, []int{1, 3}) || renders != 1 || err != nil {
+		t.Fatalf("indices %v, rendered %d times, error %v", got, renders, err)
+	}
+	if got, err := sc.MatchFixtureCandidates("filter.yaml", []any{different}); len(got) != 0 || err != nil {
+		t.Fatalf("ordinary mismatch returned %v, %v", got, err)
+	}
+	items := make([]any, 200)
+	for _, tc := range []struct {
+		name       string
+		candidates []any
+	}{
+		{"invalid.json", nil},
+		{"filter.yaml", []any{match, make(chan int)}},
+		{"items.json", []any{items, items}}, // The pair budget spans the entire selection.
+	} {
+		if got, err := sc.MatchFixtureCandidates(tc.name, tc.candidates); err == nil || got != nil {
+			t.Errorf("%s: expected failure without partial matches, got %v, %v", tc.name, got, err)
+		}
+	}
+}
+
 func TestAssertionValidation(t *testing.T) {
 	for _, tc := range []struct{ yaml, want string }{
 		{"a.json: {numberTolerance: '-1'}", "nonnegative"},

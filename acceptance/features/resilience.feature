@@ -8,18 +8,34 @@ Feature: Handle dependency failures without repeating a charge
   Scenario: Recover on the second customer lookup
     Given the HTTP mock "customer-recovers" is enabled
     And the HTTP mock "authorize-payment" is enabled
+    And I generate a UUID as "traceId"
+    And I set the HTTP request headers
+      | name             | value      |
+      | X-Correlation-ID | ${traceId} |
     When I send an HTTP request to "create-payment" using "requests/payment.json"
     Then the HTTP response status should be 201
     And the HTTP mock "customer-recovers" should have been called 2 times
+    And every request to HTTP mock "customer-recovers" should have header "X-Correlation-ID" equal to "${traceId}"
+    And every request to HTTP mock "customer-recovers" should omit header "Authorization"
+    And every request to HTTP mock "customer-recovers" should match "requests/customer-lookup.yaml"
     And the HTTP mock "authorize-payment" should have been called once
 
   @P11
   Scenario: Stop after the customer retry budget is exhausted
-    Given the HTTP mock "customer-unavailable" is enabled
+    Given I start observing HTTP provider "bank"
+    And the HTTP mock "customer-unavailable" is enabled
     And the HTTP mock "authorize-payment" is enabled
+    And I generate a UUID as "traceId"
+    And I set the HTTP request headers
+      | name             | value      |
+      | X-Correlation-ID | ${traceId} |
     When I send an HTTP request to "create-payment" using "requests/payment.json"
     Then the HTTP response status should be 503
     And the HTTP mock "customer-unavailable" should have been called 2 times
+    And every request to HTTP mock "customer-unavailable" should have header "X-Correlation-ID" equal to "${traceId}"
+    And every request to HTTP mock "customer-unavailable" should omit header "Authorization"
+    And every request to HTTP mock "customer-unavailable" should match "requests/customer-lookup.yaml"
+    And the HTTP provider "bank" should have received no requests
     And the HTTP mock "authorize-payment" should not have been called
 
   @P12

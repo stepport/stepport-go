@@ -154,5 +154,12 @@ r.Matcher("paymentCode", func(value any) bool {
 Use `#{paymentCode}` in a fixture. In a step, call `sc.MatchFixture(name, actual)`
 for a file or `sc.Match(expected, actual, stepport.MatchOptions{})` for decoded
 values. Use `Literal: true` for expectations obtained from a service.
+
+Use `sc.MatchFixtureCandidates(name, candidates)` to compare a set of decoded
+values with one JSON or YAML fixture. It resolves placeholders once and returns
+matching zero-based indices in input order. No matches is a valid result.
+An invalid fixture, candidate or comparison fails the entire selection.
+Unordered arrays share the limit of 65,536 candidate pairs across the set.
+
 See the portable [comparisons](../../spec/assertions.json) and
 [selectors](../../spec/selectors.json).

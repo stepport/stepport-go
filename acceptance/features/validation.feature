@@ -8,12 +8,14 @@ Feature: Validate the request before contacting dependencies
 
   @P05
   Scenario: Reject a zero amount
+    Given I start observing HTTP provider "bank"
     When I send an HTTP request to "create-payment" with body
       """json
       {"customerId":"${customerId}","amount":0,"currency":"BRL"}
       """
     Then the HTTP response status should be 400
     And the HTTP response field "$.code" should equal "INVALID_AMOUNT"
+    And the HTTP provider "bank" should have received no requests
     And the HTTP mock "get-customer" should not have been called
     And the HTTP mock "authorize-payment" should not have been called
 

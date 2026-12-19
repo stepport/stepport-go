@@ -67,8 +67,8 @@ no próprio cenário com um nome novo.
 
 Conte as chamadas atendidas pelo mock desde a ativação, somando todas as respostas.
 Uma verificação negativa imediata consulta o registro naquele instante.
-Verificar um header, um campo ou a requisição inteira e extrair um valor exigem
-exatamente uma chamada. Use JSONPath ou XPath para um campo do corpo.
+No singular, verificar um header, um campo ou a requisição inteira e extrair um
+valor exigem exatamente uma chamada. Use JSONPath ou XPath para um campo do corpo.
 Ao salvar um campo, o tipo é preservado.
 
 A [fixture do P29](../../acceptance/fixtures/requests/bank-probe.yaml)
@@ -80,9 +80,10 @@ são arrays de strings. Os nomes de headers usam a grafia canônica do Go.
 O tipo de mídia determina a decodificação do corpo em JSON ou YAML.
 Os demais corpos são texto. Use dados sintéticos nos mocks e registros.
 
-Consulte a [proposta de observação](http-observations.md) para conhecer as
-verificações planejadas de tráfego inesperado no provider, tentativas
-individuais e duplicatas tardias.
+Use a [observação do provider](http-observations.md#scope) para detectar
+tráfego inesperado até em outras rotas. Para [inspecionar tentativas](http-observations.md#attempts),
+confira todas as chamadas ou selecione uma única requisição com uma fixture.
+Esses steps preservam as chamadas visíveis às verificações seguintes.
 
 <a id="waiting"></a>
 ## Verifique chamadas assíncronas
@@ -112,7 +113,9 @@ A espera positiva repete a consulta se o registro estiver vazio, se a conexão
 for interrompida ou recusada ou se o WireMock responder com 502, 503 ou 504.
 Um registro inválido ou desativado causa falha imediata. A espera negativa
 falha em qualquer erro de leitura, pois não é possível confirmar a ausência
-de chamadas. Consulte [prazos e cancelamento](assertions.md#wait).
+de chamadas. Para detectar duplicatas tardias, use uma
+[contagem exata durante uma janela](http-observations.md#windows).
+Consulte [prazos e cancelamento](assertions.md#wait).
 
 <a id="isolation"></a>
 ## Isole os cenários

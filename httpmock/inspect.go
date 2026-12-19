@@ -16,6 +16,8 @@ import (
 )
 
 func registerChecks(r *stepport.Registry) {
+	registerRequestChecks(r)
+	registerWindowChecks(r)
 	r.Step(stepport.Step{
 		ID: "httpmock.once", Pattern: "the HTTP mock {string} should have been called once",
 		Usage: "Check that the active mock served exactly one request.", Example: `the HTTP mock "authorize-payment" should have been called once`,
@@ -209,22 +211,33 @@ func checkRequest(sc *stepport.Scenario, req recordedRequest, args []string) err
 	default:
 		return errors.New("expected a JSON or YAML request fixture")
 	}
+	value, err := req.fixtureValue()
+	if err != nil {
+		return err
+	}
+	return sc.MatchFixture(args[0], value)
+}
+
+func (req recordedRequest) fixtureValue() (map[string]any, error) {
+	if req.Headers == nil {
+		return nil, errors.New("recorded request headers unavailable")
+	}
 	body, err := req.bodyValue(false)
 	if err != nil {
-		return fmt.Errorf("body: %w", err)
+		return nil, fmt.Errorf("body: %w", err)
 	}
 	cookies := make(map[string][]string)
 	for _, c := range (&http.Request{Header: req.Headers}).Cookies() {
 		cookies[c.Name] = append(cookies[c.Name], c.Value)
 	}
-	return sc.MatchFixture(args[0], map[string]any{
+	return map[string]any{
 		"method":  req.Method,
 		"path":    req.Path,
 		"headers": multiValues(req.Headers),
 		"query":   multiValues(req.Query),
 		"cookies": multiValues(cookies),
 		"body":    body,
-	})
+	}, nil
 }
 
 func multiValues(fields map[string][]string) map[string]any {

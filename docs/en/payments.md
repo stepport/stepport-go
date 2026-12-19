@@ -19,7 +19,7 @@ require no Redis server.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/49960471c1823abc3d259c123b8510d42845a622),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/1a2e83a4f1da294cd74027f77a407de7bd1b829d),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 For P14 and P15 it adds a third instance and recreates the Playground with
 notifications enabled. It uses temporary loopback ports and removes its stack
@@ -43,8 +43,8 @@ independently of the StepPort matchers.
 
 To fetch the same revision from a local clone, append `../stepport-playground`
 to the command. For existing services, skip the script and set the actual URLs
-and synthetic token below. Use dedicated instances with request journals
-enabled and no other traffic. The bank mock matches any POST to
+and synthetic token below. Use dedicated instances with no other traffic.
+Keep the full request journals through cleanup. The bank mock matches any POST to
 `/authorizations` while active. Set `BANK_TIMEOUT=500ms` and leave notifications disabled.
 Restart your service to discard its payments.
 
@@ -72,8 +72,22 @@ Transport scenarios must leave both journals unchanged. P26 must report an expec
 of 1251 and an actual amount of 1250 at `$.amount`. Each run removes only the mappings
 it created and their recorded calls, including after failure. The tests
 seed unrelated mappings, calls and sequence states and verify they survive.
-[P29](../../acceptance/mocks_test.go) calls WireMock directly to check routing
-and inspection independently of the payment service.
+
+P04, P05 and P11 start observing the bank before sending the payment.
+P04 requires exactly one new request, served by `authorize-payment` with the
+expected customer and correlation ID. P05 and P11 require no new requests.
+A call to the wrong path fails these checks even if the mock count looks right.
+
+P10 and P11 compare both customer requests with the [lookup fixture](../../acceptance/fixtures/requests/customer-lookup.yaml).
+Each must carry the original correlation ID and omit `Authorization` and
+`Idempotency-Key`. In P10 the second lookup succeeds after a 503 and the
+bank receives one request. In P11 both lookups return 503, so the Playground
+returns 503 without creating a payment.
+
+[P29](../../acceptance/mocks_test.go) sends two requests directly to the
+bank's WireMock. Both match `tag=trial`. Only the request with the ordered
+values `payment, trial` matches the [probe fixture](../../acceptance/fixtures/requests/bank-probe.yaml)
+used to capture `X-Channel` and the numeric amount.
 
 Use `httpclient.New()` and `httpmock.New()` from the module's `httpclient`
 and `httpmock` packages with the [suite example](design.md#standalone).
@@ -86,7 +100,7 @@ for routing, inspection and isolation.
 ## Verify notifications
 
 For external services, first finish the run above. Start the Playground
-with its [notification overlay](https://github.com/stepport/stepport-playground/blob/49960471c1823abc3d259c123b8510d42845a622/docs/en/index.md#notifications).
+with its [notification overlay](https://github.com/stepport/stepport-playground/blob/1a2e83a4f1da294cd74027f77a407de7bd1b829d/docs/en/index.md#notifications).
 Keep the other environment variables and update any changed ports.
 Run just the [notification tests](../../acceptance/notifications_test.go)
 using [notifications.yaml](../../acceptance/notifications.yaml).
@@ -96,10 +110,16 @@ export NOTIFICATION_URL=http://127.0.0.1:9093
 go test -count=1 -race -v -tags=acceptance -run '^TestNotifications$' ./acceptance
 ```
 
-P14 verifies delivery with the saved payment ID. P15 observes a declined
-payment for two seconds. Independent reads check all three request journals,
-correlation IDs, the stored decision and cleanup. The tests also measure the
-negative step duration. Without `NOTIFICATION_URL` this group is skipped.
+P14 waits for a notification with the payment ID and original correlation ID.
+It repeats the payment with the same key and a new correlation ID. Both 201
+responses identify the same payment. The first delivery already satisfies the
+minimum of one. The exact count stays open for two seconds after replay to
+catch late duplicates.
+
+P15 checks a declined payment in two consecutive two-second windows.
+It sets a maximum of zero calls, then runs the original silence check. Both scenarios
+time the final step and independently check all three request journals, the
+stored decision and cleanup. Without `NOTIFICATION_URL` this group is skipped.
 
 <a id="contract"></a>
 ## What the Playground needs to provide
@@ -116,11 +136,11 @@ Enable notification delivery only for P14–P15.
 | [Validation](../../acceptance/features/validation.feature) | P05 reject zero, P06 require correlation, P07 challenge missing credentials before calling dependencies | [Input validation](https://github.com/stepport/stepport-playground/issues/4) |
 | [Idempotency](../../acceptance/features/idempotency.feature) | P08 replay the original result, P09 reject a changed amount under the same key | [Scoped key storage](https://github.com/stepport/stepport-playground/issues/6) |
 | [Resilience](../../acceptance/features/resilience.feature) | P10 recover on retry, P11 stop after two lookups, P12 time out at the bank, P13 reject malformed JSON | [Failure handling](https://github.com/stepport/stepport-playground/issues/7) |
-| [Notifications](../../acceptance/features/notifications.feature) | P14 notify after authorization, P15 observe silence after decline | [Async dispatch](https://github.com/stepport/stepport-playground/issues/7) |
+| [Notifications](../../acceptance/features/notifications.feature) | P14 deliver once across authorization and replay, P15 observe silence after decline | [Async dispatch](https://github.com/stepport/stepport-playground/issues/7) |
 | [Lifecycle](../../acceptance/features/lifecycle.feature) | P16 look up by ID, P17 filter by repeated status, P18 persist an edit, P19 prevent a second refund, P20 delete and confirm absence | [Resource operations](https://github.com/stepport/stepport-playground/issues/6) |
 | [Transport](../../acceptance/features/transport.feature) | P21 round trip a cookie, P22 inspect a redirect, P23 follow it to health, P24 preserve XML text, P28 revisit a timed response | [Test-only routes](https://github.com/stepport/stepport-playground/issues/6) |
 | [Diagnostics](../../acceptance/features/diagnostics.feature) | P25 fail before sending, P26 locate a mismatch, P27 hide a token | P25 and P27 use a local receiver. P26 uses [payment creation](https://github.com/stepport/stepport-playground/issues/4). |
-| [Mocks](../../acceptance/features/mocks.feature) | P29 match a query value, check both values and reuse a captured amount | Direct call to the bank WireMock |
+| [Mocks](../../acceptance/features/mocks.feature) | P29 select one of two requests and capture its channel and amount | Direct calls to the bank WireMock |
 | [PostgreSQL](../../acceptance/postgresql/features/payment.feature) | P30 authorise and replay with one stored row and one bank call | [Optional creation record](https://github.com/stepport/stepport-playground/issues/21) |
 | [Redis](../../acceptance/redis/features/payment.feature) | P31 replay with the original payment ID, unchanged expiry and one bank call | [Optional temporary record](https://github.com/stepport/stepport-playground/issues/25) |
 

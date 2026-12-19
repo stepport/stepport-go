@@ -1,5 +1,8 @@
 fixtures: fixtures
-assertions: {fixtures: {requests/bank-probe.yaml: {allowExtraFields: true}}}
+assertions:
+  fixtures:
+    requests/bank-probe.yaml: {allowExtraFields: true}
+    requests/customer-lookup.yaml: {allowExtraFields: true}
 httpclient:
   baseURL: "${env.APP_URL}"
   timeout: 5s

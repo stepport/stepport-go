@@ -28,5 +28,17 @@
   {"id": "httpmock.request", "pattern": "the HTTP mock {string} request should match {string}"},
   {"id": "httpmock.save", "pattern": "I save the HTTP mock {string} request field {string} as {string}"},
   {"id": "httpmock.eventually", "pattern": "the HTTP mock {string} should receive a call within {string}"},
-  {"id": "httpmock.never", "pattern": "the HTTP mock {string} should receive no calls for {string}"}
+  {"id": "httpmock.never", "pattern": "the HTTP mock {string} should receive no calls for {string}"},
+  {"id": "httpmock.observe", "pattern": "I start observing HTTP provider {string}"},
+  {"id": "httpmock.silent", "pattern": "the HTTP provider {string} should have received no requests"},
+  {"id": "httpmock.matched", "pattern": "the HTTP provider {string} should have no unmatched requests"},
+  {"id": "httpmock.only", "pattern": "the HTTP provider {string} should have served only HTTP mock {string}"},
+  {"id": "httpmock.everyHeader", "pattern": "every request to HTTP mock {string} should have header {string} equal to {string}"},
+  {"id": "httpmock.omitHeader", "pattern": "every request to HTTP mock {string} should omit header {string}"},
+  {"id": "httpmock.everyRequest", "pattern": "every request to HTTP mock {string} should match {string}"},
+  {"id": "httpmock.saveHeaderMatching", "pattern": "I save header {string} from HTTP mock {string} request matching {string} as {string}"},
+  {"id": "httpmock.saveFieldMatching", "pattern": "I save field {string} from HTTP mock {string} request matching {string} as {string}"},
+  {"id": "httpmock.windowExact", "pattern": "the HTTP mock {string} call count over {string} should equal {int}"},
+  {"id": "httpmock.windowMinimum", "pattern": "the HTTP mock {string} call count over {string} should be at least {int}"},
+  {"id": "httpmock.windowMaximum", "pattern": "the HTTP mock {string} call count over {string} should be at most {int}"}
 ]

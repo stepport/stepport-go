@@ -171,6 +171,8 @@ type observation struct {
 	runs                     int
 	customer, payment, trace string
 	capturedAmount           json.Number
+	selectedAmount           json.Number
+	capturedChannel          string
 	calls                    [][]event
 }
 
@@ -189,6 +191,10 @@ func (o *observation) record(ctx context.Context, _ *godog.Scenario, _ error) (c
 	o.trace, _ = trace.(string)
 	amount, _ := state.Get("capturedAmount")
 	o.capturedAmount, _ = amount.(json.Number)
+	selected, _ := state.Get("selectedAmount")
+	o.selectedAmount, _ = selected.(json.Number)
+	channel, _ := state.Get("capturedChannel")
+	o.capturedChannel, _ = channel.(string)
 	o.calls = make([][]event, len(o.providers))
 	for i, base := range o.providers {
 		var journal struct{ Requests []event }
@@ -230,8 +236,8 @@ func (r request) header(name string) string {
 func (r request) checkTrace(t *testing.T, want string) string {
 	t.Helper()
 	for key := range r.Headers {
-		if strings.EqualFold(key, "Authorization") {
-			t.Error("Playground forwarded credentials")
+		if strings.EqualFold(key, "Authorization") || strings.EqualFold(key, "Idempotency-Key") {
+			t.Error("Playground forwarded credentials or an idempotency key")
 		}
 	}
 	trace := r.header("X-Correlation-ID")
@@ -259,7 +265,7 @@ func (o observation) checkCalls(t *testing.T, tag string) {
 		t.Fatalf("customer calls = %d, bank calls = %d, expected %d and %d", len(customers), len(banks), len(wantCustomer), wantBank)
 	}
 	trace := o.trace
-	if tag == "@P04" && trace == "" {
+	if (tag == "@P04" || tag == "@P10" || tag == "@P11") && trace == "" {
 		t.Error("missing explicit traceId")
 	}
 	for i, status := range wantCustomer {

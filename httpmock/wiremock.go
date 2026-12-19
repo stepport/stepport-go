@@ -31,6 +31,27 @@ type wireStub struct {
 	ids    []string
 }
 
+func (w wiremock) instance() string {
+	// Configured base URLs were validated at registration. Aliases for the
+	// same admin endpoint must not start a second observation.
+	u, _ := url.Parse(string(w))
+	host := strings.ToLower(u.Host)
+	if u.Scheme == "https" {
+		host = strings.TrimSuffix(host, ":443")
+	} else {
+		host = strings.TrimSuffix(host, ":80")
+	}
+	return u.Scheme + "://" + host + strings.TrimRight(u.EscapedPath(), "/")
+}
+
+func (w wiremock) mappingIDs(a activation) []string {
+	s, ok := a.(wireStub)
+	if !ok || s.server.instance() != w.instance() {
+		return nil
+	}
+	return s.ids
+}
+
 func wireID() string {
 	// Resource identity must remain unique even with deterministic scenario data.
 	var id [16]byte
@@ -130,36 +151,73 @@ func (w wiremock) enable(ctx context.Context, r route, responses []reply) (activ
 
 type wireEvent struct {
 	ID          string
+	WasMatched  *bool
 	StubMapping struct{ ID string }
 	Request     json.RawMessage
 }
 
+type wireJournal struct {
+	Requests               []wireEvent
+	Meta                   struct{ Total *int }
+	RequestJournalDisabled *bool
+}
+
+// A provider observation needs a complete, unfiltered journal. Retain only
+// event identities and match evidence, never request or response payloads.
+func (w wiremock) snapshot(ctx context.Context) (snapshot, error) {
+	var journal wireJournal
+	if err := w.admin(ctx, http.MethodGet, "requests", nil, &journal); err != nil {
+		return nil, err
+	}
+	if journal.RequestJournalDisabled == nil || *journal.RequestJournalDisabled {
+		return nil, errors.New("WireMock request journal disabled or unknown")
+	}
+	if journal.Requests == nil || journal.Meta.Total == nil || *journal.Meta.Total != len(journal.Requests) {
+		return nil, errors.New("incomplete WireMock request journal")
+	}
+	events := make(snapshot, len(journal.Requests))
+	for _, e := range journal.Requests {
+		id := strings.ToLower(e.ID)
+		if _, duplicate := events[id]; duplicate || !eventID.MatchString(id) || e.WasMatched == nil {
+			return nil, errors.New("invalid or duplicate WireMock event")
+		}
+		// WireMock may assign a synthetic stub ID to an unmatched 404.
+		var mapping string
+		if *e.WasMatched {
+			mapping = strings.ToLower(e.StubMapping.ID)
+			if !eventID.MatchString(mapping) {
+				return nil, errors.New("invalid WireMock mapping identity")
+			}
+		}
+		events[id] = mapping
+	}
+	return events, ctx.Err()
+}
+
 // Validate ownership before using any event ID, even during cleanup.
 func (w wiremock) events(ctx context.Context, id string) ([]wireEvent, error) {
-	var journal struct {
-		Requests               []wireEvent
-		Meta                   struct{ Total *int }
-		RequestJournalDisabled bool
-	}
+	var journal wireJournal
 	if err := w.admin(ctx, http.MethodGet, "requests?matchingStub="+id, nil, &journal); err != nil {
 		return nil, err
 	}
 	incomplete := journal.Meta.Total != nil && *journal.Meta.Total != len(journal.Requests)
-	if journal.RequestJournalDisabled || journal.Requests == nil || incomplete {
+	if (journal.RequestJournalDisabled != nil && *journal.RequestJournalDisabled) || journal.Requests == nil || incomplete {
 		return nil, errors.New("WireMock request journal unavailable or incomplete")
 	}
 	seen := make(map[string]bool, len(journal.Requests))
 	for _, event := range journal.Requests {
-		if event.StubMapping.ID != id || !eventID.MatchString(event.ID) || seen[event.ID] {
+		key := strings.ToLower(event.ID)
+		if event.StubMapping.ID != id || (event.WasMatched != nil && !*event.WasMatched) || !eventID.MatchString(key) || seen[key] {
 			return nil, errors.New("WireMock returned an invalid or unrelated event")
 		}
-		seen[event.ID] = true
+		seen[key] = true
 	}
 	return journal.Requests, nil
 }
 
 func (s wireStub) calls(ctx context.Context) ([]recordedRequest, error) {
 	var calls []recordedRequest
+	seen := make(map[string]bool)
 	for _, id := range s.ids {
 		events, err := s.server.events(ctx, id)
 		if err != nil {
@@ -170,6 +228,10 @@ func (s wireStub) calls(ctx context.Context) ([]recordedRequest, error) {
 			if err != nil {
 				return nil, err
 			}
+			if seen[call.ID] {
+				return nil, errors.New("WireMock returned the same event for multiple mappings")
+			}
+			seen[call.ID] = true
 			calls = append(calls, call)
 		}
 	}
@@ -177,7 +239,7 @@ func (s wireStub) calls(ctx context.Context) ([]recordedRequest, error) {
 }
 
 func (e wireEvent) recorded() (recordedRequest, error) {
-	var call recordedRequest
+	call := recordedRequest{ID: strings.ToLower(e.ID)}
 	// An ID-only event still contributes to a count.
 	if e.Request == nil {
 		return call, nil
@@ -199,7 +261,10 @@ func (e wireEvent) recorded() (recordedRequest, error) {
 	if err != nil {
 		return call, invalid
 	}
-	headers := make(http.Header, len(r.Headers))
+	var headers http.Header
+	if r.Headers != nil {
+		headers = make(http.Header, len(r.Headers))
+	}
 	for name, raw := range r.Headers {
 		// WireMock uses a string for one value, an array for several.
 		var values []string
@@ -220,7 +285,7 @@ func (e wireEvent) recorded() (recordedRequest, error) {
 	if body == nil {
 		body = []byte(r.Body)
 	}
-	return recordedRequest{Method: r.Method, Path: u.EscapedPath(), Query: query, Headers: headers, Body: body}, nil
+	return recordedRequest{ID: call.ID, Method: r.Method, Path: u.EscapedPath(), Query: query, Headers: headers, Body: body}, nil
 }
 
 func (s wireStub) remove(ctx context.Context) error {
@@ -256,6 +321,9 @@ func (w wiremock) admin(ctx context.Context, method, path string, body, target a
 		}
 	}
 	endpoint := strings.TrimRight(string(w), "/") + "/__admin/" + path
+	// The query and path suffix can contain mapping or journal IDs.
+	resource, _, _ := strings.Cut(path, "?")
+	resource, _, _ = strings.Cut(resource, "/")
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(data))
 	if err != nil {
 		return errors.New("invalid WireMock request")
@@ -272,13 +340,13 @@ func (w wiremock) admin(ctx context.Context, method, path string, body, target a
 		// Do not log raw transport errors, which can contain sensitive URLs.
 		for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
 			if errors.Is(err, cause) {
-				return fmt.Errorf("%s %s: %w: %w", method, path, errNoResponse, cause)
+				return fmt.Errorf("%s %s: %w: %w", method, resource, errNoResponse, cause)
 			}
 		}
 		if method == http.MethodGet && lostConnection(err) {
 			return fmt.Errorf("%w: %w", errTransientJournal, errNoResponse)
 		}
-		return fmt.Errorf("%s %s: %w", method, path, errNoResponse)
+		return fmt.Errorf("%s %s: %w", method, resource, errNoResponse)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -288,11 +356,14 @@ func (w wiremock) admin(ctx context.Context, method, path string, body, target a
 				return fmt.Errorf("%w: WireMock status %d", errTransientJournal, resp.StatusCode)
 			}
 		}
-		return fmt.Errorf("WireMock %s %s: status %d", method, path, resp.StatusCode)
+		return fmt.Errorf("WireMock %s %s: status %d", method, resource, resp.StatusCode)
 	}
 	if target != nil {
 		const maxSize = 4 << 20
 		reply, err := io.ReadAll(io.LimitReader(resp.Body, maxSize+1))
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if method == http.MethodGet && lostConnection(err) {
 			return fmt.Errorf("%w: interrupted WireMock response", errTransientJournal)
 		}
