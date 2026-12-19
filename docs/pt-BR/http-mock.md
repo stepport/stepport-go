@@ -80,6 +80,10 @@ são arrays de strings. Os nomes de headers usam a grafia canônica do Go.
 O tipo de mídia determina a decodificação do corpo em JSON ou YAML.
 Os demais corpos são texto. Use dados sintéticos nos mocks e registros.
 
+Consulte a [proposta de observação](http-observations.md) para conhecer as
+verificações planejadas de tráfego inesperado no provider, tentativas
+individuais e duplicatas tardias.
+
 <a id="waiting"></a>
 ## Verifique chamadas assíncronas
 

@@ -77,6 +77,9 @@ Query, header and cookie values are arrays of strings. Header keys use Go's
 canonical spelling. The media type selects JSON or YAML decoding for the body.
 Other bodies are text. Use synthetic data in mocks and journals.
 
+See the [observation proposal](http-observations.md) for draft checks
+covering unexpected provider traffic, individual retries and late duplicates.
+
 <a id="waiting"></a>
 ## Check asynchronous calls
 
