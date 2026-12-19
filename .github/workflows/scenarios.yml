@@ -24,5 +24,5 @@ jobs:
           .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
       - name: Verify scenarios and portable examples
         run: |
-          .venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios.py'
+          .venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios*.py'
           .venv/bin/python -B scripts/check_scenarios.py
