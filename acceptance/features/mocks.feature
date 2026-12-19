@@ -38,6 +38,9 @@ Feature: Inspect the request served by an inline HTTP mock
     And the HTTP response header "X-Receipt" should equal "${customerId}"
     And the HTTP response cookie "region" should equal "BR"
     And the HTTP mock "probe" should have been called once
+    And the HTTP mock "probe" attempt 1 request body should be 67 bytes
+    And the HTTP mock "probe" attempt 1 request body should be at least 67 bytes
+    And the HTTP mock "probe" attempt 1 request body should be at most 67 bytes
     And the HTTP mock "probe" request should match "requests/bank-probe.yaml"
     And I save the HTTP mock "probe" request field "$.amount" as "capturedAmount"
     And the HTTP response field "$.acceptedAmount" should equal "${capturedAmount}"
@@ -57,6 +60,7 @@ Feature: Inspect the request served by an inline HTTP mock
       """
     Then the HTTP response status should be 201
     And the HTTP mock "probe" should have been called 2 times
+    And the HTTP mock "probe" attempt 2 request body should be 67 bytes
     And I save header "X-Channel" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "capturedChannel"
     And I save field "$.amount" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "selectedAmount"
     And the HTTP response field "$.acceptedAmount" should equal "${selectedAmount}"

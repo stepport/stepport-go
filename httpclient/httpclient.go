@@ -49,10 +49,11 @@ type state struct {
 }
 
 type response struct {
-	status  int
-	body    []byte
-	header  http.Header
-	elapsed time.Duration
+	status               int
+	body                 []byte
+	header               http.Header
+	headersAt, elapsed   time.Duration
+	firstByte, firstBody *time.Duration
 }
 
 func (extension) Register(r *stepport.Registry) error {
@@ -99,6 +100,7 @@ func (extension) Register(r *stepport.Registry) error {
 		ID: "httpclient.elapsed", Pattern: "the HTTP response time should be within {string}",
 		Usage: "Check total time through reading the selected response.", Example: `the HTTP response time should be within "5s"`,
 	}, checkElapsed)
+	registerMeasurements(r)
 	r.Step(stepport.Step{
 		ID: "httpclient.header", Pattern: "the HTTP response header {string} should equal {string}",
 		Usage: "Compare a single response header value.", Example: `the HTTP response header "Location" should equal "/health"`,

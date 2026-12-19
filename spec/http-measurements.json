@@ -1,0 +1,117 @@
+{
+  "unit": "ms",
+  "cases": [
+    {
+      "name": "P33 selected UTF-8 response after transparent gzip decoding",
+      "response": {"declaredLength": 25, "readBase64": "Y2Fmw6k="},
+      "checks": [
+        ["httpclient.size", [5], "pass"],
+        ["httpclient.size", [25], "fail"],
+        ["httpclient.sizeMinimum", [4], "pass"],
+        ["httpclient.sizeMinimum", [5], "pass"],
+        ["httpclient.sizeMinimum", [6], "fail"],
+        ["httpclient.sizeMaximum", [4], "fail"],
+        ["httpclient.sizeMaximum", [5], "pass"],
+        ["httpclient.sizeMaximum", [6], "pass"]
+      ]
+    },
+    {
+      "name": "P20 empty body without a transport trace",
+      "response": {"readBase64": "", "headers": 3, "completion": 3},
+      "checks": [
+        ["httpclient.size", [0], "pass"],
+        ["httpclient.timeMaximum", ["body read", "0ms"], "pass"],
+        ["httpclient.timeMaximum", ["first body byte", "100ms"], "unavailable"],
+        ["httpclient.timeMinimum", ["first response byte", "0ms"], "unavailable"]
+      ]
+    },
+    {
+      "name": "P34 early headers and a delayed first read",
+      "response": {"first response byte": 1, "headers": 2, "first body byte": 402, "completion": 403},
+      "checks": [
+        ["httpclient.timeMaximum", ["headers", "2ms"], "pass"],
+        ["httpclient.timeMinimum", ["first body byte", "402ms"], "pass"],
+        ["httpclient.timeMaximum", ["body read", "400ms"], "fail"],
+        ["httpclient.timeMinimum", ["body read", "401ms"], "pass"],
+        ["httpclient.timeMinimum", ["completion", "404ms"], "fail"]
+      ]
+    },
+    {
+      "name": "P35 two writes without a declared length",
+      "response": {"readBase64": "UEFJRA==", "first response byte": 0, "headers": 1, "first body byte": 2, "completion": 402},
+      "checks": [
+        ["httpclient.size", [4], "pass"],
+        ["httpclient.timeMaximum", ["first response byte", "0ms"], "pass"],
+        ["httpclient.timeMaximum", ["first body byte", "250ms"], "pass"],
+        ["httpclient.timeMinimum", ["completion", "300ms"], "pass"]
+      ]
+    },
+    {
+      "name": "P12 correct timeout reply arrived too late",
+      "response": {"status": 504, "code": "BANK_TIMEOUT", "completion": 2000},
+      "checks": [["httpclient.elapsed", ["1500ms"], "fail"]]
+    },
+    {
+      "name": "P29 captured payload and text-only fallback on the next attempt",
+      "mock": "probe",
+      "attempts": [
+        {"bodyAsBase64": "Y2Fmw6k=", "declaredLength": 25},
+        {"body": "café", "declaredLength": 5}
+      ],
+      "checks": [
+        ["httpmock.attemptSize", ["probe", 1, 5], "pass"],
+        ["httpmock.attemptSize", ["probe", 1, 25], "fail"],
+        ["httpmock.attemptSizeMinimum", ["probe", 1, 5], "pass"],
+        ["httpmock.attemptSizeMinimum", ["probe", 1, 6], "fail"],
+        ["httpmock.attemptSizeMaximum", ["probe", 1, 4], "fail"],
+        ["httpmock.attemptSizeMaximum", ["probe", 1, 5], "pass"],
+        ["httpmock.attemptSize", ["probe", 2, 5], "unavailable"]
+      ]
+    },
+    {
+      "name": "P10 measured service and retry starts on a single clock",
+      "mock": "customer-recovers",
+      "attempts": [
+        {"start": 1000, "totalTime": 123, "configuredDelay": 120, "status": 503, "bodyAsBase64": ""},
+        {"start": 1159, "totalTime": 120, "status": 200}
+      ],
+      "checks": [
+        ["httpmock.attemptSize", ["customer-recovers", 1, 0], "pass"],
+        ["httpmock.serviceMinimum", ["customer-recovers", 1, "123ms"], "pass"],
+        ["httpmock.serviceMaximum", ["customer-recovers", 1, "120ms"], "fail"],
+        ["httpmock.serviceMaximum", ["customer-recovers", 1, "123ms"], "pass"],
+        ["httpmock.spacingMinimum", ["customer-recovers", 2, "159ms"], "pass"],
+        ["httpmock.spacingMinimum", ["customer-recovers", 2, "160ms"], "fail"],
+        ["httpmock.spacingMaximum", ["customer-recovers", 2, "36ms"], "fail"],
+        ["httpmock.spacingMaximum", ["customer-recovers", 2, "159ms"], "pass"],
+        ["httpmock.spacingMaximum", ["customer-recovers", 1, "159ms"], "unavailable"]
+      ]
+    },
+    {
+      "name": "P10 verified sequence with tied starts then an overlapping attempt",
+      "mock": "lookup",
+      "attempts": [
+        {"start": 10, "totalTime": 8, "status": 503},
+        {"start": 10, "totalTime": 7, "status": 503},
+        {"start": 12, "totalTime": 1, "status": 200}
+      ],
+      "checks": [
+        ["httpmock.spacingMinimum", ["lookup", 2, "0ms"], "unavailable"],
+        ["httpmock.spacingMaximum", ["lookup", 3, "2ms"], "pass"]
+      ]
+    },
+    {
+      "name": "P32 synthetic status on a fault and an incomplete follow-up",
+      "mock": "bank",
+      "attempts": [
+        {"start": 4, "totalTime": 1, "status": 200, "fault": "emptyResponse"},
+        {"start": 7, "status": 200}
+      ],
+      "checks": [
+        ["httpmock.serviceMaximum", ["bank", 1, "50ms"], "unavailable"],
+        ["httpmock.serviceMinimum", ["bank", 2, "0ms"], "unavailable"],
+        ["httpmock.spacingMaximum", ["bank", 2, "5ms"], "unavailable"]
+      ]
+    }
+  ]
+}

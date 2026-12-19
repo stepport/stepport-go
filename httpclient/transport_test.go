@@ -150,6 +150,16 @@ Then the HTTP response status should be 201`, ""},
 		{"cookie mismatch", values + `Then the HTTP response cookie "session" should equal "x"`, "value mismatch"},
 		{"header mismatch", values + `Then the HTTP response header "X-Private" should equal "x"`, "value mismatch"},
 		{"space is not empty", values + `Then the HTTP response body should be empty`, "size in bytes was 1"},
+		{"byte limit", values + `Then the HTTP response body should be at most 0 bytes`, "at most 0 bytes, got 1"},
+		{"time limit", values + `Then the HTTP response time for "completion" should be at least "1h"`, "at least 1h0m0s, got"},
+		{"missing body sample", `When I send an HTTP request to "item"
+Then the HTTP response time for "first body byte" should be at most "1s"`, "unavailable for an empty body"},
+		{"size table", values + `Then the HTTP response body should be 1 bytes
+  | unexpected |`, "unexpected argument"},
+		{"timing document", values + `Then the HTTP response time for "headers" should be at least "0s"
+  """text
+  unexpected
+  """`, "unexpected argument"},
 		{"extra body", `When I send an HTTP request to "item"
   """text
   unexpected

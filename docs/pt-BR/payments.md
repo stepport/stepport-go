@@ -9,7 +9,7 @@ A [resposta](../../acceptance/fixtures/responses/payment-created.json)
 verifica cliente, valor e decisão e aceita um UUID gerado.
 A última asserção conta as chamadas ao banco independentemente da resposta.
 O [teste de integração P30](postgresql.md#run) combina P01 e P08 para detectar
-linhas duplicadas no PostgreSQL. P01–P29 e P32 dispensam banco de dados.
+linhas duplicadas no PostgreSQL. P01–P29 e P32–P35 dispensam banco de dados.
 O [teste de integração P31](redis.md#run) verifica o ID do pagamento e o
 instante de expiração no Redis após cada requisição. Os
 [exemplos offline](redis.md#verification) dispensam um servidor Redis.
@@ -19,7 +19,7 @@ instante de expiração no Redis após cada requisição. Os
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/1a2e83a4f1da294cd74027f77a407de7bd1b829d),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/4a9504b84e14e655e033fa80046866307d457c4f),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Para P14 e P15, adiciona uma terceira instância
 e recria o Playground com notificações ativadas. Usa portas locais temporárias
@@ -74,7 +74,7 @@ go test -count=1 -race -v -tags=acceptance -skip '^TestNotifications$' ./accepta
 ```
 
 O [teste](../../acceptance/authorization_test.go) executa P01 duas vezes e cobre
-P02–P13, P16–P24, P26, P28 e P32. Requisições GET independentes verificam
+P02–P13, P16–P24, P26, P28 e P32–P35. Requisições GET independentes verificam
 decisões persistidas, atualizações, estornos, exclusões e ausência de duplicatas.
 Os registros dos dois mocks permitem conferir cliente, valor, ID de correlação
 e contagem de chamadas. Cenários de transporte devem manter ambos os registros
@@ -108,6 +108,12 @@ os valores `payment, trial` nessa ordem corresponde à [fixture](../../acceptanc
 usada para extrair `X-Channel` e o valor numérico do pagamento. As duas
 chamadas devem preceder uma terceira requisição à rota de recibos na mesma instância.
 
+As [medições HTTP](http-measurements.md) conferem o tamanho das duas chamadas
+de teste e do corpo enviado ao banco em P20, a nova tentativa após o atraso
+em P10 e o prazo em P12. P33–P35 distinguem corpos vazios, multibyte,
+atrasados e enviados em partes. Um [cliente independente](../../acceptance/receipt_test.go)
+verifica os bytes, o tamanho declarado e as pausas de cada perfil.
+
 Use `httpclient.New()` e `httpmock.New()` dos pacotes `httpclient` e `httpmock`
 do módulo com o [exemplo de suíte](design.md#standalone). Veja os [formatos de
 requisição](resources.md#formats) aceitos. Consulte o [guia do cliente HTTP](http-client.md)
@@ -118,7 +124,7 @@ Consulte o [guia de mocks](http-mock.md) para roteamento, inspeção e isolament
 ## Verifique as notificações
 
 Para serviços externos, termine primeiro a execução acima. Inicie o Playground
-com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/1a2e83a4f1da294cd74027f77a407de7bd1b829d/docs/pt-BR/index.md#notifications).
+com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/4a9504b84e14e655e033fa80046866307d457c4f/docs/pt-BR/index.md#notifications).
 Mantenha as demais variáveis de ambiente e atualize as portas que mudaram.
 Execute apenas os [testes de notificação](../../acceptance/notifications_test.go)
 com [notifications.yaml](../../acceptance/notifications.yaml).
@@ -159,6 +165,7 @@ de mocks isolados. Ative o envio de notificações só em P14–P15.
 | [Notificações](../../acceptance/features/notifications.feature) | P14 notificar uma única vez mesmo com a repetição do pagamento, P15 observar ausência de notificações após recusa | [Envio assíncrono](https://github.com/stepport/stepport-playground/issues/7) |
 | [Ciclo de vida](../../acceptance/features/lifecycle.feature) | P16 consultar por ID, P17 filtrar por status repetido, P18 persistir alteração, P19 impedir segundo estorno, P20 excluir e confirmar ausência | [Operações sobre o recurso](https://github.com/stepport/stepport-playground/issues/6) |
 | [Transporte](../../acceptance/features/transport.feature) | P21 enviar e receber um cookie, P22 inspecionar redirecionamento, P23 segui-lo até o health check, P24 preservar texto XML, P28 retomar uma resposta e conferir seu tempo | [Rotas exclusivas para testes](https://github.com/stepport/stepport-playground/issues/6) |
+| [Recibos](../../acceptance/features/transport.feature) | P33 contar bytes em respostas nomeadas e vazias, P34 distinguir atrasos nos headers e no corpo, P35 verificar uma resposta em duas partes | [Perfis de entrega](https://github.com/stepport/stepport-playground/issues/29) |
 | [Diagnósticos](../../acceptance/features/diagnostics.feature) | P25 falhar antes do envio, P26 localizar divergência, P27 ocultar token | P25 e P27 usam um servidor local. P26 usa a [criação de pagamento](https://github.com/stepport/stepport-playground/issues/4). |
 | [Mocks](../../acceptance/features/mocks.feature) | P29 selecionar uma entre duas requisições e extrair o canal e o valor | Chamadas diretas ao WireMock do banco |
 | [PostgreSQL](../../acceptance/postgresql/features/payment.feature) | P30 autorizar e repetir com uma única linha gravada e uma chamada ao banco | [Registro de criação opcional](https://github.com/stepport/stepport-playground/issues/21) |
@@ -168,6 +175,7 @@ Uma recusa cria um registro de pagamento, por isso P02 espera 201 com `DECLINED`
 P03 não cria registro. Repita o GET de cliente uma vez em caso de 503. Não
 repita automaticamente o POST ao banco. Em P12, limite a espera pelo banco a
 500 ms, abaixo do atraso do mock de 2 s e do limite do cliente de 5 s.
+Exija o status 504 e `BANK_TIMEOUT` em até 1,5 s, incluindo a consulta ao cliente.
 Verifique chamadas tardias ao banco de forma independente quando o serviço
 concluir as tarefas pendentes.
 

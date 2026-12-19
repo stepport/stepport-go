@@ -74,6 +74,8 @@ do corpo. O limite é inclusivo. `httpclient.History(ctx)` retorna uma cópia
 das trocas concluídas em ordem, com nome, método, nome do endpoint, status e
 tempo decorrido. Omite URLs diretas, headers e corpos. Apenas respostas
 nomeadas são mantidas após novos envios.
+Use as [medições HTTP](http-measurements.md#client) para verificar o tamanho
+do corpo selecionado, os tempos de entrega e a duração da leitura.
 
 As comparações de headers e cookies exigem exatamente um valor para o nome
 informado. Corpo vazio significa zero bytes. As respostas têm limite de 1 MiB.

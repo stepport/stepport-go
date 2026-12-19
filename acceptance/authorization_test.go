@@ -36,6 +36,7 @@ func TestAuthorization(t *testing.T) {
 		"@P08", "@P09", "@P10", "@P11", "@P12", "@P13",
 		"@P16", "@P17", "@P18", "@P19", "@P20",
 		"@P21", "@P22", "@P23", "@P24", "@P26", "@P28", "@P32",
+		"@P33", "@P34", "@P35",
 	} {
 		t.Run(tag, func(t *testing.T) {
 			observed := observation{providers: []string{customer, bank}, before: before}
@@ -47,7 +48,7 @@ func TestAuthorization(t *testing.T) {
 			}
 			calls := observed.calls
 			switch tag {
-			case "@P21", "@P22", "@P23", "@P24", "@P28":
+			case "@P21", "@P22", "@P23", "@P24", "@P28", "@P33", "@P34", "@P35":
 				if len(calls[0])+len(calls[1]) != 0 || observed.customer != "" || observed.payment != "" {
 					t.Error("transport scenario made a dependency call or inherited payment state")
 				}
@@ -77,6 +78,12 @@ func runScenario(t *testing.T, suite *stepport.Suite, tag string, observed *obse
 		ScenarioInitializer: func(sc *godog.ScenarioContext) {
 			sc.StepContext().Before(func(ctx context.Context, _ *godog.Step) (context.Context, error) {
 				observed.stepStarted = time.Now()
+				return ctx, nil
+			})
+			sc.StepContext().After(func(ctx context.Context, step *godog.Step, _ godog.StepResultStatus, _ error) (context.Context, error) {
+				if step.Text == `I send an HTTP request to "create-payment" using "requests/payment.json"` {
+					observed.createDuration = time.Since(observed.stepStarted)
+				}
 				return ctx, nil
 			})
 			// Observe the actual requests just before StepPort's cleanup hook.
@@ -165,6 +172,7 @@ func checkStoredPayment(t *testing.T, tag, id, customer string) string {
 
 type observation struct {
 	stepStarted              time.Time
+	createDuration           time.Duration
 	finalStepDuration        time.Duration
 	providers                []string
 	before                   map[string]bool
@@ -216,6 +224,7 @@ type event struct {
 	Request            request
 	ResponseDefinition struct{ Status int }
 	StubMapping        struct{ ID string }
+	Timing             struct{ TotalTime *int64 }
 	Response           struct {
 		Status      int
 		Body, Fault string
@@ -225,6 +234,7 @@ type event struct {
 
 type request struct {
 	Method, URL, Body string
+	LoggedDate        *int64
 	Headers           map[string]json.RawMessage
 }
 
@@ -268,6 +278,30 @@ func (o observation) checkCalls(t *testing.T, tag string) {
 	}
 	if len(customers) != len(wantCustomer) || len(banks) != wantBank {
 		t.Fatalf("customer calls = %d, bank calls = %d, expected %d and %d", len(customers), len(banks), len(wantCustomer), wantBank)
+	}
+	switch tag {
+	case "@P10":
+		// Read the reverse journal directly. Compare the two arrival times
+		// on one server and time the enclosing send with a separate clock.
+		first, next := customers[1], customers[0]
+		if first.Request.LoggedDate == nil || next.Request.LoggedDate == nil || first.Timing.TotalTime == nil {
+			t.Fatal("missing customer timing evidence")
+		}
+		spacing := *next.Request.LoggedDate - *first.Request.LoggedDate
+		service := *first.Timing.TotalTime
+		if spacing < 50 || spacing > 2000 || service < 50 || service > 2000 || o.createDuration < 50*time.Millisecond {
+			t.Errorf("customer starts %dms apart, first reply %dms, payment step %s", spacing, service, o.createDuration)
+		}
+	case "@P12":
+		// Include step overhead in the independent measurement. The 504
+		// must follow the 500ms bank deadline and precede its 2s reply.
+		if o.createDuration < 450*time.Millisecond || o.createDuration > 1750*time.Millisecond {
+			t.Errorf("unexpected timeout step duration %s", o.createDuration)
+		}
+	case "@P20":
+		if n := len(banks[0].Request.Body); n != 84 {
+			t.Errorf("expected 84 bytes in the bank payload, got %d", n)
+		}
 	}
 	trace := o.trace
 	if (tag == "@P04" || tag == "@P10" || tag == "@P11") && trace == "" {

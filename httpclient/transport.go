@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/stepport/stepport-go"
@@ -173,20 +175,61 @@ func (c client) execute(ctx context.Context, args stepport.Arguments, withBody b
 	if label == "" {
 		label = "direct request"
 	}
+	result, err := exchange(&client, req, label)
+	if err != nil {
+		return err
+	}
+	s.record(name, t.method, t.endpoint, result)
+	return nil
+}
+
+func exchange(client *http.Client, req *http.Request, label string) (response, error) {
+	// The trace follows redirects. Keep the first transport signal, which
+	// may be for an informational response. Hooks can run concurrently.
+	var first atomic.Pointer[time.Time]
+	trace := &httptrace.ClientTrace{GotFirstResponseByte: func() {
+		now := time.Now()
+		first.CompareAndSwap(nil, &now)
+	}}
+	req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
 	started := time.Now()
 	res, err := client.Do(req)
+	headers := time.Now()
 	if err != nil {
-		return transportError(label, "send request", err)
+		return response{}, transportError(label, "send request", err)
 	}
 	defer func() { _ = res.Body.Close() }()
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxResponseBytes+1))
+	result := response{status: res.StatusCode, header: res.Header, headersAt: headers.Sub(started)}
+	if at := first.Load(); at != nil && !at.After(headers) {
+		result.firstByte = new(at.Sub(started))
+	}
+	// Measure exactly the bytes exposed to assertions, including transparent
+	// gzip decompression. Never infer a size from Content-Length.
+	body := observedBody{Reader: res.Body}
+	data, err := io.ReadAll(io.LimitReader(&body, maxResponseBytes+1))
 	elapsed := time.Since(started)
 	if err != nil {
-		return transportError(label, "read response", err)
+		return response{}, transportError(label, "read response", err)
 	}
 	if len(data) > maxResponseBytes {
-		return fmt.Errorf("HTTP response from %q exceeds %d bytes", label, maxResponseBytes)
+		return response{}, fmt.Errorf("HTTP response from %q exceeds %d bytes", label, maxResponseBytes)
 	}
-	s.record(name, t.method, t.endpoint, response{status: res.StatusCode, body: data, header: res.Header, elapsed: elapsed})
-	return nil
+	result.body, result.elapsed = data, elapsed
+	if !body.first.IsZero() {
+		result.firstBody = new(body.first.Sub(started))
+	}
+	return result, nil
+}
+
+type observedBody struct {
+	io.Reader
+	first time.Time
+}
+
+func (b *observedBody) Read(p []byte) (int, error) {
+	n, err := b.Reader.Read(p)
+	if n > 0 && b.first.IsZero() {
+		b.first = time.Now()
+	}
+	return n, err
 }

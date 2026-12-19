@@ -7,6 +7,8 @@ todas as chamadas de um mock para descobrir se uma tentativa perdeu o ID de
 correlação. Para entregas assíncronas, escolha uma janela que permita detectar
 duplicatas tardias. Consulte a [configuração dos mocks](http-mock.md) e os
 [cenários de pagamento](payments.md#run) para ver os exemplos completos.
+Verifique [bytes da requisição, intervalo entre tentativas e tempo de serviço](http-measurements.md#provider)
+em cada tentativa.
 
 <a id="scope"></a>
 ## Observe um provider

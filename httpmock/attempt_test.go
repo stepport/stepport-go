@@ -73,6 +73,10 @@ func TestAttemptSteps(t *testing.T) {
 	missing := event(first, "/first", 1, "null")
 	short := event(first, "/first", 1, `{"status":200,"body":"PRI"}`)
 	reversed := fullJournal(receipt, reply, prior)
+	empty := strings.Replace(prior, `"method":`, `"bodyAsBase64":"","method":`, 1)
+	utf8 := strings.Replace(reply, `"method":`, `"bodyAsBase64":"Y2Fmw6k=","method":`, 1)
+	captured := fullJournal(utf8, empty)
+	pending := strings.Replace(prior, `"totalTime":2`, `"addedDelay":100`, 1)
 	const one = `the HTTP mock "lookup" attempt 1 `
 	const two = `the HTTP mock "lookup" attempt 2 `
 	const status = "should have recorded status "
@@ -100,6 +104,28 @@ func TestAttemptSteps(t *testing.T) {
 		{"zero", `the HTTP mock "lookup" attempt 0 ` + status + "201", "", "positive attempt"},
 		{"out of bounds", two + status + "201", fullJournal(reply), "call count is 1"},
 		{"bad status", two + status + "600", reversed, "100 to 599"},
+		{"empty capture", one + "request body should be 0 bytes", captured, ""},
+		{"multibyte capture", two + "request body should be 5 bytes", captured, ""},
+		{"different attempts", one + "request body should be 5 bytes", captured, "got 0 bytes"},
+		{"minimum capture", two + "request body should be at least 5 bytes", captured, ""},
+		{"maximum capture", two + "request body should be at most 5 bytes", captured, ""},
+		{"lower bound", two + "request body should be at least 6 bytes", captured, "at least 6 bytes, got 5 bytes"},
+		{"upper bound", two + "request body should be at most 4 bytes", captured, "at most 4 bytes, got 5 bytes"},
+		{"size overflow", one + "request body should be 9223372036854775808 bytes", captured, "nonnegative"},
+		{"missing capture", one + "request body should be 0 bytes", reversed, "bytes unavailable"},
+		{"in-flight service", one + `service time should be at least "1ms"`, fullJournal(pending), "timing unavailable"},
+		{"interrupted service", one + `service time should be at most "3ms"`, fullJournal(fault), "timing unavailable"},
+		{"service time", one + `service time should be at least "2ms"`, reversed, ""},
+		{"upper service bound", one + `service time should be at most "2ms"`, reversed, ""},
+		{"service too slow", one + `service time should be at most "1ms"`, reversed, "at most 1ms, got 2ms"},
+		{"service too fast", one + `service time should be at least "3ms"`, reversed, "at least 3ms, got 2ms"},
+		{"spacing", two + `should start at least "3ms" after the previous attempt started`, reversed, ""},
+		{"upper spacing bound", two + `should start at most "3ms" after the previous attempt started`, reversed, ""},
+		{"spacing too short", two + `should start at least "4ms" after the previous attempt started`, reversed, "at least 4ms, got 3ms"},
+		{"spacing too long", two + `should start at most "2ms" after the previous attempt started`, reversed, "at most 2ms, got 3ms"},
+		{"first has no spacing", one + `should start at least "0ms" after the previous attempt started`, reversed, "requires a previous"},
+		{"interrupted previous", two + `should start at least "3ms" after the previous attempt started`, fullJournal(reply, fault), "previous reply"},
+		{"missing reply", two + `should start at most "3ms" after the previous attempt started`, fullJournal(prior, event(second, "/", 4, "null")), "timing unavailable"},
 		{"empty", one + status + "200", fullJournal(), "call count is 0"},
 		{"no coverage", one + status + "200", "{}", "journal unavailable"},
 		{"ordered", order + `"receipt"`, reversed, ""},

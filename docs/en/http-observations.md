@@ -6,6 +6,8 @@ whole provider to catch that mistake. Inspect all calls to one mock to catch
 a retry that lost its correlation ID. For asynchronous deliveries, choose a
 window long enough to detect late duplicates. See the [mock setup](http-mock.md)
 and the [payment scenarios](payments.md#run) for the complete examples.
+Check [request sizes, retry spacing and service time](http-measurements.md#provider)
+on individual attempts.
 
 <a id="scope"></a>
 ## Observe one provider
