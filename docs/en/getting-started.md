@@ -128,7 +128,7 @@ scenarios sequentially. Use the Go suite for custom steps.
 Selectors implement the [documented subsets](assertions.md#selectors). Use dedicated
 WireMock journals for [bounded observations](http-mock.md#waiting).
 
-The 12 new [HTTP mock steps](http-observations.md) require the CLI and
+The 18 new [HTTP mock steps](http-observations.md) require the CLI and
 library from this checkout. Check for overlaps with your own steps.
 
 The CLI and this HTTP example run without either storage driver. To try

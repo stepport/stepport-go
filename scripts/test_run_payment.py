@@ -8,7 +8,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from run_payment import check_coverage, passed_tests, replacement_port, run
+from run_payment import ROOT, check_coverage, check_customer_before_bank, passed_tests, replacement_port, run
 
 
 BASE = ["TestPaymentInventory/base/@P01", "TestPaymentInventory/notifications/@P14",
@@ -24,6 +24,30 @@ def collision(project, service, port=32772):
 
 
 class PaymentRunnerTest(unittest.TestCase):
+    def test_causal_overlay_uses_the_checkout_and_requires_the_negative_control(self):
+        checkout = Path("playground").resolve()
+        name = "TestCustomerBeforeBank"
+        completed = [name, name + "/payment"]
+
+        def command(args, *, cwd, env, **kwargs):
+            self.assertEqual(cwd, checkout)
+            self.assertEqual(env["GOWORK"], "off")
+            self.assertIn("-race", args)
+            self.assertEqual(args[-3:], ["-run", f"^{name}$", "./internal/payments"])
+            path = next(arg.removeprefix("-overlay=") for arg in args if arg.startswith("-overlay="))
+            self.assertEqual(json.loads(Path(path).read_text(encoding="utf-8")), {"Replace": {
+                str(checkout / "internal/payments/stepport_customer_before_bank_test.go"):
+                    str(ROOT / "acceptance/testdata/causal/customer_before_bank_test.go")
+            }})
+            events = [json.dumps({"Action": "pass", "Test": test}) for test in completed]
+            return subprocess.CompletedProcess(args, 0, stdout="\n".join(events))
+
+        with patch("run_payment.subprocess.run", side_effect=command):
+            with self.assertRaisesRegex(RuntimeError, "negative control"):
+                check_customer_before_bank(checkout)
+            completed.append(name + "/detectEarlyCall")
+            check_customer_before_bank(checkout)
+
     def test_does_not_reuse_the_busy_port_if_the_os_selects_it_again(self):
         with patch("run_payment.socket.socket") as allocate:
             bound = allocate.return_value.__enter__.return_value

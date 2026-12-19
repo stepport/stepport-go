@@ -52,6 +52,24 @@ def passed_tests(result):
     return passed
 
 
+def check_customer_before_bank(directory):
+    """Run the causal check inside the pinned module without modifying its tree."""
+    package = Path("internal/payments")
+    target = Path(directory).resolve() / package / "stepport_customer_before_bank_test.go"
+    source = ROOT / "acceptance/testdata/causal/customer_before_bank_test.go"
+    name = "TestCustomerBeforeBank"
+    with tempfile.TemporaryDirectory(prefix="stepport-causal-") as temp:
+        overlay = Path(temp) / "overlay.json"
+        overlay.write_text(json.dumps({"Replace": {str(target): str(source)}}), encoding="utf-8")
+        result = subprocess.run(
+            ["go", "test", "-mod=readonly", "-count=1", "-race", "-json", f"-overlay={overlay}",
+             "-run", f"^{name}$", "./internal/payments"],
+            cwd=directory, env={**os.environ, "GOWORK": "off"}, text=True, stdout=subprocess.PIPE,
+        )
+    if set(passed_tests(result)) != {name, name + "/payment", name + "/detectEarlyCall"}:
+        raise RuntimeError("missing customer-before-bank check or negative control")
+
+
 def check_coverage(base, notifications):
     """Match actual executions against Godog's inventory, including the P01 replay."""
     expected, actual = Counter(), Counter()
@@ -157,4 +175,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stepport-") as directory:
         checkout(directory, args.clone.resolve(strict=True) if args.clone else PLAYGROUND)
+        check_customer_before_bank(directory)
         run(directory)

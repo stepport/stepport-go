@@ -27,8 +27,10 @@ var eventID = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-
 type wiremock string
 
 type wireStub struct {
-	server wiremock
-	ids    []string
+	server   wiremock
+	ids      []string
+	scenario string
+	sizes    map[string]int
 }
 
 func (w wiremock) instance() string {
@@ -115,8 +117,10 @@ func (w wiremock) enable(ctx context.Context, r route, responses []reply) (activ
 	if err != nil {
 		return nil, err
 	}
-	stub := wireStub{server: w}
-	scenario := wireID()
+	stub := wireStub{server: w, sizes: make(map[string]int)}
+	if len(responses) > 1 {
+		stub.scenario = wireID()
+	}
 	// Install the starting state last. No call can advance a sequence
 	// before its next response exists. The final state never advances.
 	for i, response := range slices.Backward(responses) {
@@ -124,13 +128,19 @@ func (w wiremock) enable(ctx context.Context, r route, responses []reply) (activ
 			return nil, errors.Join(err, stub.remove(context.WithoutCancel(ctx)))
 		}
 		id := wireID()
+		// A provider may silently shorten the logged body. Retain only the
+		// byte count of each static reply, never use it as observed content.
+		stub.sizes[id] = 0
+		if response.Body != nil {
+			stub.sizes[id] = len(*response.Body)
+		}
 		mapping := map[string]any{"id": id, "request": request, "response": wireResponse(response)}
 		if len(responses) > 1 {
 			state := "Started"
 			if i > 0 {
 				state = strconv.Itoa(i)
 			}
-			mapping["scenarioName"] = scenario
+			mapping["scenarioName"] = stub.scenario
 			mapping["requiredScenarioState"] = state
 			if i < len(responses)-1 {
 				mapping["newScenarioState"] = strconv.Itoa(i + 1)
@@ -152,8 +162,10 @@ func (w wiremock) enable(ctx context.Context, r route, responses []reply) (activ
 type wireEvent struct {
 	ID          string
 	WasMatched  *bool
-	StubMapping struct{ ID string }
-	Request     json.RawMessage
+	StubMapping struct {
+		ID, ScenarioName, RequiredScenarioState, NewScenarioState string
+	}
+	Request, Response, Timing json.RawMessage
 }
 
 type wireJournal struct {
@@ -165,6 +177,18 @@ type wireJournal struct {
 // A provider observation needs a complete, unfiltered journal. Retain only
 // event identities and match evidence, never request or response payloads.
 func (w wiremock) snapshot(ctx context.Context) (snapshot, error) {
+	events, err := w.fullJournal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make(snapshot, len(events))
+	for _, e := range events {
+		result[e.ID] = e.StubMapping.ID
+	}
+	return result, nil
+}
+
+func (w wiremock) fullJournal(ctx context.Context) ([]wireEvent, error) {
 	var journal wireJournal
 	if err := w.admin(ctx, http.MethodGet, "requests", nil, &journal); err != nil {
 		return nil, err
@@ -175,12 +199,15 @@ func (w wiremock) snapshot(ctx context.Context) (snapshot, error) {
 	if journal.Requests == nil || journal.Meta.Total == nil || *journal.Meta.Total != len(journal.Requests) {
 		return nil, errors.New("incomplete WireMock request journal")
 	}
-	events := make(snapshot, len(journal.Requests))
-	for _, e := range journal.Requests {
+	seen := make(map[string]bool, len(journal.Requests))
+	for i := range journal.Requests {
+		e := &journal.Requests[i]
 		id := strings.ToLower(e.ID)
-		if _, duplicate := events[id]; duplicate || !eventID.MatchString(id) || e.WasMatched == nil {
+		if seen[id] || !eventID.MatchString(id) || e.WasMatched == nil {
 			return nil, errors.New("invalid or duplicate WireMock event")
 		}
+		seen[id] = true
+		e.ID = id
 		// WireMock may assign a synthetic stub ID to an unmatched 404.
 		var mapping string
 		if *e.WasMatched {
@@ -189,9 +216,41 @@ func (w wiremock) snapshot(ctx context.Context) (snapshot, error) {
 				return nil, errors.New("invalid WireMock mapping identity")
 			}
 		}
-		events[id] = mapping
+		e.StubMapping.ID = mapping
 	}
-	return events, ctx.Err()
+	return journal.Requests, ctx.Err()
+}
+
+// A single journal read gives both mocks the same observation boundary,
+// even when each of them spans multiple mappings.
+func (s wireStub) attempts(ctx context.Context, other activation) ([]recordedAttempt, []recordedAttempt, error) {
+	second, ok := other.(wireStub)
+	if other != nil && (!ok || s.server.instance() != second.server.instance()) {
+		return nil, nil, errors.New("call order requires one shared provider journal")
+	}
+	events, err := s.server.fullJournal(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("journal unavailable: %w", err)
+	}
+	var left, right []recordedAttempt
+	for _, e := range events {
+		var owner wireStub
+		var group *[]recordedAttempt
+		switch {
+		case slices.Contains(s.ids, e.StubMapping.ID):
+			owner, group = s, &left
+		case slices.Contains(second.ids, e.StubMapping.ID):
+			owner, group = second, &right
+		default:
+			continue
+		}
+		a, err := owner.attempt(e)
+		if err != nil {
+			return nil, nil, err
+		}
+		*group = append(*group, a)
+	}
+	return left, right, ctx.Err()
 }
 
 // Validate ownership before using any event ID, even during cleanup.

@@ -50,5 +50,17 @@
   {"text": "the HTTP mock \"probe\" call count over \"2s\" should equal -1", "expected": "undefined"},
   {"text": "the HTTP mock \"probe\" call count over 2s should be at least 1", "expected": "undefined"},
   {"text": "the HTTP mock \"probe\" call count over \"2s\" should be at most \"2\"", "expected": "undefined"},
-  {"text": "I start observing HTTP provider \"bank\"", "custom": "I start observing HTTP provider {string}", "expected": "ambiguous"}
+  {"text": "I start observing HTTP provider \"bank\"", "custom": "I start observing HTTP provider {string}", "expected": "ambiguous"},
+  {"text": "the HTTP mock \"customer-recovers\" attempt 1 should have recorded status 503", "expected": "httpmock.attemptStatus"},
+  {"text": "the HTTP mock \"customer-recovers\" attempt 2 should have recorded header \"Content-Type\" equal to \"application/json\"", "expected": "httpmock.attemptHeader"},
+  {"text": "the HTTP mock \"customer-recovers\" attempt 2 recorded body should match \"responses/customer.json\"", "expected": "httpmock.attemptBody"},
+  {"text": "the HTTP mock \"customer-recovers\" attempt 2 request should match \"requests/customer-lookup.yaml\"", "expected": "httpmock.attemptRequest"},
+  {"text": "the HTTP mock \"broken-bank\" attempt 1 should have recorded fault \"emptyResponse\"", "expected": "httpmock.attemptFault"},
+  {"text": "the HTTP mock \"probe\" should have been called before HTTP mock \"receipt\"", "expected": "httpmock.before"},
+  {"text": "the HTTP mock \"bank\" attempt -1 should have recorded status 503", "expected": "undefined"},
+  {"text": "the HTTP mock \"bank\" attempt \"1\" should have recorded status 503", "expected": "undefined"},
+  {"text": "the HTTP mock \"bank\" attempt 1 should have recorded status \"503\"", "expected": "undefined"},
+  {"text": "the HTTP mock \"bank\" attempt 1 recorded body should match body.json", "expected": "undefined"},
+  {"text": "the HTTP mock \"bank\" should have been called before \"other\"", "expected": "undefined"},
+  {"text": "the HTTP mock \"customer-recovers\" attempt 1 should have recorded status 503", "custom": "the HTTP mock {string} attempt {int} should have recorded status {int}", "expected": "ambiguous"}
 ]

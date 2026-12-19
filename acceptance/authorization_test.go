@@ -35,7 +35,7 @@ func TestAuthorization(t *testing.T) {
 		"@P01", "@P01", "@P02", "@P03", "@P04", "@P05", "@P06", "@P07",
 		"@P08", "@P09", "@P10", "@P11", "@P12", "@P13",
 		"@P16", "@P17", "@P18", "@P19", "@P20",
-		"@P21", "@P22", "@P23", "@P24", "@P26", "@P28",
+		"@P21", "@P22", "@P23", "@P24", "@P26", "@P28", "@P32",
 	} {
 		t.Run(tag, func(t *testing.T) {
 			observed := observation{providers: []string{customer, bank}, before: before}
@@ -115,7 +115,7 @@ func checkStoredPayment(t *testing.T, tag, id, customer string) string {
 		t.Fatal("expected a payment list")
 	}
 	switch tag {
-	case "@P03", "@P05", "@P06", "@P07", "@P11", "@P12", "@P13":
+	case "@P03", "@P05", "@P06", "@P07", "@P11", "@P12", "@P13", "@P32":
 		if len(entries) != 0 || id != "" {
 			t.Error("failed creation left a payment behind")
 		}
@@ -216,6 +216,11 @@ type event struct {
 	Request            request
 	ResponseDefinition struct{ Status int }
 	StubMapping        struct{ ID string }
+	Response           struct {
+		Status      int
+		Body, Fault string
+		Headers     map[string]json.RawMessage
+	}
 }
 
 type request struct {
@@ -269,11 +274,20 @@ func (o observation) checkCalls(t *testing.T, tag string) {
 		t.Error("missing explicit traceId")
 	}
 	for i, status := range wantCustomer {
-		// WireMock returns the most recent event first.
+		// This pinned WireMock returns the latest event first for these
+		// sequential GETs. Verify both the actual reply and the mapping.
 		call := customers[len(customers)-1-i]
 		customer := call.Request
-		if customer.Method != "GET" || customer.URL != "/customers/"+o.customer || call.ResponseDefinition.Status != status {
+		if customer.Method != "GET" || customer.URL != "/customers/"+o.customer || call.ResponseDefinition.Status != status ||
+			call.Response.Status != status || call.Response.Fault != "" {
 			t.Errorf("unexpected customer request or status for attempt %d", i+1)
+		}
+		if tag == "@P10" && i == 1 {
+			var result struct{ ID string }
+			headers := request{Headers: call.Response.Headers}
+			if headers.header("Content-Type") != "application/json" || json.Unmarshal([]byte(call.Response.Body), &result) != nil || result.ID != o.customer {
+				t.Error("recovery reply did not identify the requested customer")
+			}
 		}
 		trace = customer.checkTrace(t, trace)
 	}
@@ -281,6 +295,9 @@ func (o observation) checkCalls(t *testing.T, tag string) {
 		return
 	}
 	bank := banks[0].Request
+	if tag == "@P32" && banks[0].Response.Fault != "EMPTY_RESPONSE" {
+		t.Error("bank did not record the connection fault")
+	}
 	if bank.Method != "POST" || bank.URL != "/authorizations" {
 		t.Error("unexpected bank method or path")
 	}

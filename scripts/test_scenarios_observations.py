@@ -1,8 +1,9 @@
-"""Check portable HTTP observations against the catalogue and proposed attempt grammar."""
+"""Check portable HTTP observations against the registered step catalogue."""
 
 import json
 import re
 import unittest
+from itertools import combinations
 from pathlib import Path
 
 from check_scenarios import classify, expression
@@ -39,8 +40,13 @@ def evaluate(case, events, operation, args):
             return verdict(all(event["mock"] is not None for event in traffic))
         if operation == "only":
             return verdict(traffic and all(event["mock"] == args[1] for event in traffic))
-        if operation == "attempt":
-            return recorded_status(calls, args[1], args[2])
+        if operation.startswith("attempt"):
+            return recorded_attempt(calls, operation, args)
+        if operation == "before":
+            if any(case.get("mockProviders", {}).get(name, case["provider"]) != case["provider"] for name in args):
+                return "unavailable"
+            other = [event for event in traffic if event["mock"] == args[1]]
+            return route_order(calls, other)
         if operation in ("fixture", "header", "field"):
             # Fixture comparisons and selectors are separate portable contracts.
             # Here we check cardinality using their results as input.
@@ -82,30 +88,67 @@ def verdict(condition):
     return "pass" if condition else "fail"
 
 
-def recorded_status(calls, index, expected):
+def route_order(left, right):
+    """Every call on the first route must end before any on the second starts."""
+    if not left or not right:
+        return "fail"
+    if any("interval" not in call for call in left + right):
+        return "unavailable"
+    if max(call["interval"][1] for call in left) < min(call["interval"][0] for call in right):
+        return "pass"
+    if min(call["interval"][1] for call in right) < max(call["interval"][0] for call in left):
+        return "fail"
+    return "ambiguous"
+
+
+def recorded_attempt(calls, operation, args):
+    index = args[1]
     if not 1 <= index <= len(calls):
         return "fail"
     if len(calls) > 1:
-        if any("interval" not in call for call in calls):
-            return "unavailable"
-        calls = sorted(calls, key=lambda call: call["interval"][0])
-        for left, right in zip(calls, calls[1:]):
-            if left["interval"][1] >= right["interval"][0]:
+        # A verified transition is [one-based position, total states]. Only
+        # one occurrence of every state proves the full matching order.
+        chain = sorted(call.get("transition", []) for call in calls)
+        if chain == [[i + 1, len(calls)] for i in range(len(calls))]:
+            calls = sorted(calls, key=lambda call: call["transition"])
+            timed = [call["interval"] for call in calls if "interval" in call]
+            if any(right[1] < left[0] for left, right in combinations(timed, 2)):
                 return "ambiguous"
-    status = calls[index - 1].get("recorded")
-    return "unavailable" if status is None else verdict(status == expected)
+        else:
+            if any("interval" not in call for call in calls):
+                return "unavailable"
+            calls = sorted(calls, key=lambda call: call["interval"][0])
+            if any(a["interval"][1] >= b["interval"][0] for a, b in zip(calls, calls[1:])):
+                return "ambiguous"
+
+    call = calls[index - 1]
+    if operation == "attemptRequest":
+        return "unavailable" if "matches" not in call else verdict(args[2] in call["matches"])
+    reply = call.get("reply")
+    if not reply:
+        return "unavailable"
+    if operation == "attemptFault":
+        return verdict(reply.get("fault") == args[2])
+    if "fault" in reply or "status" not in reply or "interval" not in call:
+        return "unavailable"
+    if operation == "attempt":
+        return verdict(reply["status"] == args[2])
+    if operation == "attemptHeader":
+        return "unavailable" if "headers" not in reply else verdict(header_values(reply, args[2]) == [args[3]])
+    if operation == "attemptBody":
+        if reply.get("truncated") or "matches" not in reply:
+            return "unavailable"
+        return verdict(args[2] in reply["matches"])
+    raise ValueError(operation)
 
 
 class ObservationTest(unittest.TestCase):
     def setUp(self):
         self.contract = json.loads(Path("spec/http-observations.json").read_text(encoding="utf-8"))
         steps = json.loads(Path("spec/steps.json").read_text(encoding="utf-8"))
-        patterns = {form["id"]: form["pattern"] for form in steps}
-        self.current = {key: expression(pattern) for key, pattern in patterns.items()}
+        self.patterns = {form["id"]: form["pattern"] for form in steps}
+        self.current = {key: expression(pattern) for key, pattern in self.patterns.items()}
         self.operations = self.contract["steps"]
-        self.draft = self.contract["proposals"]
-        self.patterns = patterns | self.draft
-        self.combined = self.current | {key: expression(pattern) for key, pattern in self.draft.items()}
 
     def test_payment_observations(self):
         names, passed, outcomes = set(), set(), set()
@@ -117,29 +160,25 @@ class ObservationTest(unittest.TestCase):
                     if operation in ("silent", "matched", "only"):
                         self.assertEqual(args[0], case["provider"])
                     slots = iter(args)
-                    key = self.operations.get(operation, operation)
+                    key = self.operations[operation]
                     pattern = self.patterns[key]
                     text = re.sub(r"\{(?:int|string)\}", lambda _: json.dumps(next(slots)), pattern)
                     self.assertEqual(list(slots), [])
-                    self.assertEqual(classify(text, self.combined), key)
+                    self.assertEqual(classify(text, self.current), key)
                     self.assertEqual(evaluate(case, self.contract["events"], operation, args), expected)
                     outcomes.add(expected)
                     if expected == "pass":
                         passed.add(operation)
-        self.assertEqual(passed, (self.operations.keys() | self.draft.keys()) - {"observe"})
+        self.assertEqual(passed, self.operations.keys() - {"observe"})
         self.assertEqual(outcomes, {"pass", "fail", "ambiguous", "unavailable", "cancelled"})
-        self.assertEqual({name.split()[0] for name in names}, {"P04", "P05", "P10", "P11", "P14", "P15", "P29"})
+        self.assertEqual({name.split()[0] for name in names}, {"P04", "P05", "P10", "P11", "P14", "P15", "P29", "P32"})
 
-    def test_draft_grammar_is_separate(self):
-        self.assertFalse(self.current.keys() & self.draft.keys())
+    def test_documented_grammar(self):
         page = Path("docs/en/http-observations.md").read_text(encoding="utf-8")
         examples = re.findall(r"^(?:Given|Then|And) (.+)$", page, re.MULTILINE)
-        self.assertEqual({classify(text, self.combined) for text in examples},
-                         set(self.operations.values()) | self.draft.keys())
+        self.assertEqual({classify(text, self.current) for text in examples}, set(self.operations.values()))
         for text in examples:
-            found = classify(text, self.combined)
-            self.assertEqual(classify(text, self.current), "undefined" if found in self.draft else found)
-            self.assertEqual(classify(text, self.combined | {"custom": expression(text)}), "ambiguous")
+            self.assertEqual(classify(text, self.current | {"custom": expression(text)}), "ambiguous")
         for case in json.loads(Path("spec/step-cases.json").read_text(encoding="utf-8")):
             extra = {"custom": expression(case["custom"])} if "custom" in case else {}
-            self.assertEqual(classify(case["text"], self.combined | extra), case["expected"])
+            self.assertEqual(classify(case["text"], self.current | extra), case["expected"])
