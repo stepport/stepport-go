@@ -1,0 +1,40 @@
+{
+  "columns": ["attempt","status","service min","service max","gap min","gap max"],
+  "clock": "provider milliseconds",
+  "tables": {
+    "recovery": [["1","503","50ms","2s","",""],["2","200","","","50ms","2s"]],
+    "exhaustion": [["1","503","","","",""],["2","503","","","",""]],
+    "repeated": [["1","503","","","",""],["2","503","","","",""],["3","503","","","",""],["4","503","","","",""]]
+  },
+  "cases": [
+    {"name":"inclusive minima, newest first","table":"recovery","calls":[{"status":200,"start":60,"service":1,"position":2},{"status":503,"start":10,"service":50,"position":1}],"error":""},
+    {"name":"inclusive maxima","table":"recovery","calls":[{"status":503,"start":10,"service":2000,"position":1},{"status":200,"start":2010,"service":1,"position":2}],"error":""},
+    {"name":"exhaustion","table":"exhaustion","calls":[{"status":503,"start":10,"service":50,"position":1},{"status":503,"start":60,"service":1,"position":2}],"error":""},
+    {"name":"two pairs","table":"repeated","calls":[{"status":503,"start":10,"service":1,"position":1},{"status":503,"start":20,"service":1,"position":2},{"status":503,"start":30,"service":1,"position":3},{"status":503,"start":40,"service":1,"position":4}],"error":""},
+    {"name":"no second retry on replay","table":"repeated","calls":[{"status":503,"start":10,"service":1,"position":1},{"status":503,"start":20,"service":1,"position":2},{"status":503,"start":30,"service":1,"position":3}],"error":"exactly 4 calls, got 3"},
+    {"name":"missing second call","table":"recovery","calls":[{"status":503,"start":10,"service":50,"position":1}],"error":"exactly 2 calls, got 1"},
+    {"name":"extra call","table":"recovery","calls":[{"status":503,"start":10,"service":50,"position":1},{"status":200,"start":60,"service":1,"position":2},{"status":200,"start":66,"service":2,"position":2}],"error":"exactly 2 calls, got 3"},
+    {"name":"swapped statuses","table":"recovery","calls":[{"status":200,"start":10,"service":50,"position":1},{"status":503,"start":60,"service":1,"position":2}],"error":"row 1, attempt 1, status: expected recorded status 503, got 200"},
+    {"name":"second status","table":"recovery","calls":[{"status":503,"start":10,"service":50,"position":1},{"status":503,"start":60,"service":1,"position":2}],"error":"row 2, attempt 2, status: expected recorded status 200, got 503"},
+    {"name":"ambiguous order","table":"recovery","calls":[{"status":503,"start":10,"service":50},{"status":200,"start":60,"service":1}],"error":"ambiguous attempt order"},
+    {"name":"no service evidence","table":"recovery","calls":[{"status":503,"start":10,"service":null,"position":1},{"status":200,"start":60,"service":1,"position":2}],"error":"row 1, attempt 1, status: completed reply unavailable"},
+    {"name":"missing status","table":"recovery","calls":[{"status":503,"start":10,"service":50,"position":1},{"status":null,"start":60,"service":1,"position":2}],"error":"row 2, attempt 2, status: completed reply unavailable"},
+    {"name":"service below","table":"recovery","calls":[{"status":503,"start":10,"service":49,"position":1},{"status":200,"start":60,"service":1,"position":2}],"error":"row 1, attempt 1, service min: expected provider service time of at least 50ms, got 49ms"},
+    {"name":"service above","table":"recovery","calls":[{"status":503,"start":10,"service":2001,"position":1},{"status":200,"start":60,"service":1,"position":2}],"error":"row 1, attempt 1, service max: expected provider service time of at most 2000ms, got 2001ms"},
+    {"name":"gap below","table":"recovery","calls":[{"status":503,"start":10,"service":50,"position":1},{"status":200,"start":59,"service":1,"position":2}],"error":"row 2, attempt 2, gap min: expected provider start spacing of at least 50ms, got 49ms"},
+    {"name":"gap above","table":"recovery","calls":[{"status":503,"start":10,"service":50,"position":1},{"status":200,"start":2011,"service":1,"position":2}],"error":"row 2, attempt 2, gap max: expected provider start spacing of at most 2000ms, got 2001ms"},
+    {"name":"ambiguous spacing","table":"recovery","calls":[{"status":503,"start":10,"service":50,"position":1},{"status":200,"start":10,"service":1,"position":2}],"error":"row 2, attempt 2, gap min: provider start spacing unavailable"},
+    {"name":"incomplete provider journal","table":"recovery","calls":null,"error":"complete attempt journal unavailable"}
+  ],
+  "invalid": [
+    {"name":"out of order","rows":[["1","503","50ms","2s","",""],["1","200","","","50ms","2s"]],"error":"row 2: attempt"},
+    {"name":"missing status","rows":[["1","503","50ms","2s","",""],["2","","","","50ms","2s"]],"error":"row 2: status"},
+    {"name":"invalid status","rows":[["1","600","50ms","2s","",""],["2","200","","","50ms","2s"]],"error":"row 1: status"},
+    {"name":"no previous start","rows":[["1","503","50ms","2s","0ms",""],["2","200","","","50ms","2s"]],"error":"row 1: gap min"},
+    {"name":"submillisecond","rows":[["1","503","50ms","2s","",""],["2","200","","","50ms","500us"]],"error":"row 2: gap max"},
+    {"name":"negative","rows":[["1","503","50ms","2s","",""],["2","200","","","-1ms","2s"]],"error":"row 2: gap min"},
+    {"name":"reversed range","rows":[["1","503","50ms","49ms","",""],["2","200","","","50ms","2s"]],"error":"row 1: service max"},
+    {"name":"missing unit","rows":[["1","503","50ms","2s","",""],["2","200","","","50","2s"]],"error":"row 2: gap min"},
+    {"name":"private","rows":[["1","503","50ms","2s","",""],["2","200","","","50ms","PRIVATE"]],"error":"row 2: gap max"}
+  ]
+}

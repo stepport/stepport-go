@@ -1,0 +1,77 @@
+[
+  {
+    "name": "wrong status", "status": 202,
+    "step": "the HTTP response status should be 201",
+    "rows": [["status", "exactly", "201"]], "failure": "status mismatch"
+  },
+  {
+    "name": "wrong header", "contentType": ["PRIVATE"],
+    "step": "the HTTP response header \"Content-Type\" should equal \"application/json\"",
+    "rows": [["header Content-Type", "exactly", "application/json"]], "failure": "header mismatch"
+  },
+  {
+    "name": "duplicate header", "contentType": ["application/json", "application/json"],
+    "step": "the HTTP response header \"Content-Type\" should equal \"application/json\"",
+    "rows": [["header content-type", "exactly", "application/json"]], "failure": "header requires one value"
+  },
+  {
+    "name": "wrong decision", "body": "{\"status\":\"PRIVATE\"}",
+    "step": "the HTTP response field \"$.status\" should equal \"AUTHORIZED\"",
+    "rows": [["field $.status", "exactly", "\"AUTHORIZED\""]], "failure": "field mismatch"
+  },
+  {
+    "name": "number", "body": "{\"amount\":1250}",
+    "step": "the HTTP response field \"$.amount\" should equal \"${amount}\"",
+    "rows": [["field $.amount", "exactly", "1250"]]
+  },
+  {
+    "name": "number became string", "body": "{\"amount\":\"1250\"}",
+    "step": "the HTTP response field \"$.amount\" should equal \"${amount}\"",
+    "rows": [["field $.amount", "exactly", "1250"]], "failure": "field mismatch"
+  },
+  {
+    "name": "explicit null", "body": "{\"note\":null}",
+    "step": "the HTTP response field \"$.note\" should equal \"${note}\"",
+    "rows": [["field $.note", "exactly", "null"]]
+  },
+  {
+    "name": "missing field", "body": "{}",
+    "step": "the HTTP response field \"$.note\" should equal \"${note}\"",
+    "rows": [["field $.note", "exactly", "null"]], "failure": "field requires one value"
+  },
+  {
+    "name": "ambiguous field", "body": "{\"values\":[null,null]}",
+    "step": "the HTTP response field \"$.values[*]\" should equal \"${note}\"",
+    "rows": [["field $.values[*]", "exactly", "null"]], "failure": "field requires one value"
+  },
+  {
+    "name": "boolean", "body": "{\"ok\":false}",
+    "step": "the HTTP response field \"$.ok\" should equal \"${ok}\"",
+    "rows": [["field $.ok", "exactly", "false"]]
+  },
+  {
+    "name": "byte boundary", "body": "PAID",
+    "step": "the HTTP response body should be at least 4 bytes",
+    "rows": [["bytes", "at least", "4"]]
+  },
+  {
+    "name": "multibyte excess", "body": "café",
+    "step": "the HTTP response body should be at most 4 bytes",
+    "rows": [["bytes", "at most", "4"]], "failure": "bytes mismatch"
+  },
+  {
+    "name": "completion boundary", "elapsedMs": 2000,
+    "step": "the HTTP response time for \"completion\" should be at most \"2s\"",
+    "rows": [["completion", "at most", "2s"]]
+  },
+  {
+    "name": "late completion", "elapsedMs": 2001,
+    "step": "the HTTP response time for \"completion\" should be at most \"2s\"",
+    "rows": [["completion", "at most", "2s"]], "failure": "completion mismatch"
+  },
+  {
+    "name": "no first body sample", "body": "",
+    "step": "the HTTP response time for \"first body byte\" should be at least \"0s\"",
+    "rows": [["first body byte", "at least", "0s"]], "failure": "first body byte unavailable"
+  }
+]
