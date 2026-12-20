@@ -1,14 +1,13 @@
 <a id="overview"></a>
-# Notas da versão v0.6.0 do StepPort Go (rascunho)
+# Notas da versão v0.6.0 do StepPort Go
 
 Encontre um step por tarefa, detecte uma fixture ausente antes do envio
-e diagnostique uma falha sem repetir o pagamento. A candidata acrescenta
+e diagnostique uma falha sem repetir o pagamento. A v0.6.0 acrescenta
 **seis steps HTTP** e mantém os 93 padrões da v0.5.0.
 
-[Instale a candidata](getting-started.md#consumer) pelo
-[commit 8b12992](https://github.com/stepport/stepport-go/commit/8b129920d33cbb2779e2200e21c46202f313fadb).
-A versão publicada é a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0).
-Acompanhe a verificação na [issue #125](https://github.com/stepport/stepport-go/issues/125).
+[Instale a CLI e a biblioteca](getting-started.md#consumer) pela
+[tag v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0).
+Veja as verificações da versão na [issue #125](https://github.com/stepport/stepport-go/issues/125).
 
 <a id="changes"></a>
 ## O que mudou desde a v0.5.0
@@ -36,7 +35,7 @@ Acompanhe a verificação na [issue #125](https://github.com/stepport/stepport-g
 <a id="preview"></a>
 ## Verifique cinco cenários sem Docker
 
-Após o [guia inicial da candidata](getting-started.md#consumer), volte à raiz
+Após o [guia inicial](getting-started.md#consumer), volte à raiz
 do repositório no mesmo terminal POSIX. Mantenha `consumer` definido. Busque
 o step de status por nome e verifique os exemplos de nova tentativa, stream,
 download, paginação e relatório da mesma revisão da CLI.
@@ -45,7 +44,7 @@ download, paginação e relatório da mesma revisão da CLI.
 (
   set -e
   preview=$(mktemp -d)
-  git archive 8b129920d33cbb2779e2200e21c46202f313fadb acceptance | tar -xf - -C "$preview"
+  git archive v0.6.0 acceptance | tar -xf - -C "$preview"
   cd "$preview/acceptance"
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
@@ -95,7 +94,7 @@ Restaure as features, definições personalizadas, arquivos do módulo e comando
 de CI anteriores. Remova as chamadas a `spec.StepFamilies()`, as novas opções
 da CLI e o comando `steps`. Restaure os digests literais dos downloads e os
 snippets anteriores. Execute o bloco a seguir no módulo temporário do
-[guia inicial](getting-started.md#consumer) para reinstalar a versão publicada
+[guia inicial](getting-started.md#consumer) para reinstalar a v0.5.0
 e gerar uma prévia dos snippets.
 
 ```sh

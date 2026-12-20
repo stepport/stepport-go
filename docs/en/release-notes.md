@@ -1,14 +1,13 @@
 <a id="overview"></a>
-# StepPort Go v0.6.0 release notes (draft)
+# StepPort Go v0.6.0 release notes
 
 Find a step by task, catch a missing fixture before sending a request and
-diagnose a failed payment without repeating it. The candidate adds **six
+diagnose a failed payment without repeating it. StepPort Go v0.6.0 adds **six
 HTTP steps** and keeps all 93 patterns from v0.5.0.
 
-[Install the candidate](getting-started.md#consumer) using
-[commit 8b12992](https://github.com/stepport/stepport-go/commit/8b129920d33cbb2779e2200e21c46202f313fadb).
-The published release is [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0).
-Follow [#125](https://github.com/stepport/stepport-go/issues/125) for verification.
+[Install the CLI and library](getting-started.md#consumer) from the
+[v0.6.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.6.0).
+See [#125](https://github.com/stepport/stepport-go/issues/125) for the release checks.
 
 <a id="changes"></a>
 ## What changed since v0.5.0
@@ -36,7 +35,7 @@ Follow [#125](https://github.com/stepport/stepport-go/issues/125) for verificati
 <a id="preview"></a>
 ## Check five scenarios without Docker
 
-After the [candidate quickstart](getting-started.md#consumer), return to the
+After the [quickstart](getting-started.md#consumer), return to the
 repository root in the same POSIX shell. Keep `consumer` set. Look up the
 named status step and check the retry, stream, download, page and report
 examples from the same revision as the CLI.
@@ -45,7 +44,7 @@ examples from the same revision as the CLI.
 (
   set -e
   preview=$(mktemp -d)
-  git archive 8b129920d33cbb2779e2200e21c46202f313fadb acceptance | tar -xf - -C "$preview"
+  git archive v0.6.0 acceptance | tar -xf - -C "$preview"
   cd "$preview/acceptance"
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
@@ -92,7 +91,7 @@ Restore your earlier features, custom definitions, module files and CI
 commands. Remove calls to `spec.StepFamilies()`, the new CLI options and
 the `steps` command. Restore literal download digests and previous snippets.
 Run the following in the temporary [quickstart module](getting-started.md#consumer)
-to reinstall the published release and generate a snippet preview.
+to reinstall v0.5.0 and generate a snippet preview.
 
 ```sh
 cd "$consumer"
