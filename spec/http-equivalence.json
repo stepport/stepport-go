@@ -1,0 +1,63 @@
+{
+  "response": [
+    {"name":"inclusive boundary","status":204,"body":"","elapsedNS":5000000,"limit":"5ms","empty":"pass","zero":"pass","within":"pass","completion":"pass"},
+    {"name":"one extra byte and nanosecond","status":200,"body":" ","elapsedNS":5000001,"limit":"5ms","empty":"step","zero":"mismatch","within":"mismatch","completion":"mismatch"},
+    {"name":"error response with data","status":503,"body":"PRIVATE","elapsedNS":4999999,"limit":"5ms","empty":"step","zero":"mismatch","within":"pass","completion":"pass"},
+    {"name":"no selected response","status":0,"elapsedNS":0,"limit":"1ns","empty":"selection","zero":"selection","within":"selection","completion":"selection"},
+    {"name":"zero is a phase bound","status":200,"body":"","elapsedNS":0,"limit":"0s","empty":"pass","zero":"pass","within":"step","completion":"pass"},
+    {"name":"nonzero sample against zero","status":200,"body":"","elapsedNS":1,"limit":"0s","empty":"pass","zero":"pass","within":"step","completion":"mismatch"},
+    {"name":"negative limit","status":200,"body":"","elapsedNS":0,"limit":"-1ns","empty":"pass","zero":"pass","within":"step","completion":"step"},
+    {"name":"native extra argument","status":204,"body":"","elapsedNS":1,"limit":"1ns","table":true,"empty":"pass","zero":"step","within":"pass","completion":"step"}
+  ],
+  "counts": [
+    {
+      "name":"no calls",
+      "samples":[0,0,0],
+      "checks":[
+        {"suffix":"should not have been called","reads":1,"stopMS":0},
+        {"suffix":"call count should equal 0","reads":1,"stopMS":0},
+        {"suffix":"should receive no calls for \"100ms\"","reads":3,"stopMS":100},
+        {"suffix":"call count over \"100ms\" should be at most 0","reads":3,"stopMS":100},
+        {"suffix":"call count over \"100ms\" should equal 0","reads":3,"stopMS":100}
+      ]
+    },
+    {
+      "name":"duplicate on the final read",
+      "samples":[1,1,2],
+      "checks":[
+        {"suffix":"should have been called once","reads":1,"stopMS":0},
+        {"suffix":"call count should equal 1","reads":1,"stopMS":0},
+        {"suffix":"should receive a call within \"100ms\"","reads":1,"stopMS":0},
+        {"suffix":"call count over \"100ms\" should be at least 1","reads":1,"stopMS":0},
+        {"suffix":"call count over \"100ms\" should equal 1","reads":3,"stopMS":100,"failure":"exactly 1, got 2"},
+        {"suffix":"call count over \"100ms\" should be at most 1","reads":3,"stopMS":100,"failure":"at most 1, got 2"}
+      ]
+    },
+    {
+      "name":"two calls",
+      "samples":[2],
+      "checks":[
+        {"suffix":"should have been called 2 times","reads":1,"stopMS":0},
+        {"suffix":"call count should equal 2","reads":1,"stopMS":0},
+        {"suffix":"should have been called once","reads":1,"stopMS":0,"failure":"expected 1 call, got 2"},
+        {"suffix":"call count should equal 1","reads":1,"stopMS":0,"failure":"expected 1 call, got 2"}
+      ]
+    },
+    {
+      "name":"transient first read",
+      "samples":[-1,1],
+      "checks":[
+        {"suffix":"should receive a call within \"100ms\"","reads":2,"stopMS":50},
+        {"suffix":"call count over \"100ms\" should be at least 1","reads":1,"stopMS":0,"failure":"temporary journal read failure"}
+      ]
+    },
+    {
+      "name":"lost journal entry",
+      "samples":[1,0],
+      "checks":[
+        {"suffix":"call count should equal 1","reads":1,"stopMS":0},
+        {"suffix":"call count over \"100ms\" should equal 1","reads":2,"stopMS":50,"failure":"journal lost an earlier event"}
+      ]
+    }
+  ]
+}
