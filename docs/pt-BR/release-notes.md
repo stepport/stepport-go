@@ -1,15 +1,14 @@
 <a id="overview"></a>
-# Notas da versão v0.5.0 do StepPort Go (rascunho)
+# Notas da versão v0.5.0 do StepPort Go
 
-A candidata adiciona **63 steps HTTP** e amplia o [catálogo nativo](../../spec/steps.json)
+A v0.5.0 adiciona **63 steps HTTP** e amplia o [catálogo nativo](../../spec/steps.json)
 de 30 para 93. Um teste de pagamento agora pode provar que as tentativas
 preservaram os dados da requisição, que um stream entregou dados antes de
 fechar ou que apenas uma de duas alterações concorrentes teve sucesso.
 
-[Instale a CLI e a biblioteca](getting-started.md#consumer) no
-[commit 3e33180](https://github.com/stepport/stepport-go/commit/3e3318070b2ef6448b3e03dd85fe6321c6cb75df). A versão publicada
-continua sendo a [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0). Consulte as verificações da
-candidata na [issue #97](https://github.com/stepport/stepport-go/issues/97).
+[Instale a CLI e a biblioteca](getting-started.md#consumer) a partir da
+[tag v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0).
+Consulte as verificações da versão na [issue #97](https://github.com/stepport/stepport-go/issues/97).
 
 <a id="changes"></a>
 ## O que mudou desde a v0.4.0
@@ -25,7 +24,7 @@ candidata na [issue #97](https://github.com/stepport/stepport-go/issues/97).
 <a id="preview"></a>
 ## Verifique cinco cenários sem Docker
 
-Depois de seguir o [guia inicial da candidata](getting-started.md#consumer),
+Depois de seguir o [guia inicial](getting-started.md#consumer),
 volte à raiz do repositório no mesmo terminal. Mantenha a variável `consumer`
 definida. O comando usa a CLI instalada para conferir um cenário de cada etapa.
 

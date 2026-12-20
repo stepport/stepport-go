@@ -1,15 +1,14 @@
 <a id="overview"></a>
-# StepPort Go v0.5.0 release notes (draft)
+# StepPort Go v0.5.0 release notes
 
-The candidate adds **63 HTTP steps**, bringing the [built-in catalogue](../../spec/steps.json)
+StepPort Go v0.5.0 adds **63 HTTP steps**, bringing the [built-in catalogue](../../spec/steps.json)
 from 30 to 93. A payment test can now prove that retries preserved the
 request, a stream delivered data before it closed or competing writes
 produced a single winner.
 
-[Install the CLI and library](getting-started.md#consumer) at
-[commit 3e33180](https://github.com/stepport/stepport-go/commit/3e3318070b2ef6448b3e03dd85fe6321c6cb75df). The published
-version remains [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0). See [#97](https://github.com/stepport/stepport-go/issues/97)
-for the candidate checks.
+[Install the CLI and library](getting-started.md#consumer) from the
+[v0.5.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.5.0).
+See [#97](https://github.com/stepport/stepport-go/issues/97) for the release checks.
 
 <a id="changes"></a>
 ## What changed since v0.4.0
@@ -25,7 +24,7 @@ for the candidate checks.
 <a id="preview"></a>
 ## Check five scenarios without Docker
 
-After the [candidate quickstart](getting-started.md#consumer), return to
+After the [quickstart](getting-started.md#consumer), return to
 the repository root in the same shell. Keep `consumer` set. This checks
 one feature scenario per phase against the installed CLI.
 
