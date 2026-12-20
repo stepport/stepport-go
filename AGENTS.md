@@ -49,7 +49,7 @@ verbatim in a successful payment scenario.
   runnable in both standalone and existing Godog suites without Docker.
 - For HTTP changes, run `python3 scripts/run_payment.py` with Docker Compose v2
   or use the [external service instructions](docs/en/payments.md#run).
-  Run the notification overlay only for P14 and P15. Keep writes outside
+  Run the notification overlay only for `@needs-notifications`. Keep writes outside
   observation loops and exercise timing contracts with `testing/synctest`.
 - For [PostgreSQL](docs/en/postgresql.md) changes, also run
   `python3 -B scripts/run_postgresql.py`. Keep the optional Go extension

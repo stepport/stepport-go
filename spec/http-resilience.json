@@ -1,0 +1,25 @@
+{
+  "attempts": [
+    {"scenario":"P44","profile":"truncated","timeout":"500ms","failure":"incomplete body","phase":"body read","within":"1500ms"},
+    {"scenario":"P45","profile":"stall-headers","timeout":"500ms","failure":"timeout","phase":"before headers","within":"1500ms"},
+    {"scenario":"P46","profile":"stall-body","timeout":"500ms","failure":"timeout","phase":"body read","within":"1500ms"},
+    {"scenario":"P47","profile":"stall-prefix","afterBytes":2,"failure":"cancelled","phase":"body read","within":"1500ms"},
+    {"scenario":"P48","profile":"disconnect","timeout":"500ms","failure":"connection lost","phase":"before headers","within":"1500ms"}
+  ],
+  "dribble": [
+    {"name":"P43 two body parts","reply":{"status":200,"bodyText":"PAID","dribble":{"chunks":2,"duration":"800ms"}},"valid":true,"chunks":2,"milliseconds":800},
+    {"name":"P42 bank stall","reply":{"status":200,"json":{"decision":"AUTHORIZED"},"dribble":{"chunks":6,"duration":"1200ms"}},"valid":true,"chunks":6,"milliseconds":1200},
+    {"name":"one chunk","reply":{"status":200,"bodyText":"PAID","dribble":{"chunks":1,"duration":"1s"}},"valid":false},
+    {"name":"too many","reply":{"status":200,"bodyText":"PAID","dribble":{"chunks":65,"duration":"1s"}},"valid":false},
+    {"name":"empty chunk","reply":{"status":200,"bodyText":"PAID","dribble":{"chunks":5,"duration":"1s"}},"valid":false},
+    {"name":"sub-millisecond","reply":{"status":200,"bodyText":"PAID","dribble":{"chunks":2,"duration":"2.5ms"}},"valid":false},
+    {"name":"zero interval","reply":{"status":200,"bodyText":"PAID","dribble":{"chunks":2,"duration":"1ms"}},"valid":false},
+    {"name":"unbounded","reply":{"status":200,"bodyText":"PAID","dribble":{"chunks":2,"duration":"31s"}},"valid":false},
+    {"name":"unknown field","reply":{"status":200,"bodyText":"PAID","dribble":{"chunks":2,"duration":"1s","extra":"PRIVATE"}},"valid":false},
+    {"name":"invalid duration","reply":{"status":200,"bodyText":"PAID","dribble":{"chunks":2,"duration":"PRIVATE"}},"valid":false},
+    {"name":"fixed delay","reply":{"delay":"5ms","status":200,"bodyText":"PAID","dribble":{"chunks":2,"duration":"1s"}},"valid":false},
+    {"name":"missing body","reply":{"status":200,"dribble":{"chunks":2,"duration":"1s"}},"valid":false},
+    {"name":"bodyless status","reply":{"status":204,"bodyText":"PAID","dribble":{"chunks":2,"duration":"1s"}},"valid":false},
+    {"name":"transport fault","reply":{"fault":"emptyResponse","dribble":{"chunks":2,"duration":"1s"}},"valid":false}
+  ]
+}

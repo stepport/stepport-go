@@ -31,6 +31,7 @@ type wireStub struct {
 	ids      []string
 	scenario string
 	sizes    map[string]int
+	dribbled map[string]bool
 }
 
 func (w wiremock) instance() string {
@@ -94,6 +95,9 @@ func wireResponse(r reply) map[string]any {
 	if r.Delay > 0 {
 		resp["fixedDelayMilliseconds"] = r.Delay.Milliseconds()
 	}
+	if d := r.Dribble; d != nil {
+		resp["chunkedDribbleDelay"] = map[string]any{"numberOfChunks": d.Chunks, "totalDuration": d.Duration.Milliseconds()}
+	}
 	switch r.Fault {
 	case "connectionReset":
 		resp["fault"] = "CONNECTION_RESET_BY_PEER"
@@ -130,6 +134,12 @@ func (w wiremock) enable(ctx context.Context, r route, responses []reply) (activ
 		id := wireID()
 		// A provider may silently shorten the logged body. Retain only the
 		// byte count of each static reply, never use it as observed content.
+		if response.Dribble != nil {
+			if stub.dribbled == nil {
+				stub.dribbled = make(map[string]bool)
+			}
+			stub.dribbled[id] = true
+		}
 		stub.sizes[id] = 0
 		if response.Body != nil {
 			stub.sizes[id] = len(*response.Body)

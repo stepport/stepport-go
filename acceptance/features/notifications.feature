@@ -49,3 +49,38 @@ Feature: Notify customers after authorization
     And the HTTP response field "$.status" should equal "DECLINED"
     And the HTTP mock "notify-customer" call count over "2s" should be at most 0
     And the HTTP mock "notify-customer" should receive no calls for "2s"
+
+  @P39
+  Scenario: Replay a bank timeout without another authorization or notification
+    Given the HTTP mock "slow-bank" is enabled
+    And I generate a UUID as "key"
+    And I generate a UUID as "traceId"
+    And I set the HTTP request headers
+      | name             | value      |
+      | Idempotency-Key  | ${key}     |
+      | X-Correlation-ID | ${traceId} |
+    When I send an HTTP request to "create-payment" using "requests/payment.json"
+    Then the HTTP response status should be 504
+    And the HTTP response field "$.code" should equal "BANK_TIMEOUT"
+    And the HTTP response time should be within "1500ms"
+    And I set the HTTP request headers
+      | name             | value      |
+      | Idempotency-Key  | ${key}     |
+      | X-Correlation-ID | ${traceId} |
+    When I send an HTTP request to "create-payment" using "requests/payment.json"
+    Then the HTTP response status should be 504
+    And the HTTP response field "$.code" should equal "BANK_TIMEOUT"
+    And the HTTP response time should be within "1500ms"
+    And the HTTP mock "get-customer" should have been called once
+    And the HTTP mock "slow-bank" should have been called once
+    And the HTTP mock "notify-customer" should receive no calls for "2s"
+
+  @P42
+  Scenario: Time out while reading a bank decision without retrying or notifying
+    Given the HTTP mock "slow-body-bank" is enabled
+    When I send an HTTP request to "create-payment" using "requests/payment.json"
+    Then the HTTP response status should be 504
+    And the HTTP response field "$.code" should equal "BANK_TIMEOUT"
+    And the HTTP response time should be within "1500ms"
+    And the HTTP mock "slow-body-bank" should have been called once
+    And the HTTP mock "notify-customer" should receive no calls for "2s"

@@ -3,10 +3,14 @@
 package acceptance_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"maps"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/cucumber/godog"
 )
 
 const inlineMockTag = "@P29"
@@ -15,6 +19,23 @@ const inlineMockTag = "@P29"
 // of the request representation exposed by the mock steps.
 func TestInlineMock(t *testing.T) {
 	t.Run(inlineMockTag, checkInlineMock)
+	t.Run("@P43", func(t *testing.T) {
+		suite := externalSuite(t, "stepport.yaml")
+		customer, bank := os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL")
+		observed := observation{providers: []string{customer, bank}, before: snapshot(t, customer, bank)}
+		if status, report := runScenario(t, suite, "@P43", &observed); status != 0 {
+			t.Fatal(report)
+		}
+		if len(observed.calls[0]) != 0 || len(observed.calls[1]) != 1 {
+			t.Fatal("expected a single bank probe")
+		}
+		call := observed.calls[1][0]
+		if call.Request.Method != "GET" || !strings.HasPrefix(call.Request.URL, "/split/") ||
+			call.Request.header("Authorization") != "" || call.Request.header("Accept-Encoding") != "" ||
+			call.Response.Status != 200 || call.Response.Body != "PAID" {
+			t.Fatal("unexpected split receipt probe")
+		}
+	})
 }
 
 func checkInlineMock(t *testing.T) {
@@ -89,5 +110,43 @@ func checkProbe(t *testing.T, observed observation, bank string, call event) {
 	}
 	if err := json.Unmarshal([]byte(r.Body), &body); err != nil || body.CustomerID != observed.customer || body.Amount != 1250 {
 		t.Error("unexpected probe body")
+	}
+}
+
+// WireMock can report totalTime=0 for a delayed series of writes. Exercise
+// the real provider and ensure even a failed timing step releases its data.
+func TestDribbleCleanupOnFailure(t *testing.T) {
+	suite := externalSuite(t, "stepport.yaml")
+	bank := os.Getenv("BANK_URL")
+	seedProbe(t, bank)
+	before := snapshot(t, bank)
+	const feature = `Feature: Reject unreliable provider evidence
+  Scenario: Do not treat a scheduled write as completed
+    Given I generate a UUID as "probeId"
+    And the HTTP mock "paced" is enabled with definition
+      """yaml
+      provider: bank
+      request: {method: GET, path: "/split/${probeId}"}
+      response: {status: 200, bodyText: PAID, dribble: {chunks: 2, duration: 20ms}}
+      """
+    When I send an HTTP request to "GET ${env.BANK_URL}/split/${probeId}"
+    Then the HTTP response status should be 200
+    And the HTTP mock "paced" attempt 1 service time should be at most "1s"
+`
+	var report bytes.Buffer
+	runner := godog.TestSuite{
+		ScenarioInitializer: suite.Register,
+		Options: &godog.Options{
+			FeatureContents: []godog.Feature{{Name: "dribble.feature", Contents: []byte(feature)}},
+			DefaultContext:  t.Context(), Strict: true, Concurrency: 1, Format: "progress", NoColors: true, Output: &report,
+		},
+	}
+	code := runner.Run()
+	checkReport(t, report.String())
+	if code == 0 || !strings.Contains(report.String(), "provider timing unavailable") {
+		t.Errorf("expected unavailable timing for the dribbled reply: %s", report.String())
+	}
+	if !maps.Equal(before, snapshot(t, bank)) {
+		t.Error("failed check changed unrelated mappings or left records behind")
 	}
 }

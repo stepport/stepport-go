@@ -56,6 +56,7 @@ com valores em string. Escolha no máximo um entre `json`, `bodyText` e
 seus formatos. Um Content-Type explícito substitui o padrão. Use `delay: 250ms`
 para um atraso em milissegundos inteiros. Para simular uma falha de conexão,
 use `fault: connectionReset` ou `fault: emptyResponse` apenas com o atraso opcional.
+Use [dribble](http-resilience.md#dribble) para entregar o corpo em partes com duração limitada.
 
 Para fornecer só a resposta em uma Doc String JSON ou YAML, configure apenas o
 provider e a requisição do mock nomeado, como em [P13](../../acceptance/features/resilience.feature).

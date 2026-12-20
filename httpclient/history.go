@@ -73,6 +73,7 @@ func selectResponse(ctx context.Context, args stepport.Arguments) error {
 		return fmt.Errorf("unknown HTTP request name %q", args.Values[0])
 	}
 	s.last = result
+	s.attempt = nil
 	return nil
 }
 

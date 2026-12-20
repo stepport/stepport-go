@@ -66,3 +66,17 @@ httpmock:
       provider: notification
       request: {method: POST, path: /notifications}
       response: {status: 204}
+    customer-reopens:
+      provider: customer
+      request: {method: GET, path: "/customers/${customerId}"}
+      responses:
+        - {status: 503}
+        - {status: 503}
+        - {status: 200, json: {id: "${customerId}"}}
+    slow-body-bank:
+      provider: bank
+      request: {method: POST, path: /authorizations}
+      response:
+        status: 200
+        json: {decision: AUTHORIZED}
+        dribble: {chunks: 6, duration: 1200ms}

@@ -32,6 +32,12 @@ func (s wireStub) attempt(e wireEvent) (recordedAttempt, error) {
 		a.length = len(s.ids)
 	}
 	a.readWireMeasurements(e)
+	// WireMock 3.13.2-3 can record totalTime=0 before writing the first
+	// chunk. Retain the request but never infer completion or call order
+	// from such an interval, even when a full configured body is logged.
+	if s.dribbled[mapping] {
+		a.timed = false
+	}
 	size, known := s.sizes[mapping]
 	a.responseErr = a.readWireResponse(e.Response, size, known)
 	return a, nil

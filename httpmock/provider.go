@@ -38,6 +38,7 @@ type reply struct {
 	Headers http.Header
 	Body    *string
 	Delay   time.Duration
+	Dribble *dribble
 	Fault   string
 }
 

@@ -68,7 +68,7 @@ func scriptedExchange(t *testing.T, transport scriptedTransport) response {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := exchange(&http.Client{Transport: transport}, req, "receipt")
+	r, err := exchange(&http.Client{Transport: transport}, req, "receipt", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +253,7 @@ func TestResponseDelivery(t *testing.T) {
 		if tc.explicit {
 			req.Header.Set("Accept-Encoding", "gzip")
 		}
-		r, err := exchange(server.Client(), req, "receipt")
+		r, err := exchange(server.Client(), req, "receipt", nil)
 		if tc.failure != "" {
 			if err == nil || !strings.Contains(err.Error(), tc.failure) || strings.Contains(err.Error(), "PRIVATE") || r.status != 0 || r.body != nil {
 				t.Errorf("%s: expected a safe failure without a partial sample, got %v", tc.path, err)

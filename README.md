@@ -36,8 +36,9 @@ The CLI exits with 0 on success, 1 on failure or an empty selection, and
 Follow the [quickstart](docs/en/getting-started.md#service) to run against
 your service and [collect JUnit XML](docs/en/run.md#junit). Try
 [payments](docs/en/payments.md) for a WireMock example. The CLI at the revision
-above has 30 built-in steps. This checkout adds 18 [HTTP mock observations](docs/en/http-observations.md)
-and 12 [HTTP measurements](docs/en/http-measurements.md).
+above has 30 built-in steps. This checkout adds 18 [HTTP mock observations](docs/en/http-observations.md),
+12 [HTTP measurements](docs/en/http-measurements.md) and four [transport failure steps](docs/en/http-resilience.md).
+See the [payment size limits](docs/en/http-boundaries.md) for byte-exact cases.
 Go suites can register the [PostgreSQL](docs/en/postgresql.md#read)
 and [Redis](docs/en/redis.md#register) assertions separately.
 See [how to return to v0.3.0](docs/en/release-notes.md#rollback).

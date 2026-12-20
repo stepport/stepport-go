@@ -9,7 +9,7 @@ A [resposta](../../acceptance/fixtures/responses/payment-created.json)
 verifica cliente, valor e decisão e aceita um UUID gerado.
 A última asserção conta as chamadas ao banco independentemente da resposta.
 O [teste de integração P30](postgresql.md#run) combina P01 e P08 para detectar
-linhas duplicadas no PostgreSQL. P01–P29 e P32–P35 dispensam banco de dados.
+linhas duplicadas no PostgreSQL. P01–P29 e P32–P48 dispensam banco de dados.
 O [teste de integração P31](redis.md#run) verifica o ID do pagamento e o
 instante de expiração no Redis após cada requisição. Os
 [exemplos offline](redis.md#verification) dispensam um servidor Redis.
@@ -19,9 +19,9 @@ instante de expiração no Redis após cada requisição. Os
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/ead77bfecbd926bf6bfc29add453f4da9bbb95a8),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
-com imagem fixada por digest. Para P14 e P15, adiciona uma terceira instância
+com imagem fixada por digest. Para P14, P15, P39 e P42, adiciona uma terceira instância
 e recria o Playground com notificações ativadas. Usa portas locais temporárias
 e remove os recursos do próprio projeto Compose ao terminar.
 
@@ -32,8 +32,10 @@ python3 scripts/run_payment.py
 Antes de iniciar o Compose, o executor usa `-overlay` do Go para executar o
 [teste de consulta antes da autorização](http-observations.md#sequence) com o
 handler da revisão fixada. O fluxo normal e o controle negativo precisam passar.
-Os arquivos do Playground permanecem intactos. Executar apenas os comandos para
-serviços externos abaixo deixa esse teste separado de fora.
+Também executa os [testes do banco em loopback](http-resilience.md#dribble)
+para decisões truncadas ou interrompidas. Os arquivos do Playground permanecem
+intactos. Executar apenas os comandos para serviços externos abaixo deixa
+esses testes com overlay de fora.
 
 Ao ativar as notificações, o RootlessKit pode indicar uma porta local
 ocupada no Playground ou no mock de notificações deste projeto. Nesse
@@ -74,7 +76,7 @@ go test -count=1 -race -v -tags=acceptance -skip '^TestNotifications$' ./accepta
 ```
 
 O [teste](../../acceptance/authorization_test.go) executa P01 duas vezes e cobre
-P02–P13, P16–P24, P26, P28 e P32–P35. Requisições GET independentes verificam
+P02–P13, P16–P24, P26, P28, P32–P38, P40–P41 e P44–P48. Requisições GET independentes verificam
 decisões persistidas, atualizações, estornos, exclusões e ausência de duplicatas.
 Os registros dos dois mocks permitem conferir cliente, valor, ID de correlação
 e contagem de chamadas. Cenários de transporte devem manter ambos os registros
@@ -124,7 +126,7 @@ Consulte o [guia de mocks](http-mock.md) para roteamento, inspeção e isolament
 ## Verifique as notificações
 
 Para serviços externos, termine primeiro a execução acima. Inicie o Playground
-com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e/docs/pt-BR/index.md#notifications).
+com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/ead77bfecbd926bf6bfc29add453f4da9bbb95a8/docs/pt-BR/index.md#notifications).
 Mantenha as demais variáveis de ambiente e atualize as portas que mudaram.
 Execute apenas os [testes de notificação](../../acceptance/notifications_test.go)
 com [notifications.yaml](../../acceptance/notifications.yaml).
@@ -142,9 +144,10 @@ segundos após a repetição para detectar duplicatas tardias.
 
 P15 verifica um pagamento recusado em duas janelas consecutivas de dois
 segundos. Primeiro define o limite de zero chamadas e depois aplica a
-verificação original de ausência de notificações. Nos dois cenários, os
-testes medem a duração do último step e conferem de forma independente os
-históricos dos três serviços, a decisão persistida e a limpeza.
+verificação original de ausência de notificações. P39 e P42 verificam a ausência
+de chamadas após a repetição de um timeout e a interrupção da resposta do banco.
+Nos quatro cenários, os testes medem a duração do último step e conferem de
+forma independente os históricos dos três serviços, o estado dos pagamentos e a limpeza.
 Sem `NOTIFICATION_URL`, esse grupo é ignorado.
 
 <a id="contract"></a>
@@ -154,7 +157,7 @@ O [contrato de pagamentos](https://github.com/stepport/stepport-playground/issue
 Cada `@Pnn` identifica um cenário. A tag herdada `@needs-…` indica o grupo
 abaixo. Consulte o Background e os steps Given para a preparação e os steps
 Then para os resultados observáveis. Execute cada exemplo com dados e histórico
-de mocks isolados. Ative o envio de notificações só em P14–P15.
+de mocks isolados. Ative o envio de notificações só em P14, P15, P39 e P42.
 
 | Feature | Cenários e resultados esperados | Dependência do Playground |
 |---|---|---|
@@ -166,6 +169,8 @@ de mocks isolados. Ative o envio de notificações só em P14–P15.
 | [Ciclo de vida](../../acceptance/features/lifecycle.feature) | P16 consultar por ID, P17 filtrar por status repetido, P18 persistir alteração, P19 impedir segundo estorno, P20 excluir e confirmar ausência | [Operações sobre o recurso](https://github.com/stepport/stepport-playground/issues/6) |
 | [Transporte](../../acceptance/features/transport.feature) | P21 enviar e receber um cookie, P22 inspecionar redirecionamento, P23 segui-lo até o health check, P24 preservar texto XML, P28 retomar uma resposta e conferir seu tempo | [Rotas exclusivas para testes](https://github.com/stepport/stepport-playground/issues/6) |
 | [Recibos](../../acceptance/features/transport.feature) | P33 contar bytes em respostas nomeadas e vazias, P34 distinguir atrasos nos headers e no corpo, P35 verificar uma resposta em duas partes | [Perfis de entrega](https://github.com/stepport/stepport-playground/issues/29) |
+| [Resiliência de transporte](http-resilience.md) | P36–P39 repetição e estorno, P40–P43 falhas e respostas em partes do banco, P44–P48 falhas de transporte e recuperação | [Recibos interrompidos](https://github.com/stepport/stepport-playground/issues/30) |
+| [Limites de tamanho](http-boundaries.md) | Nove casos de JSON e XML gerados com 64 KiB, um byte acima e um abaixo | Ambiente básico com verificação independente dos bytes |
 | [Diagnósticos](../../acceptance/features/diagnostics.feature) | P25 falhar antes do envio, P26 localizar divergência, P27 ocultar token | P25 e P27 usam um servidor local. P26 usa a [criação de pagamento](https://github.com/stepport/stepport-playground/issues/4). |
 | [Mocks](../../acceptance/features/mocks.feature) | P29 selecionar uma entre duas requisições e extrair o canal e o valor | Chamadas diretas ao WireMock do banco |
 | [PostgreSQL](../../acceptance/postgresql/features/payment.feature) | P30 autorizar e repetir com uma única linha gravada e uma chamada ao banco | [Registro de criação opcional](https://github.com/stepport/stepport-playground/issues/21) |

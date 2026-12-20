@@ -86,5 +86,8 @@ An empty body means zero bytes. Responses are limited to 1 MiB. Choose the
   `xml:space="preserve"` keeps indentation.
 - Text fixtures compare exact UTF-8 including line endings.
 
+Use [explicit attempts](http-resilience.md#attempts) to assert a timeout,
+cancellation, disconnect or short read and then continue the scenario.
+
 Use synthetic values. Keep literal secrets out of features and names, since
 runners can display the original step text.

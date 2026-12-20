@@ -14,7 +14,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAYGROUND = "https://github.com/stepport/stepport-playground.git"
-REVISION = "28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e"
+REVISION = "ead77bfecbd926bf6bfc29add453f4da9bbb95a8"
 
 
 def checkout(directory, source):
@@ -52,22 +52,28 @@ def passed_tests(result):
     return passed
 
 
-def check_customer_before_bank(directory):
-    """Run the causal check inside the pinned module without modifying its tree."""
+def check_dependency_failures(directory):
+    """Exercise independent loopback dependencies in the pinned Playground module."""
     package = Path("internal/payments")
-    target = Path(directory).resolve() / package / "stepport_customer_before_bank_test.go"
-    source = ROOT / "acceptance/testdata/causal/customer_before_bank_test.go"
-    name = "TestCustomerBeforeBank"
+    target = Path(directory).resolve() / package
+    source = ROOT / "acceptance/testdata/causal"
+    files = ["customer_before_bank_test.go", "bank_body_test.go"]
+    tests = {
+        "TestCustomerBeforeBank": ["payment", "detectEarlyCall"],
+        "TestBankBodyFailures": ["truncated", "stalled"],
+    }
     with tempfile.TemporaryDirectory(prefix="stepport-causal-") as temp:
         overlay = Path(temp) / "overlay.json"
-        overlay.write_text(json.dumps({"Replace": {str(target): str(source)}}), encoding="utf-8")
+        replacements = {str(target / ("stepport_" + name)): str(source / name) for name in files}
+        overlay.write_text(json.dumps({"Replace": replacements}), encoding="utf-8")
         result = subprocess.run(
             ["go", "test", "-mod=readonly", "-count=1", "-race", "-json", f"-overlay={overlay}",
-             "-run", f"^{name}$", "./internal/payments"],
+             "-run", "^(" + "|".join(tests) + ")$", "./internal/payments"],
             cwd=directory, env={**os.environ, "GOWORK": "off"}, text=True, stdout=subprocess.PIPE,
         )
-    if set(passed_tests(result)) != {name, name + "/payment", name + "/detectEarlyCall"}:
-        raise RuntimeError("missing customer-before-bank check or negative control")
+    expected = list(tests) + [name + "/" + case for name, cases in tests.items() for case in cases]
+    if Counter(passed_tests(result)) != Counter(expected):
+        raise RuntimeError("missing or repeated dependency check or negative control")
 
 
 def check_coverage(base, notifications):
@@ -141,7 +147,7 @@ def run(directory):
     try:
         compose("up", "--build", "--wait", "--wait-timeout", "90")
         base = test("-skip", "^TestNotifications$")
-        # Recreate the application with delivery enabled only for P14/P15.
+        # Recreate the application with delivery enabled only for @needs-notifications.
         # Re-read all ports after Compose applies the overlay.
         files.extend(["-f", "compose.notifications.yaml"])
         services["notification"] = "NOTIFICATION_URL"
@@ -175,5 +181,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stepport-") as directory:
         checkout(directory, args.clone.resolve(strict=True) if args.clone else PLAYGROUND)
-        check_customer_before_bank(directory)
+        check_dependency_failures(directory)
         run(directory)

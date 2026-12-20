@@ -96,7 +96,7 @@ valida os steps selecionados sem carregar as fixtures.
 ## Execute contra um serviço de teste
 
 Use um serviço de teste em execução com o mesmo contrato de saúde.
-Para experimentar o [Playground](https://github.com/stepport/stepport-playground/blob/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e/docs/pt-BR/index.md#run), inicie o Compose dele em outro
+Para experimentar o [Playground](https://github.com/stepport/stepport-playground/blob/ead77bfecbd926bf6bfc29add453f4da9bbb95a8/docs/pt-BR/index.md#run), inicie o Compose dele em outro
 terminal e mantenha os serviços ativos. O executor de pagamentos usa
 portas temporárias e encerra os serviços após os testes. No módulo
 consumidor, use a URL base sem `/health`. A CLI e o teste Go enviam uma
@@ -131,8 +131,8 @@ Use a suíte Go para steps personalizados.
 Os seletores implementam os [subconjuntos documentados](assertions.md#selectors). Use
 registros dedicados do WireMock para [verificações com prazo](http-mock.md#waiting).
 
-Os 18 [steps de mocks HTTP](http-observations.md) e os 12 [steps de medição](http-measurements.md)
-exigem a CLI e a
+Os 18 [steps de mocks HTTP](http-observations.md), os 12 [steps de medição](http-measurements.md)
+e os quatro [steps de falha de transporte](http-resilience.md) exigem a CLI e a
 biblioteca desta revisão. Verifique se há conflitos com seus próprios steps.
 
 A CLI e este exemplo HTTP dispensam os dois drivers de armazenamento.
@@ -141,7 +141,7 @@ instale a extensão na mesma revisão da biblioteca. Confira a
 [compatibilidade](index.md#compatibility) e mantenha as
 [instruções de reversão para a v0.3.0](release-notes.md#rollback) junto à configuração de CI.
 
-Esta revisão testa o [Playground 28fd2ef](https://github.com/stepport/stepport-playground/tree/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e)
+Esta revisão testa o [Playground ead77bf](https://github.com/stepport/stepport-playground/tree/ead77bfecbd926bf6bfc29add453f4da9bbb95a8)
 com WireMock 3.13.2-3. O Playground tem versionamento independente.
-Consulte as [verificações da imagem](https://github.com/stepport/stepport-playground/blob/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e/docs/pt-BR/release.md#build)
-e o [procedimento de reversão](https://github.com/stepport/stepport-playground/blob/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e/docs/pt-BR/release.md#rollback).
+Consulte as [verificações da imagem](https://github.com/stepport/stepport-playground/blob/ead77bfecbd926bf6bfc29add453f4da9bbb95a8/docs/pt-BR/release.md#build)
+e o [procedimento de reversão](https://github.com/stepport/stepport-playground/blob/ead77bfecbd926bf6bfc29add453f4da9bbb95a8/docs/pt-BR/release.md#rollback).

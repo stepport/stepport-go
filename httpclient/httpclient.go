@@ -45,7 +45,8 @@ type stateKey struct{}
 type state struct {
 	pending requestOptions
 	history
-	last response
+	last    response
+	attempt *attempt
 }
 
 type response struct {
@@ -100,6 +101,7 @@ func (extension) Register(r *stepport.Registry) error {
 		ID: "httpclient.elapsed", Pattern: "the HTTP response time should be within {string}",
 		Usage: "Check total time through reading the selected response.", Example: `the HTTP response time should be within "5s"`,
 	}, checkElapsed)
+	c.registerAttempts(r)
 	registerMeasurements(r)
 	r.Step(stepport.Step{
 		ID: "httpclient.header", Pattern: "the HTTP response header {string} should equal {string}",

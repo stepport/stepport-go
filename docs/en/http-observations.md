@@ -195,7 +195,7 @@ Cancellation, lost event IDs and read errors fail the check. The original
 ## Verify payment outcomes independently
 
 Use the [pinned Playground](payments.md#run) and enable the notification
-overlay only for P14 and P15.
+overlay only for P14, P15, P39 and P42.
 The [Go checks](../../acceptance/authorization_test.go) read the journals independently.
 
 | Scenario | Expected observations |

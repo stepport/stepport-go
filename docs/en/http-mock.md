@@ -55,6 +55,7 @@ JSON and YAML body files produce JSON. XML and text keep their own formats.
 An explicit Content-Type overrides the default. Use `delay: 250ms` for a
 delay in whole milliseconds. For a connection failure, use
 `fault: connectionReset` or `fault: emptyResponse` with only an optional delay.
+Use [dribble](http-resilience.md#dribble) for bounded delivery in parts.
 
 To supply just the response in a JSON or YAML Doc String, configure only the
 provider and request for the named mock, as in [P13](../../acceptance/features/resilience.feature).

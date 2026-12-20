@@ -16,7 +16,7 @@ import (
 func TestNotifications(t *testing.T) {
 	notification := os.Getenv("NOTIFICATION_URL")
 	if notification == "" {
-		t.Skip("set NOTIFICATION_URL and enable Playground notifications for P14 and P15")
+		t.Skip("set NOTIFICATION_URL and enable Playground notifications for @needs-notifications")
 	}
 	suite := externalSuite(t, "notifications.yaml")
 	providers := []string{os.Getenv("CUSTOMER_URL"), os.Getenv("BANK_URL"), notification}
@@ -24,7 +24,7 @@ func TestNotifications(t *testing.T) {
 		seedProbe(t, base)
 	}
 	before := snapshot(t, providers...)
-	for _, tag := range []string{"@P14", "@P15"} {
+	for _, tag := range []string{"@P14", "@P15", "@P39", "@P42"} {
 		t.Run(tag, func(t *testing.T) {
 			observed := observation{providers: providers, before: before}
 			if status, report := runScenario(t, suite, tag, &observed); status != 0 {
@@ -33,7 +33,7 @@ func TestNotifications(t *testing.T) {
 			if observed.customer == "" {
 				t.Fatal("missing customerId")
 			}
-			// Time the exact count in P14 and the original silence check in P15.
+			// Time the final exact count or silence check.
 			// Setup, preceding steps, journal inspection and cleanup are excluded.
 			if observed.stepStarted.IsZero() || observed.finalStepDuration < 2*time.Second {
 				t.Error("final notification check ended before the full 2s window")
@@ -41,9 +41,9 @@ func TestNotifications(t *testing.T) {
 			observed.checkCalls(t, tag)
 			checkStoredPayment(t, tag, observed.payment, observed.customer)
 			calls := observed.calls[2]
-			if tag == "@P15" {
+			if tag != "@P14" {
 				if len(calls) != 0 || observed.payment != "" {
-					t.Error("the decline triggered notification traffic or inherited a payment ID")
+					t.Error("a rejected payment triggered notification traffic or inherited a payment ID")
 				}
 				return
 			}

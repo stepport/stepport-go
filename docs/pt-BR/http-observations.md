@@ -215,7 +215,7 @@ para novas tentativas.
 ## Verifique os resultados dos pagamentos de forma independente
 
 Use a [revisão fixada do Playground](payments.md#run) e ative a configuração
-adicional de notificações apenas no P14 e no P15.
+adicional de notificações apenas em P14, P15, P39 e P42.
 As [verificações em Go](../../acceptance/authorization_test.go) leem os registros de forma independente.
 
 | Cenário | Observações esperadas |

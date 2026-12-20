@@ -69,3 +69,23 @@ Feature: Inspect the request served by an inline HTTP mock
     When I send an HTTP request to "GET ${env.BANK_URL}/receipts/${customerId}"
     Then the HTTP response status should be 204
     And the HTTP mock "probe" should have been called before HTTP mock "receipt"
+
+  @P43
+  Scenario: Observe the first bank bytes before a delayed reply completes
+    Given I generate a UUID as "probeId"
+    And the HTTP mock "split" is enabled with definition
+      """yaml
+      provider: bank
+      request: {method: GET, path: "/split/${probeId}"}
+      response:
+        status: 200
+        bodyText: PAID
+        dribble: {chunks: 2, duration: 800ms}
+      """
+    And I remove the HTTP request header "Accept-Encoding"
+    When I send an HTTP request to "GET ${env.BANK_URL}/split/${probeId}"
+    Then the HTTP response status should be 200
+    And the HTTP response body should be 4 bytes
+    And the HTTP response time for "first body byte" should be at most "700ms"
+    And the HTTP response time for "completion" should be at least "750ms"
+    And the HTTP mock "split" should have been called once
