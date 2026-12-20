@@ -3,7 +3,8 @@
 StepPort Go runs Gherkin component tests with Godog. The
 [v0.5.0 candidate](docs/en/release-notes.md) adds 63 HTTP steps. Check
 which calls reached a provider, when the first body byte arrived or
-whether two simultaneous payment requests led to a single charge.
+whether two simultaneous payment requests triggered just one call to the
+[bank authorisation mock](acceptance/features/concurrency.feature).
 
 ## Try the candidate without Docker
 
@@ -39,6 +40,9 @@ your service and [collect JUnit XML](docs/en/run.md#junit). Try
 [payments](docs/en/payments.md) for a WireMock example.
 
 ## Explore the 93 built-in steps
+
+With the candidate CLI installed, [check one scenario from each phase](docs/en/release-notes.md#preview)
+without starting any services.
 
 - Inspect [mock traffic, retries and call order](docs/en/http-observations.md).
 - Measure [body bytes and response times](docs/en/http-measurements.md).
