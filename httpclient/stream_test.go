@@ -163,7 +163,7 @@ And HTTP stream "s" should deliver event "message" with ID "2"`
 			w.Header().Set("Content-Type", "text/event-stream")
 			writeResponse(t, w, "id: 1\ndata: {}\n\nid: "+next+"\ndata: {}\n\n")
 		case "/redirect":
-			http.Redirect(w, r, "/rows", 302)
+			http.Redirect(w, r, "/rows", http.StatusFound)
 		case "/rows":
 			w.Header().Set("Content-Type", "application/x-ndjson")
 			writeResponse(t, w, "{\"token\":\"private-marker\"}\n{}")
