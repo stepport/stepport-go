@@ -43,6 +43,7 @@ Use the [optional PostgreSQL extension](postgresql.md) in a Go suite to
 verify that creation and replay leave one payment row.
 Use the [optional Redis extension](redis.md) to verify that replay preserves
 the payment ID and the original expiry.
+Review the [proposed storage contract](persistence.md#overview) and its offline examples.
 
 <a id="compatibility"></a>
 ## Check compatibility
