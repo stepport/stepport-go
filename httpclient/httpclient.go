@@ -143,6 +143,11 @@ func (extension) Register(r *stepport.Registry) error {
 		Usage: "Check the selected HTTP status.", Example: "the HTTP response status should be 201",
 	}, status)
 	r.Step(stepport.Step{
+		ID: "httpclient.namedStatus", Pattern: "the HTTP response status for {string} should be {int}",
+		Usage:   "Check a named response without changing the selected result or sending another request.",
+		Example: `the HTTP response status for "submission" should be 202`,
+	}, namedStatus)
+	r.Step(stepport.Step{
 		ID: "httpclient.body", Pattern: "the HTTP response body should match {string}",
 		Usage: "Compare the selected structured or text response with a fixture.", Example: `the HTTP response body should match "responses/payment-created.json"`,
 	}, match)
@@ -202,11 +207,26 @@ func transportError(name, operation string, err error) error {
 }
 
 func status(ctx context.Context, args stepport.Arguments) error {
-	want, err := strconv.Atoi(args.Values[0])
+	return compareStatus(ctx.Value(stateKey{}).(*state).last.status, args.Values[0])
+}
+
+func namedStatus(ctx context.Context, args stepport.Arguments) error {
+	s := ctx.Value(stateKey{}).(*state)
+	if args.DocString != nil || args.Table != nil {
+		return errors.New("unexpected argument for named HTTP status")
+	}
+	result, ok := s.named[args.Values[0]]
+	if !ok {
+		return diagnostic.Mark(diagnostic.Selection, errors.New("name and complete an HTTP request before checking its status"))
+	}
+	return compareStatus(result.status, args.Values[1])
+}
+
+func compareStatus(got int, raw string) error {
+	want, err := strconv.Atoi(raw)
 	if err != nil || want < 100 || want > 599 {
 		return errors.New("expected an HTTP status between 100 and 599")
 	}
-	got := ctx.Value(stateKey{}).(*state).last.status
 	if got == 0 {
 		return diagnostic.Mark(diagnostic.Selection, errors.New("no HTTP response in this scenario"))
 	}

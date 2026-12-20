@@ -16,6 +16,7 @@ Feature: Traverse a complete filtered payment list
   Scenario: Find a single previously submitted payment on the only page
     Given the HTTP mock "get-customer" is enabled
     And the HTTP mock "authorize-payment" is enabled
+    And I name the next HTTP request "creation"
     When I send an HTTP request to "create-payment" using "requests/payment.json"
     Then the HTTP response status should be 201
     And I save the HTTP response field "$.id" as "paymentId"
@@ -24,8 +25,9 @@ Feature: Traverse a complete filtered payment list
       | customerId | ${customerId} |
       | limit      | 1             |
     Then I check HTTP pages from "list-payments" against "pages/single.json" within "3s"
+    And the HTTP response status for "creation" should be 201
     And the HTTP response status should be 201
-    And the HTTP mock "authorize-payment" should have been called once
+    And the HTTP mock "authorize-payment" call count should equal 1
 
   @P70
   Scenario: Keep both decision filters and the customer across a page boundary

@@ -28,6 +28,21 @@ func (c client) registerStreams(r *stepport.Registry) {
 		Example: `HTTP stream "progress" header "Content-Type" should equal "text/event-stream"`,
 	}, streamHeader)
 	r.Step(stepport.Step{
+		ID: "httpclient.nextEvent", Pattern: "I read the next SSE event from HTTP stream {string}",
+		Usage:   "Read one complete SSE event and make it current on this stream.",
+		Example: `I read the next SSE event from HTTP stream "progress"`,
+	}, nextEvent)
+	r.Step(stepport.Step{
+		ID: "httpclient.eventType", Pattern: "HTTP stream {string} event type should equal {string}",
+		Usage:   "Check the current SSE event type without reading another event.",
+		Example: `HTTP stream "progress" event type should equal "payment"`,
+	}, eventAttribute("type"))
+	r.Step(stepport.Step{
+		ID: "httpclient.eventID", Pattern: "HTTP stream {string} event ID should equal {string}",
+		Usage:   "Check the current SSE event ID without reading another event.",
+		Example: `HTTP stream "progress" event ID should equal "${customerId}-1"`,
+	}, eventAttribute("ID"))
+	r.Step(stepport.Step{
 		ID: "httpclient.streamEvent", Pattern: "HTTP stream {string} should deliver event {string} with ID {string}",
 		Usage:   "Read one complete SSE event and compare its type and ID.",
 		Example: `HTTP stream "progress" should deliver event "payment" with ID "${customerId}-1"`,
@@ -112,7 +127,7 @@ type responseStream struct {
 	stop      context.CancelFunc
 	timer     *time.Timer
 	count     int
-	current   any
+	current   record
 	finished  bool
 	trailer   http.Header
 }
@@ -180,7 +195,7 @@ func (s *responseStream) close() {
 	if s.stop != nil {
 		s.timer.Stop()
 		s.stop()
-		s.res, s.reader, s.current = nil, nil, nil
+		s.res, s.reader, s.current = nil, nil, record{}
 		s.timer, s.interrupt, s.stop = nil, nil, nil
 	}
 }
@@ -198,7 +213,7 @@ func lookupStream(ctx context.Context, args stepport.Arguments, completed bool) 
 			return nil, errors.New("HTTP stream trailers require successful completion")
 		}
 	} else if stream.stop == nil {
-		return nil, errors.New("HTTP stream is closed")
+		return nil, diagnostic.Mark(diagnostic.Selection, errors.New("HTTP stream is closed"))
 	}
 	return stream, nil
 }
@@ -238,7 +253,7 @@ func compareStreamHeader(ctx context.Context, args stepport.Arguments, headers h
 
 // Pull exactly one record per step. No worker reads ahead while a caller
 // verifies a field, releases a gate or decides to cancel the subscription.
-func (s *responseStream) next(ctx context.Context, end bool) (record, error) {
+func (s *responseStream) next(ctx context.Context, end bool) error {
 	var item record
 	err := ctx.Err()
 	if err == nil && !end && s.count >= s.limits.records {
@@ -261,7 +276,7 @@ func (s *responseStream) next(ctx context.Context, end bool) (record, error) {
 		s.finished = true
 		s.trailer = s.res.Trailer.Clone()
 		s.close()
-		return record{}, nil
+		return nil
 	case err == io.EOF:
 		err = errors.New("unexpected end of stream")
 	case err == nil && end:
@@ -269,12 +284,12 @@ func (s *responseStream) next(ctx context.Context, end bool) (record, error) {
 	}
 	if err != nil {
 		s.close()
-		return record{}, fmt.Errorf("HTTP stream record %d: %w", s.count+1, err)
+		return fmt.Errorf("HTTP stream record %d: %w", s.count+1, err)
 	}
 	s.count++
-	s.current = item.value
+	s.current = item
 	s.timer.Reset(s.limits.idle)
-	return item, nil
+	return nil
 }
 
 func streamRecord(ctx context.Context, args stepport.Arguments) error {
@@ -285,18 +300,59 @@ func streamRecord(ctx context.Context, args stepport.Arguments) error {
 	if s.limits.format != "ndjson" {
 		return errors.New("expected an NDJSON stream")
 	}
-	_, err = s.next(ctx, false)
-	return err
+	return s.next(ctx, false)
 }
 
-func streamEvent(ctx context.Context, args stepport.Arguments) error {
+func lookupSSE(ctx context.Context, args stepport.Arguments) (*responseStream, error) {
 	s, err := lookupStream(ctx, args, false)
+	if err != nil {
+		return nil, err
+	}
+	if s.limits.format != "sse" {
+		return nil, diagnostic.Mark(diagnostic.Selection, errors.New("expected an SSE stream"))
+	}
+	return s, nil
+}
+
+func nextEvent(ctx context.Context, args stepport.Arguments) error {
+	s, err := lookupSSE(ctx, args)
 	if err != nil {
 		return err
 	}
-	if s.limits.format != "sse" {
-		return errors.New("expected an SSE stream")
+	return s.next(ctx, false)
+}
+
+func eventAttribute(field string) func(context.Context, stepport.Arguments) error {
+	return func(ctx context.Context, args stepport.Arguments) error {
+		s, err := lookupSSE(ctx, args)
+		if err != nil {
+			return err
+		}
+		if s.count == 0 {
+			return diagnostic.Mark(diagnostic.Selection, errors.New("read an SSE event first"))
+		}
+		sc, _ := stepport.FromContext(ctx)
+		want, err := sc.Interpolate(args.Values[1])
+		if err != nil {
+			return err
+		}
+		got := s.current.kind
+		if field == "ID" {
+			got = s.current.id
+		}
+		if got != want {
+			return diagnostic.Mark(diagnostic.Mismatch, fmt.Errorf("HTTP stream record %d: event %s mismatch", s.count, field))
+		}
+		return nil
 	}
+}
+
+func streamEvent(ctx context.Context, args stepport.Arguments) error {
+	s, err := lookupSSE(ctx, args)
+	if err != nil {
+		return err
+	}
+	// Resolve both expectations before consuming input, as in the original form.
 	sc, _ := stepport.FromContext(ctx)
 	kind, err := sc.Interpolate(args.Values[1])
 	if err != nil {
@@ -306,12 +362,11 @@ func streamEvent(ctx context.Context, args stepport.Arguments) error {
 	if err != nil {
 		return err
 	}
-	event, err := s.next(ctx, false)
-	if err != nil {
+	if err := s.next(ctx, false); err != nil {
 		return err
 	}
-	if event.kind != kind || event.id != id {
-		return fmt.Errorf("HTTP stream record %d: event type or ID mismatch", s.count)
+	if s.current.kind != kind || s.current.id != id {
+		return diagnostic.Mark(diagnostic.Mismatch, fmt.Errorf("HTTP stream record %d: event type or ID mismatch", s.count))
 	}
 	return nil
 }
@@ -322,10 +377,10 @@ func streamField(ctx context.Context, args stepport.Arguments) error {
 		return err
 	}
 	if s.count == 0 {
-		return errors.New("read an HTTP stream record first")
+		return diagnostic.Mark(diagnostic.Selection, errors.New("read an HTTP stream record first"))
 	}
 	path := args.Values[1]
-	values, err := stepport.JSONPath(s.current, path)
+	values, err := stepport.JSONPath(s.current.value, path)
 	if err != nil {
 		return fmt.Errorf("HTTP stream record %d: unsupported JSONPath", s.count)
 	}
@@ -352,6 +407,5 @@ func streamEnd(ctx context.Context, args stepport.Arguments) error {
 	if err != nil || n != s.count {
 		return fmt.Errorf("HTTP stream count mismatch: read %d records", s.count)
 	}
-	_, err = s.next(ctx, true)
-	return err
+	return s.next(ctx, true)
 }

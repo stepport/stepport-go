@@ -2,14 +2,64 @@ package httpclient
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
+
+func TestNamedStatusPreservesState(t *testing.T) {
+	var cases []struct {
+		Case, Name, Result string
+		Saved              map[string]int
+		Active             *int
+		Expected           int
+	}
+	data, err := os.ReadFile("../spec/http-results.json")
+	if err != nil || json.Unmarshal(data, &cases) != nil || len(cases) == 0 {
+		t.Fatal("invalid named status cases")
+	}
+	for _, tc := range cases {
+		t.Run(tc.Case, func(t *testing.T) {
+			s := &state{}
+			for name, code := range tc.Saved {
+				s.record(name, "GET", "", response{status: code})
+			}
+			s.last = response{}
+			if tc.Active != nil {
+				s.last = response{status: *tc.Active, body: []byte("active")}
+			}
+			s.requestName = "next"
+			s.pending.headers = map[string]string{"X-Trace": "pending"}
+			trial := &attempt{}
+			s.attempt = trial
+			ctx := context.WithValue(t.Context(), stateKey{}, s)
+			before := History(ctx)
+			err := namedStatus(ctx, stepport.Arguments{Values: []string{tc.Name, strconv.Itoa(tc.Expected)}})
+			if (err == nil) != (tc.Result == "pass") || err != nil && string(diagnostic.From(err).Category) != tc.Result {
+				t.Fatalf("expected %s, got %v", tc.Result, err)
+			}
+			if !slices.Equal(before, History(ctx)) || s.requestName != "next" || s.pending.headers["X-Trace"] != "pending" || s.attempt != trial {
+				t.Fatal("named check changed history, pending options or attempt")
+			}
+			if tc.Active == nil && s.last.status != 0 || tc.Active != nil && (s.last.status != *tc.Active || string(s.last.body) != "active") {
+				t.Fatal("named check changed the active response")
+			}
+			for name, code := range tc.Saved {
+				if s.named[name].status != code {
+					t.Fatal("named response changed")
+				}
+			}
+		})
+	}
+}
 
 func TestHistoryAndSelection(t *testing.T) {
 	s := &state{}

@@ -61,6 +61,7 @@ Feature: Inspect the request served by an inline HTTP mock
     Then the HTTP response status should be 201
     And the HTTP mock "probe" should have been called 2 times
     And the HTTP mock "probe" attempt 2 request body should be 67 bytes
+    # Both probes had tag=trial. Only the first had the ordered pair payment, trial.
     And I save header "X-Channel" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "capturedChannel"
     And I save field "$.amount" from HTTP mock "probe" request matching "requests/bank-probe.yaml" as "selectedAmount"
     And the HTTP response field "$.acceptedAmount" should equal "${selectedAmount}"

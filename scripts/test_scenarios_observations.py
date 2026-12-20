@@ -22,6 +22,8 @@ def evaluate(case, events, operation, args):
         traffic = [events[key] for key in ids if key not in before]
         mock = args[1] if operation in ("header", "field") else args[0]
         calls = [event for event in traffic if event["mock"] == mock]
+        if operation == "snapshot":
+            return verdict(len(calls) == args[1])
         if operation in ("exact", "minimum", "maximum"):
             # These vectors use whole seconds and a monotonic read clock in ms.
             target = args[2]

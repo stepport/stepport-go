@@ -99,7 +99,8 @@ empty scenario state.
 | Setup | A mock was enabled, a request was named and sent, or a stream was opened before a step uses it. A scenario key must exist before a step interpolates it. |
 | Limits | Examples include status codes from 100 to 599, attempt numbers starting at one, positive timeouts and the [download limits](http-downloads.md). |
 
-For an immediate mock count use `should not have been called` for zero
+Use [one numeric count](http-observations.md#counts) for all rows of an
+outline. The natural phrases still accept `should not have been called` for zero
 and `should have been called once` for one. The `times` form starts at two.
 These rules differ from [counts over a window](http-observations.md#windows).
 

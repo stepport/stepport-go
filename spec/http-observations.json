@@ -9,6 +9,7 @@
     "fixture": "httpmock.everyRequest",
     "header": "httpmock.saveHeaderMatching",
     "field": "httpmock.saveFieldMatching",
+    "snapshot": "httpmock.countExact",
     "exact": "httpmock.windowExact",
     "minimum": "httpmock.windowMinimum",
     "maximum": "httpmock.windowMaximum",
@@ -217,7 +218,22 @@
     {
       "name": "P14 late duplicate visible on the final read",
       "provider": "notification", "reads": [[0, ["notice"]], [2001, ["duplicate", "notice"]]],
-      "checks": [["exact", ["notify-customer", "2s", 1], "fail"], ["maximum", ["notify-customer", "2s", 1], "fail"]]
+      "checks": [["snapshot", ["notify-customer", 1], "pass"], ["exact", ["notify-customer", "2s", 1], "fail"], ["maximum", ["notify-customer", "2s", 1], "fail"]]
+    },
+    {
+      "name": "P14 snapshot after both calls",
+      "provider": "notification", "reads": [[0, ["notice", "duplicate"]]],
+      "checks": [["snapshot", ["notify-customer", 1], "fail"], ["snapshot", ["notify-customer", 2], "pass"]]
+    },
+    {
+      "name": "P15 no calls on the first read",
+      "provider": "notification", "reads": [[0, []], [2000, ["notice"]]],
+      "checks": [["snapshot", ["notify-customer", 0], "pass"], ["exact", ["notify-customer", "2s", 0], "fail"]]
+    },
+    {
+      "name": "P15 unavailable initial snapshot",
+      "provider": "notification", "reads": [[0, "error"], [50, []]],
+      "checks": [["snapshot", ["notify-customer", 0], "unavailable"]]
     },
     {
       "name": "P14 duplicate event ID in one snapshot",

@@ -45,6 +45,36 @@ trailers require one matching value. Cancellation cannot prove completion.
 StepPort also closes open streams during scenario cleanup after success or
 failure. The caller context and deadlines interrupt blocked reads.
 
+<a id="current"></a>
+## Inspect the current event
+
+Each named stream starts without a current record. The step
+`I read the next SSE event` waits for a complete event and stores its type, ID
+and JSON data together.
+Check `event type`, `event ID` and individual `field` values in any order, as
+often as needed. The type and ID checks compare exact strings after placeholder
+expansion. Use the same `field` step for NDJSON. Only SSE has event metadata.
+
+Reading another stream or sending a request leaves this record in place.
+Checks never read more bytes, send a request, change the selected HTTP response
+or reset the idle deadline. Reading the next event replaces this one.
+Ending or cancelling the stream discards it.
+
+The combined step in P50 still reads one event and checks both attributes.
+
+```gherkin
+Then HTTP stream "progress" should deliver event "payment" with ID "${customerId}-1"
+```
+
+To migrate, replace that line with these three steps from P49. Running both
+forms for the same event would try to read twice.
+
+```gherkin
+When I read the next SSE event from HTTP stream "progress"
+Then HTTP stream "progress" event type should equal "payment"
+And HTTP stream "progress" event ID should equal "${customerId}-1"
+```
+
 <a id="sse"></a>
 ## Follow and resume payment events
 
@@ -63,16 +93,24 @@ When I open HTTP stream "progress" to "GET /test/progress/${customerId}"
   | recordBytes | 256   |
   | records     | 3     |
 Then HTTP stream "progress" header "Content-Type" should equal "text/event-stream"
-And HTTP stream "progress" should deliver event "payment" with ID "${customerId}-1"
+When I read the next SSE event from HTTP stream "progress"
+Then HTTP stream "progress" event type should equal "payment"
+And HTTP stream "progress" event ID should equal "${customerId}-1"
 And HTTP stream "progress" field "$.status" should equal "PENDING"
 And HTTP stream "progress" field "$.label" should equal "café"
 And the HTTP mock "authorize-payment" should not have been called
 When I send an HTTP request to "PUT /test/progress/${customerId}"
 Then the HTTP response status should be 201
 And I save the HTTP response field "$.id" as "paymentId"
-And HTTP stream "progress" should deliver event "payment" with ID "${customerId}-2"
+And HTTP stream "progress" event ID should equal "${customerId}-1"
+And HTTP stream "progress" field "$.status" should equal "PENDING"
+When I read the next SSE event from HTTP stream "progress"
+Then HTTP stream "progress" event type should equal "payment"
+And HTTP stream "progress" event ID should equal "${customerId}-2"
 And HTTP stream "progress" field "$.status" should equal "PROCESSING"
-And HTTP stream "progress" should deliver event "payment" with ID "${customerId}-3"
+When I read the next SSE event from HTTP stream "progress"
+Then HTTP stream "progress" event type should equal "payment"
+And HTTP stream "progress" event ID should equal "${customerId}-3"
 And HTTP stream "progress" field "$.status" should equal "AUTHORIZED"
 And HTTP stream "progress" should end after 3 records
 ```
@@ -80,14 +118,17 @@ And HTTP stream "progress" should end after 3 records
 The SSE parser accepts UTF-8 split across reads, an initial BOM, LF, CRLF
 or CR, and several events in a single read. A blank line dispatches an event
 with data. The default type is `message`. The last ID persists until changed.
-Each expected type and ID is compared in sequence, so an unexpected duplicate
-or reordered ID fails. Consecutive data fields join with LF and must form one
-JSON value. Comment heartbeats do not produce records or extend deadlines.
-An incomplete final block is discarded. Transport interruptions still fail.
+Assert the expected ID at each position to detect duplicates, gaps or reordered
+events. The reader itself accepts repeated IDs. Consecutive data fields join
+with LF and must form one JSON value. Comment heartbeats do not produce records
+or extend deadlines. An incomplete final block is discarded. Asking for that
+event fails with an unexpected end of stream. Transport interruptions still fail.
 
-P50 disconnects after reading the first event and explicitly subscribes once
-more. The service resumes at the next ID. A retry field cannot trigger a
+P50 disconnects after checking the first ID and subscribes once more with
+that ID in `Last-Event-ID`. The service resumes at the next ID. A `retry` field cannot trigger a
 reconnection. Both scenarios verify a single authorisation in the journal.
+The [acceptance test](../../acceptance/streams_test.go) makes a separate GET
+with the terminal ID and expects 204.
 
 ```gherkin
 When I cancel HTTP stream "progress"
@@ -98,6 +139,20 @@ And I open HTTP stream "resumed" to "GET /test/progress/${customerId}"
   | name    | value |
   | format  | sse   |
   | records | 2     |
+Then the HTTP mock "authorize-payment" should not have been called
+When I send an HTTP request to "PUT /test/progress/${customerId}"
+Then the HTTP response status should be 201
+And I save the HTTP response field "$.id" as "paymentId"
+When I read the next SSE event from HTTP stream "resumed"
+Then HTTP stream "resumed" event ID should equal "${customerId}-2"
+And HTTP stream "resumed" event type should equal "payment"
+And HTTP stream "resumed" field "$.status" should equal "PROCESSING"
+When I read the next SSE event from HTTP stream "resumed"
+Then HTTP stream "resumed" event ID should equal "${customerId}-3"
+And HTTP stream "resumed" event type should equal "payment"
+And HTTP stream "resumed" field "$.status" should equal "AUTHORIZED"
+And HTTP stream "resumed" should end after 2 records
+And the HTTP mock "authorize-payment" should have been called once
 ```
 
 <a id="ndjson"></a>
@@ -118,6 +173,7 @@ Then HTTP stream "export" field "$.id" should equal "pay-1"
 And HTTP stream "export" field "$.label" should equal "café"
 When I send an HTTP request to "PUT /test/exports/${scope}"
 Then the HTTP response status should be 204
+And HTTP stream "export" field "$.id" should equal "pay-1"
 When I read the next NDJSON record from HTTP stream "export"
 Then HTTP stream "export" field "$.id" should equal "pay-2"
 And HTTP stream "export" field "$.status" should equal "DECLINED"
@@ -131,8 +187,10 @@ And HTTP stream "export" trailer "X-Record-Count" should equal "3"
 Empty lines are skipped. Each other line must contain one complete UTF-8
 JSON value. LF and CRLF are accepted, as is a valid final record without
 a newline. A bare CR, whitespace-only line, malformed JSON or truncated
-record fails. P52 cancels early and starts a filtered export. P53 uses a
-buffered response and [an exact CSV fixture](../../acceptance/fixtures/responses/export.txt)
+record fails. P52 keeps the first export open while reading a filtered one.
+It verifies that each stream still holds its own row and cancels only the
+unfinished export. P53 uses a buffered response and
+[an exact CSV fixture](../../acceptance/fixtures/responses/export.txt)
 with LF endings. P54 checks zero records and a zero trailer. See the
-[portable parser cases](../../spec/http-streams.json) and the
+[portable stream cases](../../spec/http-streams.json) and the
 [interrupted export check](../../acceptance/streams_test.go).

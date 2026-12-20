@@ -66,6 +66,45 @@ Check [headers, cookies and OpenAPI responses](http-semantics.md),
 [follow cursor pages](http-pages.md), [poll a report](http-reports.md)
 or [send concurrent requests](http-concurrency.md).
 
+<a id="selection"></a>
+## Know which response a step checks
+
+In [P71](../../acceptance/features/reports.feature), the POST named
+`submission` returns 202. Polling selects the final GET. These two
+checks run back to back without a new request.
+
+```gherkin
+Then the HTTP response status for "submission" should be 202
+And the HTTP response status should be 200
+```
+
+The first check looks up the exact name in this scenario. It leaves the
+active response, pending options, attempt and history untouched, even on a
+mismatch. A missing or still pending name fails with a selection error.
+To inspect a different property, use `I select the HTTP response for "submission"`
+first. That switches subsequent checks to the POST until another selection or send.
+[Capture a field or header](http-captures.md) to reuse one value without
+retaining a named response.
+
+| Operation | Pending options and name | Active ordinary response and other results |
+|---|---|---|
+| Set headers, query, cookies or a name | Prepare the next operation | Unchanged |
+| Send a buffered request, form or multipart body | Consume both | Select and record the completed response, including HTTP errors. Clear the previous attempt. |
+| Make an explicit attempt | Consume both | Keep the attempt outcome. A completed reply becomes active and enters history. A transport failure leaves no active response and reserves no name. |
+| Select by name or unique group status | Preserve both | Switch to the saved response and clear the attempt. No history entry. |
+| Check a named status | Preserve both | No change. Names are unambiguous even when two statuses match. |
+| [Read pages](http-pages.md) | Consume options, reject a name | Preserve the response, attempt and history. In P69 the creation still has status 201. |
+| [Poll a Location](http-reports.md) | Consume options and name, reject query overrides | On success select and record only the terminal GET and clear the attempt. The named submission remains available. |
+| [Send a concurrent group](http-concurrency.md) | Require no pending options or name | Record each named response in declaration order and select the last declared member. Replace the previous group and clear the attempt. |
+| [Download](http-downloads.md) | Consume options, reject a name | Clear the response and attempt. Replace the download measurements separately. No history entry. |
+| [Open a stream](http-streams.md#current) | Consume options, reject a pending request name | Clear the response and attempt. Track a separate cursor per stream name. No history entry. |
+| Advance or inspect a stream | Preserve both | Reading advances only that stream. Checking the current type, ID or field does not read or change the ordinary response. |
+
+Completed named responses stay selectable until the scenario ends. The latest
+completed group, download and other open streams survive ordinary sends.
+A new group or download replaces its own result. Each Examples row starts
+fresh. See the [portable selection cases](../../spec/http-results.json).
+
 <a id="response"></a>
 ## Inspect a response
 

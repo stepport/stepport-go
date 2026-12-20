@@ -69,6 +69,11 @@ func TestBinaryReceiptBytes(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = res.Body.Close() })
+		// The receipt header describes the whole decoded file, even for 206.
+		digest := res.Header.Values("X-Receipt-SHA256")
+		if len(digest) != 1 || digest[0] != fmt.Sprintf("%x", expected.Sum(nil)) {
+			t.Fatal("expected the independently generated full receipt digest")
+		}
 		if res.StatusCode != status || res.Header.Get("Content-Range") != contentRange ||
 			res.Header.Get("Content-Type") != "application/octet-stream" ||
 			res.Header.Get("Content-Disposition") != `attachment; filename="receipt.bin"` {
@@ -114,6 +119,9 @@ func TestBinaryReceiptBytes(t *testing.T) {
 Then the HTTP download "encoded" size should be %d bytes
 And the HTTP download "encoded" SHA-256 should equal "%x"`, count, count, encoded.Sum(nil)), "")
 	checkDownloadSteps(t, gzipHeaders+fmt.Sprintf(`When I download "GET /test/binary/receipt" within %d encoded and 2097152 decoded bytes`, count-1), fmt.Sprintf("exceeds %d encoded bytes", count-1))
+	checkDownloadSteps(t, gzipHeaders+`When I download "GET /test/binary/receipt" within 65536 encoded and 2097152 decoded bytes
+And I save the HTTP download header "X-Receipt-SHA256" as "receiptDigest"
+Then the HTTP download "encoded" SHA-256 should equal "${receiptDigest}"`, "encoded SHA-256 mismatch")
 }
 
 const gzipHeaders = `Given I set the HTTP request headers

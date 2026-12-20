@@ -168,6 +168,19 @@ def exercise(server, binary, example, source, env, *, author_tools):
                 "guided health feature did not validate")
         require(cli("run", str(feature), requests=1) == "Passed 1 scenario, 3 steps.\n",
                 "guided health feature did not pass")
+        # A released CLI may predate direct checks of a named response.
+        if "httpclient.namedStatus" in snippets:
+            for step in ("httpclient.namedStatus", "httpmock.countExact", "httpclient.downloadSaveHeader",
+                         "httpclient.nextEvent", "httpclient.eventType", "httpclient.eventID"):
+                require(step in guided and step in cli("steps", "--id", step, cwd=empty),
+                        "missing result operation")
+            feature.write_text('Feature: Check by name\n  Scenario: Health\n'
+                               '    Given I name the next HTTP request "probe"\n'
+                               '    When I send an HTTP request to "health"\n'
+                               '    Then the HTTP response status for "probe" should be 200\n'
+                               '    And the HTTP response status should be 200\n', encoding="utf-8")
+            require(cli("run", str(feature), requests=1) == "Passed 1 scenario, 4 steps.\n",
+                    "named status failed or repeated the request")
     require(not cli("run", "--tags", "@private-empty", code=1,
                     diagnostic="stepport run: no scenarios selected\n"), "unexpected selection output")
     require(not cli("run", "--tags", "@private-invalid,", code=2), "unexpected usage output")

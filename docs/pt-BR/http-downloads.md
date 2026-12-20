@@ -22,9 +22,17 @@ Given I set the HTTP request headers
 When I download "GET /test/binary/receipt" within 65536 encoded and 2097152 decoded bytes
 Then the HTTP download status should be 200
 And the HTTP download header "Content-Encoding" should equal "gzip"
+And I save the HTTP download header "X-Receipt-SHA256" as "receiptDigest"
+And the HTTP download "decoded" SHA-256 should equal "${receiptDigest}"
 And the HTTP download "decoded" size should be 2097152 bytes
 And the HTTP download "decoded" SHA-256 should equal "91d3beb88a9b2f778a6c44a1c53b63d3c79931845a9aef84b3fb414610bd1938"
 ```
+
+A primeira comparação confere os bytes decodificados com o resumo informado
+pelo servidor. A segunda usa uma constante calculada de forma independente.
+Se o servidor devolvesse o arquivo errado e um cabeçalho coerente com esse
+arquivo, a primeira verificação passaria. Os bytes gzip têm um resumo
+`encoded` próprio.
 
 Use um endpoint GET ou um destino direto e as [opções de requisição](http-client.md#options)
 habituais. O download consome essas opções, rejeita um nome de requisição
@@ -49,8 +57,10 @@ e a [semântica de tamanho do corpo](http-measurements.md#client).
   os bytes efetivamente lidos e verifica a integridade do gzip até o fim.
   Excesso, leitura interrompida, cancelamento ou corrupção do gzip encerram
   a leitura sem deixar resultados parciais. As mensagens de falha omitem o corpo.
-- Informe 64 dígitos hexadecimais para o SHA-256, em maiúsculas ou minúsculas.
-  A verificação de um cabeçalho exige um único valor e permite interpolação.
+- O valor esperado de SHA-256 deve ter 64 dígitos hexadecimais após a
+  interpolação, em maiúsculas ou minúsculas. A [captura de um cabeçalho](http-captures.md#headers)
+  exige um único valor e o salva como texto. A captura não envia requisições,
+  não guarda o corpo e preserva a seleção da resposta em memória.
 
 P58 deixa a negociação a cargo do transporte Go. Se ele descomprimir o corpo,
 removerá os metadados de codificação. O tamanho e o resumo da representação
@@ -76,14 +86,27 @@ cobrem zero bytes, dados fora de UTF-8, codificações inválidas e excesso de b
 P56 usa dois intervalos sem sobreposição. A versão fixada do serviço envia
 os bytes do intervalo sem compressão mesmo quando o cliente pede gzip.
 Verifique o status, o `Content-Range` e o resumo de cada resposta separadamente.
+Nas duas respostas, `X-Receipt-SHA256` identifica o recibo completo decodificado.
+Salve esse valor da primeira resposta 206 e compare com o cabeçalho da segunda.
+Cada parte tem seu próprio resumo do corpo.
 
 ```gherkin
+Given I set the HTTP request headers
+  | name            | value           |
+  | Accept-Encoding | gzip            |
+  | Range           | bytes=0-1048574 |
+When I download "GET /test/binary/receipt" within 1048575 encoded and 1048575 decoded bytes
+Then the HTTP download status should be 206
+And the HTTP download header "Content-Range" should equal "bytes 0-1048574/2097152"
+And I save the HTTP download header "X-Receipt-SHA256" as "receiptDigest"
+And the HTTP download "decoded" SHA-256 should equal "d8222d77ac43a9391cb348ce3a3bb3c0221a4a666e907b5bc77de56a41f37848"
 Given I set the HTTP request headers
   | name  | value          |
   | Range | bytes=1048575- |
 When I download "GET /test/binary/receipt" within 1048577 decoded bytes
 Then the HTTP download status should be 206
 And the HTTP download header "Content-Range" should equal "bytes 1048575-2097151/2097152"
+And the HTTP download header "X-Receipt-SHA256" should equal "${receiptDigest}"
 And the HTTP download "decoded" SHA-256 should equal "cf478bc4aee081811ebd7e762a01c8c17331e70ebed5215bbfe482d5cb0d0612"
 ```
 

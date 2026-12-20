@@ -101,7 +101,8 @@ próprio Background e o estado do cenário vazio.
 | Preparação | O cenário ativou o mock, nomeou e enviou a requisição ou abriu o stream antes do step que o utiliza. Uma chave do cenário deve existir antes da interpolação. |
 | Limites | Alguns exemplos são os códigos de status de 100 a 599, tentativas numeradas a partir de um, timeouts positivos e os [limites de download](http-downloads.md). |
 
-Para uma contagem imediata de chamadas ao mock, use `should not have been called`
+Use [uma contagem numérica](http-observations.md#counts) em todas as linhas do
+Scenario Outline. As formas por extenso continuam aceitando `should not have been called`
 para zero e `should have been called once` para uma. A forma com `times`
 começa em duas. As [contagens durante uma janela](http-observations.md#windows)
 seguem regras próprias.

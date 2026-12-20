@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -36,11 +37,42 @@ func TestHTTPStreams(t *testing.T) {
 				}
 				observed.checkCalls(t, tag)
 				checkStoredPayment(t, tag, observed.payment, observed.customer)
+				if tag == "@P50" {
+					// Ask the service independently whether the last asserted
+					// ID is terminal. No further authorisation or stream is needed.
+					res := getStream(t, "/test/progress/"+url.PathEscape(observed.customer), observed.customer+"-3")
+					defer func() { _ = res.Body.Close() }()
+					if res.StatusCode != http.StatusNoContent {
+						t.Errorf("expected 204 when resuming after the terminal payment event, got %d", res.StatusCode)
+					}
+				}
 			} else if len(observed.calls[0])+len(observed.calls[1]) != 0 {
 				t.Error("export made an outgoing dependency call")
 			}
 		})
 	}
+}
+
+func getStream(t *testing.T, path, lastID string) *http.Response {
+	t.Helper()
+	client := http.Client{
+		Timeout:       5 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, os.Getenv("APP_URL")+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("PLAYGROUND_TOKEN"))
+	req.Header.Set("X-Correlation-ID", "check-stream")
+	if lastID != "" {
+		req.Header.Set("Last-Event-ID", lastID)
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
 }
 
 func TestInterruptedExport(t *testing.T) {
@@ -71,18 +103,7 @@ func TestInterruptedExport(t *testing.T) {
 
 	// Read a fresh export independently, checking IDs generated from the
 	// one-based sequence and the count advertised only after EOF.
-	client := http.Client{Timeout: 5 * time.Second}
-	path := os.Getenv("APP_URL") + "/test/exports/" + rand.Text() + "?format=ndjson"
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Authorization", "Bearer "+os.Getenv("PLAYGROUND_TOKEN"))
-	req.Header.Set("X-Correlation-ID", "check-export")
-	res, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	res := getStream(t, "/test/exports/"+rand.Text()+"?format=ndjson", "")
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != 200 || res.Trailer.Get("X-Record-Count") != "" {
 		t.Fatal("unexpected export headers")

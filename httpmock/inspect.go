@@ -42,6 +42,16 @@ func registerChecks(r *stepport.Registry) {
 		Usage: "Require zero calls since activation through the end of the observation window.", Example: `the HTTP mock "notify-customer" should receive no calls for "2s"`,
 	}, noCallsFor)
 	r.Step(stepport.Step{
+		ID: "httpmock.countExact", Pattern: "the HTTP mock {string} call count should equal {int}",
+		Usage: "Check the current call count once, including zero and one.", Example: `the HTTP mock "authorize-payment" call count should equal 1`,
+	}, func(ctx context.Context, args stepport.Arguments) error {
+		n, err := strconv.Atoi(args.Values[1])
+		if err != nil || n < 0 {
+			return errors.New("HTTP mock call count out of range")
+		}
+		return checkCount(ctx, args, n)
+	})
+	r.Step(stepport.Step{
 		ID: "httpmock.count", Pattern: "the HTTP mock {string} should have been called {int} times",
 		Usage: "Check the exact number of requests served by the active mock.", Example: `the HTTP mock "customer-recovers" should have been called 2 times`,
 	}, func(ctx context.Context, args stepport.Arguments) error {

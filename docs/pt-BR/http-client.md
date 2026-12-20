@@ -68,6 +68,46 @@ Confira [cabeçalhos, cookies e respostas OpenAPI](http-semantics.md),
 [percorra páginas](http-pages.md), [acompanhe um relatório](http-reports.md)
 ou [envie requisições concorrentes](http-concurrency.md).
 
+<a id="selection"></a>
+## Saiba qual resposta o step verifica
+
+Em [P71](../../acceptance/features/reports.feature), o POST chamado
+`submission` retorna 202. O polling seleciona o GET final. Estas duas
+verificações ocorrem em sequência sem uma nova requisição.
+
+```gherkin
+Then the HTTP response status for "submission" should be 202
+And the HTTP response status should be 200
+```
+
+A primeira verificação procura o nome exato no cenário. Preserva a resposta
+ativa, as opções pendentes, a tentativa e o histórico, mesmo quando o status
+diverge. Um nome ausente ou ainda pendente gera erro de seleção. Para conferir
+outra propriedade, use antes `I select the HTTP response for "submission"`.
+Isso direciona as verificações seguintes ao POST até outra seleção ou envio.
+[Capture um campo ou cabeçalho](http-captures.md) para reutilizar um valor
+sem guardar uma resposta nomeada.
+
+| Operação | Opções e nome pendentes | Resposta comum ativa e outros resultados |
+|---|---|---|
+| Definir cabeçalhos, parâmetros de consulta, cookies ou nome | Prepara a próxima operação | Sem mudança |
+| Enviar uma requisição com resposta em memória, formulário ou multipart | Consome ambos | Seleciona e registra a resposta completa, inclusive erros HTTP. Limpa a tentativa anterior. |
+| Fazer uma tentativa explícita | Consome ambos | Guarda o desfecho da tentativa. Uma resposta completa fica ativa e entra no histórico. Uma falha de transporte deixa o cenário sem resposta ativa e libera o nome. |
+| Selecionar por nome ou status único do grupo | Preserva ambos | Ativa a resposta salva e limpa a tentativa. Sem registro adicional no histórico. |
+| Conferir o status por nome | Preserva ambos | Sem mudança. Os nomes distinguem duas respostas de mesmo status. |
+| [Ler páginas](http-pages.md) | Consome as opções e rejeita um nome | Preserva a resposta, a tentativa e o histórico. Em P69, a criação continua com status 201. |
+| [Consultar uma Location](http-reports.md) | Consome opções e nome e rejeita alterações na consulta | Em caso de sucesso, seleciona e registra apenas o GET terminal e limpa a tentativa. O envio nomeado permanece disponível. |
+| [Enviar um grupo concorrente](http-concurrency.md) | Exige que opções e nome estejam livres | Registra cada resposta nomeada na ordem de declaração e seleciona a última declarada. Substitui o grupo anterior e limpa a tentativa. |
+| [Fazer download](http-downloads.md) | Consome as opções e rejeita um nome | Limpa a resposta e a tentativa. Substitui as medições do download em separado. Sem registro no histórico. |
+| [Abrir um stream](http-streams.md#current) | Consome as opções e rejeita nome de requisição pendente | Limpa a resposta e a tentativa. Mantém uma posição por nome de stream. Sem registro no histórico. |
+| Avançar ou inspecionar um stream | Preserva ambos | A leitura avança apenas nesse stream. Conferir tipo, ID ou campo do evento atual preserva a posição e a resposta comum. |
+
+Respostas nomeadas completas continuam disponíveis até o fim do cenário.
+O último grupo concluído, o download e outros streams abertos sobrevivem a
+envios comuns. Um novo grupo ou download substitui seu próprio resultado.
+Cada linha de Examples começa com estado novo. Consulte os
+[casos portáveis de seleção](../../spec/http-results.json).
+
 <a id="response"></a>
 ## Inspecione uma resposta
 

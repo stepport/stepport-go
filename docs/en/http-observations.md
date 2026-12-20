@@ -161,6 +161,58 @@ customer lookup open, checks that the bank received no calls, then releases
 the lookup and requires one authorisation. An injected early call verifies
 the detector. The test observes arrival at the bank.
 
+<a id="counts"></a>
+## Choose a count and a comparison
+
+Build the [current CLI](steps.md#cli) for the numeric form. One journal
+read counts calls to the enabled mock since activation. In P69 the bank
+has received one call when the test checks it.
+
+```gherkin
+Then the HTTP mock "authorize-payment" call count should equal 1
+```
+
+Use `call count should equal <calls>` in a Scenario Outline for any
+nonnegative integer. The existing forms are still valid. Use
+`should not have been called` for zero, `should have been called once` for
+one and `should have been called 2 times` for two or more with the right
+number. A failed journal read makes the immediate check fail.
+
+Run the [three rows](../../examples/payments/counts.feature) from the repository
+root with the [isolated stack and four environment variables](run.md#payment).
+Use the ordinary payment configuration with notifications disabled.
+
+```sh
+cd acceptance
+stepport check --strict ../examples/payments/counts.feature
+stepport run ../examples/payments/counts.feature
+```
+
+Expect 3 scenarios and 18 steps. A zero amount produces 400 before any
+customer lookup. A valid payment needs one lookup. A transient 503 followed
+by recovery needs two. Each row uses fresh mocks and its own customer ID.
+
+| Measurement | Exact | Inclusive lower and upper bounds | Unit and scope |
+|---|---|---|---|
+| Immediate call count | `should equal` | — | Calls on one mock, one read |
+| [Window count](#windows) | `should equal` | `at least`, `at most` | Calls since activation through the decision |
+| Buffered response or captured request body | `should be` | `at least`, `at most` | Bytes read by the client or captured on one attempt |
+| Download | `should be` | Use `within` for a transfer limit | Encoded or decoded bytes |
+| Response or attempt elapsed time | — | `within` sets a positive upper bound | Client duration through completion or attempt outcome |
+| Response phase | — | `at least`, `at most` | Client milestone from start, or body read duration |
+| Service time or retry spacing | — | `at least`, `at most` | Whole milliseconds on the provider clock |
+
+Bounds accept equality. Use a quoted duration such as `"250ms"`. A
+[phase measurement](http-measurements.md#client) may be unavailable, for
+example the first body byte on an empty response. Measure
+[retry spacing](http-measurements.md#provider) between consecutive starts,
+beginning with attempt two. A missing sample cannot establish a zero.
+
+For delivery by a deadline, use [arrival](http-mock.md#waiting). For
+silence, observe the entire interval. A second window gets its own deadline
+and still counts from activation. Keep the action outside every observation.
+Use a provider check to catch calls to other routes.
+
 <a id="windows"></a>
 ## Count over a whole window
 

@@ -63,6 +63,26 @@ func TestFailureCoordinates(t *testing.T) {
 	}
 }
 
+func TestNamedStatusDetails(t *testing.T) {
+	calls := serveHealth(t, http.StatusServiceUnavailable)
+	path := filepath.Join(t.TempDir(), "named.feature")
+	const request = `Feature: Status
+  Scenario: Check a name
+    Given I name the next HTTP request "private-name"
+    When I send an HTTP request to "health"
+`
+	writeFile(t, path, request+"    Then the HTTP response status for \"private-other\" should be 503\n")
+	missing := readFailure(t, "junit", path)
+	if missing["category"] != "selection" || missing["actual"] != nil || calls.Load() != 1 {
+		t.Fatal("missing name fell back to the active status or resent the request")
+	}
+	writeFile(t, path, request+"    Then the HTTP response status for \"private-name\" should be 201\n")
+	mismatch := readFailure(t, "text", path)
+	if mismatch["category"] != "mismatch" || mismatch["expected"] != float64(201) || mismatch["actual"] != float64(503) || calls.Load() != 2 {
+		t.Fatal("incorrect status evidence or unexpected request")
+	}
+}
+
 func TestFailureCategories(t *testing.T) {
 	clearOverrides(t)
 	t.Chdir(t.TempDir())

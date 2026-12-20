@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -80,6 +81,15 @@ func TestWaitSteps(t *testing.T) {
 		{"quiet", negative, []int{0, 0, 0, 0}, "", 120 * time.Millisecond},
 		{"unproven silence", negative, []int{0, -1}, "temporary journal read failure", 50 * time.Millisecond},
 		{"no retry for snapshot", `should not have been called`, []int{-1}, "temporary journal read failure", 0},
+		{"numeric zero", "call count should equal 0", []int{0}, "", 0},
+		{"numeric one", "call count should equal 1", []int{1}, "", 0},
+		{"numeric multiple", "call count should equal 3", []int{3}, "", 0},
+		{"numeric mismatch", "call count should equal 1", []int{2}, "expected 1 call, got 2", 0},
+		{"numeric unavailable", "call count should equal 0", []int{-1}, "temporary journal read failure", 0},
+		{"numeric overflow", "call count should equal 18446744073709551616", nil, "call count out of range", 0},
+		{"plural zero", "should have been called 0 times", nil, "use once", 0},
+		{"plural one", "should have been called 1 times", nil, "use once", 0},
+		{"plural multiple", "should have been called 2 times", []int{2}, "", 0},
 		{"invalid duration", `should receive a call within "${env.BAD_WAIT}"`, nil, "positive HTTP mock wait duration", 0},
 		{"negative window", `should receive no calls for "-1s"`, nil, "positive HTTP mock wait duration", 0},
 		{"zero window", `should receive no calls for "0s"`, nil, "positive HTTP mock wait duration", 0},
@@ -136,6 +146,31 @@ func TestWaitSteps(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestConsecutiveObservations(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		var reads []time.Duration
+		read := func(context.Context) ([]recordedRequest, error) {
+			elapsed := time.Since(start)
+			reads = append(reads, elapsed)
+			calls := []recordedRequest{{ID: "first"}}
+			if elapsed >= 75*time.Millisecond {
+				calls = append(calls, recordedRequest{ID: "duplicate"})
+			}
+			return calls, nil
+		}
+		// The snapshot and arrival pass. Each exact check gets a fresh
+		// deadline, and only the second window can see the late duplicate.
+		runWaitStep(t, t.Context(), read, `call count should equal 1
+    And the HTTP mock "notify" should receive a call within "1s"
+    And the HTTP mock "notify" call count over "40ms" should equal 1
+    And the HTTP mock "notify" call count over "40ms" should equal 1`, "exactly 1, got 2")
+		if !slices.Equal(reads, []time.Duration{0, 0, 0, 40 * time.Millisecond, 40 * time.Millisecond, 80 * time.Millisecond}) {
+			t.Fatalf("unexpected journal read schedule %v", reads)
+		}
+	})
 }
 
 func TestWaitInterruptsJournal(t *testing.T) {

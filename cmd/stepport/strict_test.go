@@ -45,7 +45,8 @@ func TestStrictOfflineCorpus(t *testing.T) {
 		}
 	})
 	t.Chdir("../../acceptance")
-	strictRun(t, 0, "Checked 68 scenarios, 823 steps.", "check", "--strict", "--tags", "~@expected-failure && ~@needs-notifications")
+	strictRun(t, 0, "Checked 68 scenarios, 850 steps.", "check", "--strict", "--tags", "~@expected-failure && ~@needs-notifications")
+	strictRun(t, 0, "Checked 3 scenarios, 18 steps.", "check", "--strict", "../examples/payments/counts.feature")
 	strictRun(t, 0, "Checked 4 scenarios, 66 steps.", "check", "--strict", "--config", "notifications.yaml", "--tags", "@needs-notifications")
 	strictRun(t, 0, "Checked 3 scenarios, 11 steps.", "check", "--tags", "@P25,@P26,@P27")
 	strictRun(t, 1, "diagnostics.feature:6: httpclient.sendFile: cannot read", "check", "--strict", "--tags", "@P25")
@@ -182,6 +183,10 @@ func TestStrictLiteralLimitsAndReferences(t *testing.T) {
 	for _, tc := range []struct{ step, want string }{
 		{`the HTTP mock "probe" should have been called 0 times`, "should not have been called"},
 		{`the HTTP mock "probe" should have been called 1 times`, "should have been called once"},
+		{`the HTTP mock "probe" call count should equal 18446744073709551616`, "out of range"},
+		{`the HTTP response status for "PRIVATE" should be 200`, "before checking its status by name"},
+		{`the HTTP response status for "PRIVATE" should be 600`, "100 to 599"},
+		{`I save the HTTP download header "X" as "PRIVATE"`, "complete a download"},
 		{`the HTTP mock "probe" should have been called 2 times`, "enable the HTTP mock"},
 		{`the HTTP mock "PRIVATE" is enabled`, "unknown HTTP mock"},
 		{`the HTTP mock "missing" is enabled`, "cannot read"},
@@ -255,6 +260,39 @@ func TestStrictIndirectFiles(t *testing.T) {
 	} {
 		writeFile(t, "input.feature", "Feature: PRIVATE\n  Scenario: PRIVATE\n    "+step+"\n")
 		strictRun(t, 1, "cannot read", "check", "--strict", "input.feature")
+	}
+}
+
+func TestStrictResultSelection(t *testing.T) {
+	strictProject(t)
+	const setup = `Feature: Selection
+  Scenario: Keep results separate
+    Given I name the next HTTP request "saved"
+    When I send an HTTP request to "health"
+    And I download "health" within 128 decoded bytes
+    Then I save the HTTP download header "X-Digest" as "digest"
+    And the HTTP download "decoded" SHA-256 should equal "${digest}"
+    And the HTTP response status for "saved" should be 200
+`
+	const open = `    When I open HTTP stream "events" to "health"
+      | name   | value |
+      | format | sse   |
+`
+	const read = "    When I read the next SSE event from HTTP stream \"events\"\n"
+	const check = "    Then HTTP stream \"events\" event ID should equal \"first\"\n"
+	for _, tc := range []struct {
+		steps string
+		code  int
+		want  string
+	}{
+		{"    Then the HTTP response status should be 200\n", 1, "send a request or select"},
+		{open + check, 1, "read an SSE event"},
+		{open + read + check + check, 0, "Checked 1 scenario, 10 steps."},
+		{strings.Replace(open, "sse", "ndjson", 1) + read, 1, "next NDJSON record"},
+		{open + read + "    When I cancel HTTP stream \"events\"\n" + check, 1, "open the named"},
+	} {
+		writeFile(t, "input.feature", setup+tc.steps)
+		strictRun(t, tc.code, tc.want, "check", "--strict", "input.feature")
 	}
 }
 

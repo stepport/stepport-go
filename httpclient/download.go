@@ -39,6 +39,11 @@ func (c client) registerDownloads(r *stepport.Registry) {
 		Example: `the HTTP download header "Content-Type" should equal "application/octet-stream"`,
 	}, checkDownloadHeader)
 	r.Step(stepport.Step{
+		ID: "httpclient.downloadSaveHeader", Pattern: "I save the HTTP download header {string} as {string}",
+		Usage:   "Save the only value of a header from the latest completed download in scenario state.",
+		Example: `I save the HTTP download header "X-Receipt-SHA256" as "receiptDigest"`,
+	}, saveDownloadHeader)
+	r.Step(stepport.Step{
 		ID: "httpclient.downloadSize", Pattern: "the HTTP download {string} size should be {int} bytes",
 		Usage:   "Compare the encoded or decoded size of the latest completed download.",
 		Example: `the HTTP download "decoded" size should be 2097152 bytes`,
@@ -209,16 +214,36 @@ func checkDownloadStatus(ctx context.Context, args stepport.Arguments) error {
 	return nil
 }
 
-func checkDownloadHeader(ctx context.Context, args stepport.Arguments) error {
+func downloadHeaderValues(ctx context.Context, args stepport.Arguments) ([]string, error) {
 	d, err := lastDownload(ctx, args)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	key := args.Values[0]
 	if !httpconfig.Token(key) {
-		return errors.New("invalid HTTP download header name")
+		return nil, errors.New("invalid HTTP download header name")
 	}
-	return checkHeaderValue(ctx, args, "download header", d.header.Values(key))
+	return d.header.Values(key), nil
+}
+
+func checkDownloadHeader(ctx context.Context, args stepport.Arguments) error {
+	values, err := downloadHeaderValues(ctx, args)
+	if err != nil {
+		return err
+	}
+	return checkHeaderValue(ctx, args, "download header", values)
+}
+
+func saveDownloadHeader(ctx context.Context, args stepport.Arguments) error {
+	values, err := downloadHeaderValues(ctx, args)
+	if err != nil {
+		return err
+	}
+	if len(values) != 1 {
+		return diagnostic.Mark(diagnostic.Selection, fmt.Errorf("expected one HTTP download header value, got %d", len(values)))
+	}
+	sc, _ := stepport.FromContext(ctx)
+	return sc.Set(args.Values[1], values[0])
 }
 
 func downloadMeasurement(ctx context.Context, args stepport.Arguments) (*downloadStats, error) {
@@ -259,7 +284,11 @@ func checkDownloadDigest(ctx context.Context, args stepport.Arguments) error {
 	if err != nil {
 		return err
 	}
-	want := args.Values[1]
+	sc, _ := stepport.FromContext(ctx)
+	want, err := sc.Interpolate(args.Values[1])
+	if err != nil {
+		return err
+	}
 	if len(want) != sha256.Size*2 {
 		return errors.New("expected a 64-digit hexadecimal SHA-256 digest")
 	}
