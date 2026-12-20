@@ -19,7 +19,7 @@ instante de expiração no Redis após cada requisição. Os
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/385571a92863ef2d217304f4593993c0fc016696),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/32356f1fb97abb5fa043a48d43616f5cdcfe7830),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Para P14, P15, P39 e P42, adiciona uma terceira instância
 e recria o Playground com notificações ativadas. Usa portas locais temporárias
@@ -129,7 +129,7 @@ Consulte o [guia de mocks](http-mock.md) para roteamento, inspeção e isolament
 ## Verifique as notificações
 
 Para serviços externos, termine primeiro a execução acima. Inicie o Playground
-com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/385571a92863ef2d217304f4593993c0fc016696/docs/pt-BR/index.md#notifications).
+com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/docs/pt-BR/index.md#notifications).
 Mantenha as demais variáveis de ambiente e atualize as portas que mudaram.
 Execute apenas os [testes de notificação](../../acceptance/notifications_test.go)
 com [notifications.yaml](../../acceptance/notifications.yaml).
