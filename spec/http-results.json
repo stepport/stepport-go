@@ -1,0 +1,10 @@
+[
+  {"case":"P69 creation survives page reads","saved":{"creation":201},"active":201,"name":"creation","expected":201,"result":"pass"},
+  {"case":"P71 check submission while polling result is active","saved":{"submission":202},"active":200,"name":"submission","expected":202,"result":"pass"},
+  {"case":"group member differs from active result","saved":{"left":201,"right":409},"active":409,"name":"left","expected":201,"result":"pass"},
+  {"case":"wrong named status despite matching active status","saved":{"left":201,"right":409},"active":409,"name":"left","expected":409,"result":"mismatch"},
+  {"case":"two names with the same status","saved":{"first":201,"second":201},"active":201,"name":"first","expected":201,"result":"pass"},
+  {"case":"unknown name despite matching active status","saved":{"creation":201},"active":201,"name":"missing","expected":201,"result":"selection"},
+  {"case":"no active response after opening a stream","saved":{"prepared":201},"active":null,"name":"prepared","expected":201,"result":"pass"},
+  {"case":"pending name has no result","saved":{},"active":null,"name":"next","expected":200,"result":"selection"}
+]

@@ -18,16 +18,24 @@ Feature: Observe payments before a streamed response ends
       | recordBytes | 256   |
       | records     | 3     |
     Then HTTP stream "progress" header "Content-Type" should equal "text/event-stream"
-    And HTTP stream "progress" should deliver event "payment" with ID "${customerId}-1"
+    When I read the next SSE event from HTTP stream "progress"
+    Then HTTP stream "progress" event type should equal "payment"
+    And HTTP stream "progress" event ID should equal "${customerId}-1"
     And HTTP stream "progress" field "$.status" should equal "PENDING"
     And HTTP stream "progress" field "$.label" should equal "café"
     And the HTTP mock "authorize-payment" should not have been called
     When I send an HTTP request to "PUT /test/progress/${customerId}"
     Then the HTTP response status should be 201
     And I save the HTTP response field "$.id" as "paymentId"
-    And HTTP stream "progress" should deliver event "payment" with ID "${customerId}-2"
+    And HTTP stream "progress" event ID should equal "${customerId}-1"
+    And HTTP stream "progress" field "$.status" should equal "PENDING"
+    When I read the next SSE event from HTTP stream "progress"
+    Then HTTP stream "progress" event type should equal "payment"
+    And HTTP stream "progress" event ID should equal "${customerId}-2"
     And HTTP stream "progress" field "$.status" should equal "PROCESSING"
-    And HTTP stream "progress" should deliver event "payment" with ID "${customerId}-3"
+    When I read the next SSE event from HTTP stream "progress"
+    Then HTTP stream "progress" event type should equal "payment"
+    And HTTP stream "progress" event ID should equal "${customerId}-3"
     And HTTP stream "progress" field "$.status" should equal "AUTHORIZED"
     And HTTP stream "progress" should end after 3 records
     And the HTTP mock "authorize-payment" should have been called once
@@ -46,6 +54,7 @@ Feature: Observe payments before a streamed response ends
       | format | sse   |
     Then HTTP stream "progress" should deliver event "payment" with ID "${customerId}-1"
     And HTTP stream "progress" field "$.status" should equal "PENDING"
+    And HTTP stream "progress" event ID should equal "${customerId}-1"
     When I cancel HTTP stream "progress"
     And I set the HTTP request headers
       | name          | value           |
@@ -58,9 +67,13 @@ Feature: Observe payments before a streamed response ends
     When I send an HTTP request to "PUT /test/progress/${customerId}"
     Then the HTTP response status should be 201
     And I save the HTTP response field "$.id" as "paymentId"
-    And HTTP stream "resumed" should deliver event "payment" with ID "${customerId}-2"
+    When I read the next SSE event from HTTP stream "resumed"
+    Then HTTP stream "resumed" event ID should equal "${customerId}-2"
+    And HTTP stream "resumed" event type should equal "payment"
     And HTTP stream "resumed" field "$.status" should equal "PROCESSING"
-    And HTTP stream "resumed" should deliver event "payment" with ID "${customerId}-3"
+    When I read the next SSE event from HTTP stream "resumed"
+    Then HTTP stream "resumed" event ID should equal "${customerId}-3"
+    And HTTP stream "resumed" event type should equal "payment"
     And HTTP stream "resumed" field "$.status" should equal "AUTHORIZED"
     And HTTP stream "resumed" should end after 2 records
     And the HTTP mock "authorize-payment" should have been called once
@@ -79,6 +92,7 @@ Feature: Observe payments before a streamed response ends
     And HTTP stream "export" field "$.label" should equal "café"
     When I send an HTTP request to "PUT /test/exports/${scope}"
     Then the HTTP response status should be 204
+    And HTTP stream "export" field "$.id" should equal "pay-1"
     When I read the next NDJSON record from HTTP stream "export"
     Then HTTP stream "export" field "$.id" should equal "pay-2"
     And HTTP stream "export" field "$.status" should equal "DECLINED"
@@ -89,20 +103,22 @@ Feature: Observe payments before a streamed response ends
     And HTTP stream "export" trailer "X-Record-Count" should equal "3"
 
   @P52 @needs-transport
-  Scenario: Cancel an unfinished export and read a filtered one
+  Scenario: Interleave two exports and cancel only the unfinished one
     Given I generate a UUID as "scope"
     When I open HTTP stream "partial" to "GET /test/exports/${scope}?format=ndjson&gate=true"
       | name   | value  |
       | format | ndjson |
     And I read the next NDJSON record from HTTP stream "partial"
     Then HTTP stream "partial" field "$.id" should equal "pay-1"
-    When I cancel HTTP stream "partial"
-    And I open HTTP stream "filtered" to "GET /test/exports/${scope}?format=ndjson&status=AUTHORIZED"
+    When I open HTTP stream "filtered" to "GET /test/exports/${scope}?format=ndjson&status=AUTHORIZED"
       | name   | value  |
       | format | ndjson |
     And I read the next NDJSON record from HTTP stream "filtered"
     Then HTTP stream "filtered" field "$.id" should equal "pay-1"
     When I read the next NDJSON record from HTTP stream "filtered"
+    Then HTTP stream "filtered" field "$.id" should equal "pay-3"
+    And HTTP stream "partial" field "$.id" should equal "pay-1"
+    When I cancel HTTP stream "partial"
     Then HTTP stream "filtered" field "$.id" should equal "pay-3"
     And HTTP stream "filtered" should end after 2 records
     And HTTP stream "filtered" trailer "X-Record-Count" should equal "2"

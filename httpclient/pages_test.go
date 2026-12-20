@@ -147,6 +147,43 @@ func TestHTTPPages(t *testing.T) {
 	}
 }
 
+func TestPageReadAndNamedStatus(t *testing.T) {
+	var calls atomic.Int32
+	svc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := calls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case n == 1 && r.Method == "POST" && r.URL.Path == "/payments":
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"a"}`)
+		case n == 2 && r.Method == "GET" && r.URL.Path == "/payments":
+			_, _ = io.WriteString(w, `{"items":[{"id":"a"}],"nextCursor":""}`)
+		case n == 3 && r.Method == "GET" && r.URL.Path == "/next" && r.Header.Get("X-Next") == "yes":
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Error("unexpected request or lost pending header")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer svc.Close()
+	runObservation(t, t.Context(), svc.URL, `Given I name the next HTTP request "creation"
+When I send an HTTP request to "POST /payments"
+Then I check HTTP pages from "GET /payments" against "plan.json" within "2s"
+Given I name the next HTTP request "next"
+And I set the HTTP request headers
+  | name   | value |
+  | X-Next | yes   |
+Then the HTTP response status for "creation" should be 201
+And the HTTP response status should be 201
+When I send an HTTP request to "GET /next"
+Then the HTTP response status for "next" should be 204
+And the HTTP response status for "creation" should be 201
+And the HTTP response status should be 204`, "", []byte(`{"ids":["a"],"pageCount":1}`))
+	if calls.Load() != 3 {
+		t.Fatalf("expected three requests, got %d", calls.Load())
+	}
+}
+
 func TestHTTPPageCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -230,6 +267,8 @@ When I send an HTTP request to "POST /v1/submit"
 Then I poll the HTTP Location until "$.status" changes from "PENDING" to "COMPLETED" within "` + timeout + `"`
 			if tc.Error == "" {
 				steps += `
+And the HTTP response status for "submit" should be 202
+And the HTTP response status should be 200
 And the HTTP response field "$.status" should equal "COMPLETED"
 When I select the HTTP response for "submit"
 Then the HTTP response status should be 202`

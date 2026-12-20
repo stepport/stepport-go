@@ -33,11 +33,13 @@ func (c *strictChecker) duration(raw string, positive bool, limit time.Duration)
 
 func (c *strictChecker) limits(id string, v []string) string {
 	switch id {
-	case "httpmock.count":
+	case "httpmock.count", "httpmock.countExact":
 		n, err := strconv.Atoi(v[1])
 		switch {
-		case err != nil:
+		case err != nil || n < 0:
 			return "HTTP mock call count out of range"
+		case id == "httpmock.countExact":
+			return ""
 		case n == 0:
 			return `for zero calls use 'should not have been called'`
 		case n == 1:
@@ -45,6 +47,8 @@ func (c *strictChecker) limits(id string, v []string) string {
 		}
 	case "httpclient.status", "httpclient.downloadStatus", "httpclient.concurrentSelect":
 		return strictStatus(v[0])
+	case "httpclient.namedStatus":
+		return strictStatus(v[1])
 	case "httpclient.concurrentStatuses":
 		if !c.dynamic(v[0]) {
 			statuses := strings.Split(v[0], ",")

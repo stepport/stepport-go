@@ -30,8 +30,8 @@
   {
     "id": "history", "level": "component",
     "keywords": "name select switch previous exchange",
-    "scope": "Name the request before sending. Selection changes the current response without another send.",
-    "steps": ["httpclient.name", "httpclient.select"],
+    "scope": "Name the request before sending. Selection changes the current response without another send. A named status check preserves the selection.",
+    "steps": ["httpclient.name", "httpclient.select", "httpclient.namedStatus"],
     "related": ["result", "pages", "reports", "concurrent"]
   },
   {
@@ -43,9 +43,9 @@
   },
   {
     "id": "count", "level": "component",
-    "keywords": "immediate calls now snapshot",
-    "scope": "Read the active mock once. Counts include calls since activation and cannot rule out later duplicates.",
-    "steps": ["httpmock.none", "httpmock.once", "httpmock.count"],
+    "keywords": "immediate calls now snapshot numeric outline zero one",
+    "scope": "Read the active mock once. Counts include calls since activation and cannot rule out later duplicates. Use countExact for any nonnegative count.",
+    "steps": ["httpmock.none", "httpmock.once", "httpmock.count", "httpmock.countExact"],
     "related": ["window", "arrival", "provider"]
   },
   {
@@ -149,15 +149,15 @@
   {
     "id": "streams", "level": "specialized",
     "keywords": "streaming sse ndjson events trailers cancel",
-    "scope": "Opening a stream clears the ordinary response. An SSE event check or NDJSON read advances once. Field checks stay on the current record.",
-    "steps": ["httpclient.openStream", "httpclient.streamHeader", "httpclient.streamEvent", "httpclient.streamRecord", "httpclient.streamField", "httpclient.streamEnd", "httpclient.streamTrailer", "httpclient.cancelStream"],
+    "scope": "Opening a stream clears the ordinary response. nextEvent, streamEvent and streamRecord advance once. Type, ID and field checks stay on the current record.",
+    "steps": ["httpclient.openStream", "httpclient.streamHeader", "httpclient.nextEvent", "httpclient.eventType", "httpclient.eventID", "httpclient.streamEvent", "httpclient.streamRecord", "httpclient.streamField", "httpclient.streamEnd", "httpclient.streamTrailer", "httpclient.cancelStream"],
     "related": ["history", "downloads"]
   },
   {
     "id": "downloads", "level": "specialized",
-    "keywords": "binary files gzip digest compressed hash",
+    "keywords": "binary files gzip digest compressed hash capture",
     "scope": "Downloading clears the ordinary response. Inspect the last completed download. Encoded measurements can be unavailable.",
-    "steps": ["httpclient.download", "httpclient.downloadBounded", "httpclient.downloadStatus", "httpclient.downloadHeader", "httpclient.downloadSize", "httpclient.downloadDigest", "httpclient.downloadUnavailable"],
+    "steps": ["httpclient.download", "httpclient.downloadBounded", "httpclient.downloadStatus", "httpclient.downloadHeader", "httpclient.downloadSaveHeader", "httpclient.downloadSize", "httpclient.downloadDigest", "httpclient.downloadUnavailable"],
     "related": ["response-size", "history"]
   },
   {

@@ -53,7 +53,13 @@ Follow the [quickstart](docs/en/getting-started.md#service) to run against
 your service and [collect JUnit XML](docs/en/run.md#junit). Try
 [payments](docs/en/payments.md) for a WireMock example.
 
-## Explore the 93 built-in steps
+## Explore the built-in steps
+
+The current checkout has 99 built-in steps. The v0.5.0 release has 93.
+With a local build, [count zero, one or many calls](docs/en/http-observations.md#counts),
+[check a response by name](docs/en/http-client.md#selection),
+[capture a download header](docs/en/http-captures.md#headers) or
+[inspect the same SSE event more than once](docs/en/http-streams.md#current).
 
 With the CLI installed, [check one scenario from each phase](docs/en/release-notes.md#preview)
 without starting any services.

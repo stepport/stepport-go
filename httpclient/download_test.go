@@ -151,6 +151,10 @@ And the HTTP download header "Content-Disposition" should equal "attachment; fil
 And the HTTP download "encoded" size should be %d bytes
 And the HTTP download "decoded" SHA-256 should equal "%X"`, len(body), sha256.Sum256([]byte(body))), ""},
 		{"last download", `Then the HTTP download status should be 200`, "no completed HTTP download"},
+		{"missing capture source", `Then I save the HTTP download header "X-Receipt" as "saved"`, "no completed HTTP download"},
+		{"unresolved digest", send + `Then the HTTP download "decoded" SHA-256 should equal "${missing}"`, "missing field"},
+		{"capture is text", send + `And I save the HTTP download header "X-Receipt" as "saved"
+Then the HTTP download "decoded" SHA-256 should equal "${saved}"`, "64-digit"},
 		{"missing response", send + `Then the HTTP response body should be empty`, "no HTTP response"},
 		{"status", send + `Then the HTTP download status should be 206`, "got 200"},
 		{"invalid status", send + `Then the HTTP download status should be 999`, "between 100 and 599"},

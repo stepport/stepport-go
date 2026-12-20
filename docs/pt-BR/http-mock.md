@@ -69,6 +69,7 @@ no próprio cenário com um nome novo.
 ## Confira o que chegou
 
 Conte as chamadas atendidas pelo mock desde a ativação, somando todas as respostas.
+Use [a contagem numérica](http-observations.md#counts) quando o número de chamadas variar.
 Uma verificação negativa imediata consulta o registro naquele instante.
 No singular, verificar um header, um campo ou a requisição inteira e extrair um
 valor exigem exatamente uma chamada. Use JSONPath ou XPath para um campo do corpo.

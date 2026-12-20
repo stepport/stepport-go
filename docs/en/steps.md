@@ -204,7 +204,7 @@ Related · [Check the selected response](#result) · [Capture from a filtered re
 <a id="history"></a>
 ### Revisit a named response
 
-Name the next request before sending it. Selecting its saved response changes the target of later response checks without repeating the operation. [Guide](http-client.md#response)
+Name a request before sending it. Check its status by name to keep using the active response. Select the saved response to inspect its other properties. Neither operation sends another request. [Guide](http-client.md#selection)
 
 <!-- steps -->
 
@@ -212,6 +212,7 @@ Name the next request before sending it. Selecting its saved response changes th
 |---|---|
 | Assign a unique name to the next request.<br>`httpclient.name` | `I name the next HTTP request "health"`<br>[P55](../../acceptance/features/downloads.feature) |
 | Select a completed request by its scenario-local name.<br>`httpclient.select` | `I select the HTTP response for "health"`<br>[P55](../../acceptance/features/downloads.feature) |
+| Check a named response without changing the selected result or sending another request.<br>`httpclient.namedStatus` | `the HTTP response status for "submission" should be 202`<br>[P71](../../acceptance/features/reports.feature) |
 
 Related · [Check the selected response](#result) · [Check all pages of a result](#pages) · [Wait for an asynchronous report](#reports) · [Compare concurrent requests](#concurrent)
 
@@ -273,7 +274,7 @@ Related · [Count calls now](#count) · [Detect traffic on the wrong route](#pro
 <a id="count"></a>
 ### Count calls now
 
-Count calls matched by this mock since activation, as of one read. Use the negative form for zero, `once` for one and `times` for two or more. This check cannot catch a later duplicate. [Guide](http-mock.md#inspection)
+Use `call count should equal` for any nonnegative integer, including zero. The negative form, `once` and `times` (two or more) also count calls since activation in one read. Use a window to catch a later duplicate. [Guide](http-observations.md#counts)
 
 <!-- steps -->
 
@@ -282,6 +283,7 @@ Count calls matched by this mock since activation, as of one read. Use the negat
 | Check that the active mock has served no requests so far.<br>`httpmock.none` | `the HTTP mock "authorize-payment" should not have been called`<br>[P03](../../acceptance/features/authorization.feature) |
 | Check that the active mock served exactly one request.<br>`httpmock.once` | `the HTTP mock "authorize-payment" should have been called once`<br>[P01](../../acceptance/features/authorization.feature) |
 | Check the exact number of requests served by the active mock.<br>`httpmock.count` | `the HTTP mock "customer-recovers" should have been called 2 times`<br>[P10](../../acceptance/features/resilience.feature) |
+| Check the current call count once, including zero and one.<br>`httpmock.countExact` | `the HTTP mock "authorize-payment" call count should equal 1`<br>[P69](../../acceptance/features/pages.feature) |
 
 Related · [Catch a late duplicate](#window) · [Wait for a call or for silence](#arrival) · [Detect traffic on the wrong route](#provider)
 
@@ -553,7 +555,7 @@ Related · [Inspect a particular retry](#attempts) · [Limit the total response 
 <a id="streams"></a>
 ### Read live SSE and NDJSON records
 
-Opening a named stream clears the active ordinary response. The SSE event check consumes the next event. For NDJSON, read the next record explicitly. Field checks stay on the current record. Confirm the end before checking trailers, or cancel early. [Guide](http-streams.md#overview)
+Opening a named stream clears the active ordinary response. Read the next SSE event or NDJSON record, then inspect it repeatedly. The combined SSE check `should deliver event` advances once. Confirm the end before checking trailers, or cancel early. [Guide](http-streams.md#current)
 
 <!-- steps -->
 
@@ -561,7 +563,10 @@ Opening a named stream clears the active ordinary response. The SSE event check 
 |---|---|
 | Open one GET stream using a name and value table of format and limits.<br>`httpclient.openStream` | `I open HTTP stream "progress" to "GET /test/progress/${customerId}"`<br>[P49 · Table](../../acceptance/features/streams.feature) |
 | Compare one response header before reading the stream.<br>`httpclient.streamHeader` | `HTTP stream "progress" header "Content-Type" should equal "text/event-stream"`<br>[P49](../../acceptance/features/streams.feature) |
-| Read one complete SSE event and compare its type and ID.<br>`httpclient.streamEvent` | `HTTP stream "progress" should deliver event "payment" with ID "${customerId}-1"`<br>[P49](../../acceptance/features/streams.feature) |
+| Read one complete SSE event and make it current on this stream.<br>`httpclient.nextEvent` | `I read the next SSE event from HTTP stream "progress"`<br>[P49](../../acceptance/features/streams.feature) |
+| Check the current SSE event type without reading another event.<br>`httpclient.eventType` | `HTTP stream "progress" event type should equal "payment"`<br>[P49](../../acceptance/features/streams.feature) |
+| Check the current SSE event ID without reading another event.<br>`httpclient.eventID` | `HTTP stream "progress" event ID should equal "${customerId}-1"`<br>[P49](../../acceptance/features/streams.feature) |
+| Read one complete SSE event and compare its type and ID.<br>`httpclient.streamEvent` | `HTTP stream "progress" should deliver event "payment" with ID "${customerId}-1"`<br>[P50](../../acceptance/features/streams.feature) |
 | Read one complete JSON document from a line-delimited stream.<br>`httpclient.streamRecord` | `I read the next NDJSON record from HTTP stream "export"`<br>[P51](../../acceptance/features/streams.feature) |
 | Check one JSONPath result in the current NDJSON record or SSE data.<br>`httpclient.streamField` | `HTTP stream "progress" field "$.status" should equal "PENDING"`<br>[P49](../../acceptance/features/streams.feature) |
 | Check the exact record count, require EOF and collect trailers.<br>`httpclient.streamEnd` | `HTTP stream "progress" should end after 3 records`<br>[P49](../../acceptance/features/streams.feature) |
@@ -592,7 +597,7 @@ Related · [Revisit a named response](#history) · [Verify a binary download](#d
 <a id="downloads"></a>
 ### Verify a binary download
 
-A download clears the ordinary response. Use the last completed download for size and digest checks. Distinguish encoded from decoded bytes. An unavailable encoded size cannot be treated as zero. [Guide](http-downloads.md#overview)
+A download clears the ordinary response. Save a header from the last completed download and compare its digest against the matching encoded or decoded bytes. An unavailable encoded size cannot be treated as zero. [Guide](http-captures.md#headers)
 
 <!-- steps -->
 
@@ -602,6 +607,7 @@ A download clears the ordinary response. Use the last completed download for siz
 | Read a GET response with separate limits for visible encoded and decoded bytes.<br>`httpclient.downloadBounded` | `I download "GET /test/binary/receipt" within 65536 encoded and 2097152 decoded bytes`<br>[P57](../../acceptance/features/downloads.feature) |
 | Check the status of the latest completed download.<br>`httpclient.downloadStatus` | `the HTTP download status should be 200`<br>[P55](../../acceptance/features/downloads.feature) |
 | Compare a single header of the latest completed download.<br>`httpclient.downloadHeader` | `the HTTP download header "Content-Type" should equal "application/octet-stream"`<br>[P55](../../acceptance/features/downloads.feature) |
+| Save the only value of a header from the latest completed download in scenario state.<br>`httpclient.downloadSaveHeader` | `I save the HTTP download header "X-Receipt-SHA256" as "receiptDigest"`<br>[P55](../../acceptance/features/downloads.feature) |
 | Compare the encoded or decoded size of the latest completed download.<br>`httpclient.downloadSize` | `the HTTP download "decoded" size should be 2097152 bytes`<br>[P55](../../acceptance/features/downloads.feature) |
 | Compare the encoded or decoded SHA-256 digest with a hexadecimal string.<br>`httpclient.downloadDigest` | `the HTTP download "decoded" SHA-256 should equal "91d3beb88a9b2f778a6c44a1c53b63d3c79931845a9aef84b3fb414610bd1938"`<br>[P55](../../acceptance/features/downloads.feature) |
 | Require a transport-decoded response without encoded size or digest.<br>`httpclient.downloadUnavailable` | `the HTTP download encoded measurements should be unavailable`<br>[P58](../../acceptance/features/downloads.feature) |

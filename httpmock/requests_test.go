@@ -59,6 +59,8 @@ body: {id: "#{number}"}
 		}
 	}
 	first, other := request("payment"), request("other")
+	typed := request("payment")
+	typed.Body = []byte(`{"id":5,"items":[1250,"1250",null]}`)
 	other.Headers.Set("X-Trace", "PRIVATE")
 	other.Body = []byte(`{"amount":9007199254740993,"id":9}`)
 	differentTag := request("other")
@@ -88,6 +90,7 @@ body: {id: "#{number}"}
 		all    = `every request to HTTP mock "bank" should match "all.json"`
 		header = `I save header "x-TRACE" from HTTP mock "bank" request matching "one.yaml" as "saved"`
 		field  = `I save field "$.amount" from HTTP mock "bank" request matching "one.yaml" as "saved"`
+		single = `I save the HTTP mock "bank" request field "$.items[0]" as "saved"`
 	)
 	both := []recordedRequest{first, first}
 	for _, tc := range []struct {
@@ -96,8 +99,8 @@ body: {id: "#{number}"}
 		fail        string
 		saved       any
 	}{
-		{"all pass", equal + "\n    And " + absent + "\n    And " + all, both, "", nil},
-		{"empty headers prove absence", absent, []recordedRequest{{Method: "GET", Headers: http.Header{}}}, "", nil},
+		{"all pass", equal + "\n    And " + absent + "\n    And " + all, both, "", "before"},
+		{"empty headers prove absence", absent, []recordedRequest{{Method: "GET", Headers: http.Header{}}}, "", "before"},
 		{"no calls for equality", equal, nil, "expected at least one request", nil},
 		{"no calls for absence", absent, nil, "expected at least one request", nil},
 		{"no calls for fixture", all, nil, "expected at least one request", nil},
@@ -111,6 +114,11 @@ body: {id: "#{number}"}
 		{"wrong path", all, []recordedRequest{first, wrongPath}, "1 of 2", nil},
 		{"changed amount", all, []recordedRequest{first, changed}, "1 of 2", nil},
 		{"no capture on duplicates", header, both, "one matching request, got 2", nil},
+		{"singular with no calls", single, nil, "expected one request, got 0", nil},
+		{"singular with two calls", single, []recordedRequest{typed, other}, "expected one request, got 2", nil},
+		{"single numeric field", single, []recordedRequest{typed}, "", json.Number("1250")},
+		{"single null field", strings.Replace(single, "[0]", "[2]", 1), []recordedRequest{typed}, "", nil},
+		{"single missing field", strings.Replace(single, "[0]", "[3]", 1), []recordedRequest{typed}, "expected one match, got 0", nil},
 		{"no matches", field, []recordedRequest{other}, "one matching request, got 0", nil},
 		{"cookie order", field, []recordedRequest{differentCookie}, "one matching request, got 0", nil},
 		{"header multiplicity", field, []recordedRequest{differentHeader}, "one matching request, got 0", nil},
@@ -121,6 +129,11 @@ body: {id: "#{number}"}
 		{"invalid matcher", strings.Replace(field, "one.yaml", "invalid.yml", 1), both, "cannot evaluate request fixture", nil},
 		{"bad format", strings.Replace(all, "all.json", "all.xml", 1), both, "JSON or YAML", nil},
 		{"multiple header values", strings.Replace(header, "x-TRACE", "X-Tag", 1), []recordedRequest{first}, "expected one value", nil},
+		{"missing header", strings.Replace(header, "x-TRACE", "X-Missing", 1), []recordedRequest{first}, "expected one value", nil},
+		{"invalid selector", strings.Replace(field, "$.amount", "$..items", 1), []recordedRequest{typed}, "expected one value", nil},
+		{"missing field", strings.Replace(field, "$.amount", "$.items[3]", 1), []recordedRequest{typed}, "expected one value", nil},
+		{"filtered null", strings.Replace(field, "$.amount", "$.items[-1]", 1), []recordedRequest{other, typed}, "", nil},
+		{"filtered string", strings.Replace(field, "$.amount", "$.items[1]", 1), []recordedRequest{typed, other}, "", "1250"},
 		{"multiple field values", strings.Replace(field, "$.amount", "$.items[*]", 1), []recordedRequest{first}, "expected one value", nil},
 		{"header selection", header, []recordedRequest{other, first}, "", "original"},
 		{"typed field selection by query", field, []recordedRequest{differentTag, first}, "", json.Number("9007199254740993")},
@@ -138,6 +151,9 @@ body: {id: "#{number}"}
 					s.Register(sc)
 					sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 						state, _ = stepport.FromContext(ctx)
+						if err := state.Set("saved", "before"); err != nil {
+							return ctx, err
+						}
 						if err := state.Set("segment", "a%2Fb"); err != nil {
 							return ctx, err
 						}
@@ -154,8 +170,14 @@ body: {id: "#{number}"}
 				strings.Contains(got, "PRIVATE") || strings.Contains(got, "361827") {
 				t.Fatalf("exit %d, expected %q: %s", status, tc.fail, got)
 			}
-			if saved, ok := state.Get("saved"); ok != (tc.saved != nil) || saved != tc.saved {
-				t.Errorf("saved value %v (%T), expected %v (%T)", saved, saved, tc.saved, tc.saved)
+			want := tc.saved
+			// A successful null capture overwrites the old value. A rejected
+			// capture must not unset the key or write an intermediate value.
+			if want == nil && tc.fail != "" {
+				want = "before"
+			}
+			if saved, ok := state.Get("saved"); !ok || saved != want {
+				t.Errorf("saved value %v (%T), present %t, expected %v (%T)", saved, saved, ok, want, want)
 			}
 		})
 	}

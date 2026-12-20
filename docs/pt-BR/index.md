@@ -19,6 +19,9 @@ para testar os 63 novos steps HTTP ou [voltar à v0.4.0](release-notes.md#rollba
 [Execute os cenários HTTP selecionados](run.md) no seu ambiente de teste.
 [Colete relatórios JUnit XML na CI](run.md#junit) para ver os resultados individuais.
 [Diagnostique falhas](run.md#details) com medições seguras e a linha de Examples.
+Com a CLI compilada nesta revisão, [escolha uma comparação](http-observations.md#counts),
+[identifique o resultado ativo](http-client.md#selection) e
+[salve um campo ou cabeçalho](http-captures.md). Veja [como avançar em um stream SSE](http-streams.md#current).
 
 <a id="design"></a>
 ## Execute um pagamento via HTTP

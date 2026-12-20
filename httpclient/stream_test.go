@@ -42,17 +42,24 @@ func runStreamFeature(t *testing.T, ctx context.Context, address, steps, want st
 
 func TestStreamGate(t *testing.T) {
 	gate := make(chan struct{})
-	var subscriptions atomic.Int32
+	var subscriptions, audits, releases atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPut && r.URL.Path == "/release" {
-			if r.Header.Get("Last-Event-ID") != "" {
-				t.Error("pending headers leaked")
+			if r.Header.Get("Last-Event-ID") != "" || r.Header.Get("X-Action") != "release" || releases.Add(1) != 1 {
+				t.Error("unexpected release or pending headers")
+				w.WriteHeader(400)
+				return
 			}
 			close(gate)
 			w.WriteHeader(204)
 			return
 		}
-		if r.URL.Path != "/events" || r.Header.Get("Last-Event-ID") != "previous" || subscriptions.Add(1) != 1 {
+		if r.URL.Path == "/audit" && r.Method == http.MethodGet && audits.Add(1) == 1 {
+			w.Header().Set("Content-Type", "text/event-stream")
+			writeResponse(t, w, "id: x\nevent: audit\ndata: {\"label\":\"checked\"}\n\n")
+			return
+		}
+		if r.Method != http.MethodGet || r.URL.Path != "/events" || r.Header.Get("Last-Event-ID") != "previous" || subscriptions.Add(1) != 1 {
 			t.Error("unexpected subscription")
 			w.WriteHeader(400)
 			return
@@ -87,16 +94,36 @@ When I open HTTP stream "s" to "GET <base>/events"
   | total   | 4s    |
   | records | 3     |
 Then HTTP stream "s" header "Content-Type" should equal "text/event-stream; charset=utf-8"
-And HTTP stream "s" should deliver event "update" with ID "1"
+When I read the next SSE event from HTTP stream "s"
+Then HTTP stream "s" event type should equal "update"
+And HTTP stream "s" event ID should equal "1"
+And HTTP stream "s" field "$.label" should equal "café"
+When I open HTTP stream "a" to "GET <base>/audit"
+  | name   | value |
+  | format | sse   |
+And I read the next SSE event from HTTP stream "a"
+Then HTTP stream "a" event ID should equal "x"
+When I set the HTTP request headers
+  | name     | value   |
+  | X-Action | release |
+Then HTTP stream "s" event ID should equal "1"
+And HTTP stream "s" event type should equal "update"
 And HTTP stream "s" field "$.label" should equal "café"
 When I send an HTTP request to "PUT <base>/release"
 Then the HTTP response status should be 204
+And HTTP stream "s" event ID should equal "1"
 And HTTP stream "s" should deliver event "message" with ID "2"
-And HTTP stream "s" should deliver event "message" with ID "3"
+And HTTP stream "s" event ID should equal "2"
+And HTTP stream "a" event type should equal "audit"
+And HTTP stream "a" field "$.label" should equal "checked"
+And HTTP stream "a" should end after 1 records
+When I read the next SSE event from HTTP stream "s"
+Then HTTP stream "s" event ID should equal "3"
 And HTTP stream "s" should end after 3 records
-And HTTP stream "s" trailer "x-count" should equal "3"`, "")
-	if subscriptions.Load() != 1 {
-		t.Error("missing subscription")
+And HTTP stream "s" trailer "x-count" should equal "3"
+And the HTTP response status should be 204`, "")
+	if subscriptions.Load() != 1 || audits.Load() != 1 || releases.Load() != 1 {
+		t.Error("expected exactly one GET per stream and one release")
 	}
 }
 
@@ -107,10 +134,16 @@ const openNDJSON = `When I open HTTP stream "rows" to "GET <base>/rows"
 const readRecord = "And I read the next NDJSON record from HTTP stream \"rows\"\n"
 
 func TestStreamClose(t *testing.T) {
+	const wrongID = `When I open HTTP stream "s" to "GET <base>/events"
+  | name   | value |
+  | format | sse   |
+And I read the next SSE event from HTTP stream "s"
+Then HTTP stream "s" event ID should equal "expected"`
 	for _, tc := range []struct{ name, steps, want string }{
 		{"cancel", openNDJSON + readRecord + `And I cancel HTTP stream "rows"`, ""},
 		{"after scenario", openNDJSON + readRecord, ""},
 		{"step failed", openNDJSON + readRecord + `Then HTTP stream "rows" field "$.token" should equal "foo"`, "record 1 field $.token: value mismatch"},
+		{"event ID failed", wrongID, "record 1: event ID mismatch"},
 		{"stalled body", openNDJSON + "  | first | 200ms |\n" + readRecord, "deadline exceeded"},
 		{"caller cancellation", openNDJSON + readRecord, "context canceled"},
 	} {
@@ -121,7 +154,10 @@ func TestStreamClose(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				defer close(stopped)
 				w.Header().Set("Content-Type", "application/x-ndjson")
-				if tc.name != "stalled body" && tc.name != "caller cancellation" {
+				if r.URL.Path == "/events" {
+					w.Header().Set("Content-Type", "text/event-stream")
+					writeResponse(t, w, "id: private-marker\ndata: {}\n\n")
+				} else if tc.name != "stalled body" && tc.name != "caller cancellation" {
 					writeResponse(t, w, "{\"token\":\"private-marker\"}\n")
 				}
 				if err := http.NewResponseController(w).Flush(); err != nil {
@@ -182,6 +218,9 @@ And HTTP stream "s" should deliver event "message" with ID "2"`
 	for _, tc := range []struct{ name, steps, want string }{
 		{"duplicate ID", openSSE, "record 2: event type or ID mismatch"},
 		{"out of order", strings.Replace(openSSE, "/events", "/reordered", 1), "record 2: event type or ID mismatch"},
+		{"wrong reader", openNDJSON + `When I read the next SSE event from HTTP stream "rows"`, "expected an SSE stream"},
+		{"wrong metadata", openNDJSON + readRecord + `Then HTTP stream "rows" event type should equal "message"`, "expected an SSE stream"},
+		{"unknown event", `Then HTTP stream "other" event ID should equal "1"`, "unknown HTTP stream"},
 		{"incomplete reply", strings.Replace(openNDJSON, "/rows", "/cut", 1) + readRecord + readRecord, "record 2: interrupted stream"},
 		{"redirect", strings.Replace(openNDJSON, "/rows", "/redirect", 1), "got status 302"},
 		{"wrong method", strings.Replace(openNDJSON, "GET", "POST", 1), "expected a GET target"},
@@ -243,7 +282,7 @@ func TestStreamDeadlines(t *testing.T) {
 					reader: newRecordReader(body, limits), timer: time.AfterFunc(tc.first, stop),
 				}
 				if tc.mode != "first" {
-					if _, err := s.next(t.Context(), false); err != nil {
+					if err := s.next(t.Context(), false); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -253,7 +292,7 @@ func TestStreamDeadlines(t *testing.T) {
 					step, stopStep = context.WithTimeout(step, 15*time.Millisecond)
 					defer stopStep()
 				}
-				_, err = s.next(step, false)
+				err = s.next(step, false)
 				if !errors.Is(err, context.DeadlineExceeded) || time.Since(started) != tc.want || s.reader != nil || s.stop != nil {
 					t.Fatalf("deadline after %s, got %s: %v", tc.want, time.Since(started), err)
 				}
@@ -290,13 +329,13 @@ func TestStreamRecordBoundary(t *testing.T) {
 				}
 				defer s.close()
 				step, finish := context.WithCancel(t.Context())
-				_, err = s.next(step, false)
+				err = s.next(step, false)
 				finish()
 				synctest.Wait()
 				if err != nil || active.Err() != nil {
 					t.Fatalf("successful read did not detach the step context: %v", err)
 				}
-				_, err = s.next(t.Context(), end)
+				err = s.next(t.Context(), end)
 				if end {
 					if err != nil || !s.finished || reads != 2 {
 						t.Fatalf("missing EOF probe after the last permitted record: %v", err)

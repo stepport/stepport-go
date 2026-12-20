@@ -105,15 +105,20 @@ func (c *strictChecker) clientStep(id string, v []string, step *godog.Step) stri
 			return "use a unique request name before a send"
 		}
 		c.name = v[0]
-	case "httpclient.select":
+	case "httpclient.select", "httpclient.namedStatus":
 		completed, exists := c.named[v[0]]
 		if !exists && !c.dynamic(v[0]) {
+			if id == "httpclient.namedStatus" {
+				return "name and send the request before checking its status by name"
+			}
 			return "name and send the request before selecting its response"
 		}
 		if !completed {
 			c.deferred = true
 		}
-		c.response, c.attempt = true, false
+		if id == "httpclient.select" {
+			c.response, c.attempt = true, false
+		}
 	case "httpclient.send", "httpclient.sendFile", "httpclient.sendInline", "httpclient.form", "httpclient.multipart",
 		"httpclient.attempt", "httpclient.cancel", "httpclient.poll":
 		if id == "httpclient.poll" {
@@ -159,6 +164,11 @@ func (c *strictChecker) clientStep(id string, v []string, step *godog.Step) stri
 				return "use at most 32 unique HTTP stream names"
 			}
 			c.streams[v[0]] = "open"
+			for _, row := range step.Argument.DataTable.Rows[1:] {
+				if row.Cells[0].Value == "format" {
+					c.streamFormats[v[0]] = row.Cells[1].Value
+				}
+			}
 			target = v[1]
 		}
 		if id != "httpclient.pages" {
@@ -168,30 +178,42 @@ func (c *strictChecker) clientStep(id string, v []string, step *godog.Step) stri
 			c.download = true
 		}
 		return c.target(target, true)
-	case "httpclient.downloadHeader", "httpclient.downloadStatus", "httpclient.downloadDigest", "httpclient.downloadSize", "httpclient.downloadUnavailable":
+	case "httpclient.downloadHeader", "httpclient.downloadSaveHeader", "httpclient.downloadStatus", "httpclient.downloadDigest", "httpclient.downloadSize", "httpclient.downloadUnavailable":
 		if !c.download {
 			return "complete a download before checking its measurements"
 		}
-	case "httpclient.streamHeader", "httpclient.streamEvent", "httpclient.streamRecord", "httpclient.streamField", "httpclient.streamEnd", "httpclient.streamTrailer", "httpclient.cancelStream":
+	case "httpclient.streamHeader", "httpclient.streamEvent", "httpclient.streamRecord", "httpclient.streamField", "httpclient.streamEnd",
+		"httpclient.streamTrailer", "httpclient.cancelStream", "httpclient.nextEvent", "httpclient.eventType", "httpclient.eventID":
 		if c.dynamic(v[0]) {
 			return ""
 		}
 		status := c.streams[v[0]]
+		format := c.streamFormats[v[0]]
 		switch {
 		case id == "httpclient.streamTrailer":
 			if status != "ended" {
 				return "confirm the stream ended before checking trailers"
 			}
-		case status != "open" && status != "record":
+		case status != "open" && status != "record" && status != "event":
 			return "open the named HTTP stream before reading or closing it"
-		case id == "httpclient.streamField" && status != "record":
+		case id == "httpclient.streamField" && status == "open":
 			return "read a stream record or event before checking a field"
+		case (id == "httpclient.eventType" || id == "httpclient.eventID") && status != "event":
+			return "read an SSE event on this stream before checking its type or ID"
 		case id == "httpclient.streamEnd":
 			c.streams[v[0]] = "ended"
 		case id == "httpclient.cancelStream":
 			c.streams[v[0]] = "cancelled"
-		case id == "httpclient.streamRecord" || id == "httpclient.streamEvent":
+		case id == "httpclient.streamRecord":
+			if format == "sse" {
+				return "read the next SSE event on this stream"
+			}
 			c.streams[v[0]] = "record"
+		case id == "httpclient.streamEvent" || id == "httpclient.nextEvent":
+			if format == "ndjson" {
+				return "read the next NDJSON record on this stream"
+			}
+			c.streams[v[0]] = "event"
 		}
 	case "httpclient.concurrent":
 		return c.concurrent(step.Argument.DocString)

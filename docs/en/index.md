@@ -18,6 +18,9 @@ to try the 63 new HTTP steps or [return to v0.4.0](release-notes.md#rollback).
 [Run the selected HTTP scenarios](run.md) against your test environment.
 [Collect JUnit XML in CI](run.md#junit) to see individual results.
 [Diagnose failures](run.md#details) using safe measurements and the Examples row.
+With a CLI built from this checkout, [choose a comparison](http-observations.md#counts),
+[identify the active result](http-client.md#selection) and
+[save a field or header](http-captures.md). See [how to advance an SSE stream](http-streams.md#current).
 
 <a id="design"></a>
 ## Run an HTTP payment

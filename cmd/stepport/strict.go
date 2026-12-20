@@ -63,7 +63,7 @@ func newStrictChecker(path string) (*strictChecker, error) {
 // Track availability only. No step executes and a capture never has a value.
 type strictState struct {
 	keys, active, observed, named         map[string]bool
-	streams                               map[string]string
+	streams, streamFormats                map[string]string
 	name, attemptName                     string
 	overrides                             map[string]bool
 	query, dynamicHeader                  bool
@@ -75,7 +75,7 @@ func (c *strictChecker) reset() {
 	c.strictState = strictState{
 		keys: make(map[string]bool), active: make(map[string]bool),
 		observed: make(map[string]bool), named: make(map[string]bool),
-		streams:   make(map[string]string),
+		streams: make(map[string]string), streamFormats: make(map[string]string),
 		overrides: make(map[string]bool),
 	}
 }
@@ -206,6 +206,7 @@ func (c *strictChecker) inspect(id string, v []string, step *godog.Step) string 
 			return msg
 		}
 	case "httpclient.header", "httpclient.headerAt", "httpclient.headerDifferent", "httpclient.cookie", "httpclient.cookieAttribute",
+		"httpclient.eventType", "httpclient.eventID", "httpclient.downloadDigest",
 		"httpclient.field", "httpclient.streamField", "httpclient.streamHeader", "httpclient.streamTrailer", "httpclient.downloadHeader",
 		"httpmock.header", "httpmock.field", "httpmock.attemptHeader", "httpmock.everyHeader", "httpmock.eventually", "httpmock.never":
 		return c.references(v[len(v)-1])
@@ -221,7 +222,7 @@ func (c *strictChecker) inspect(id string, v []string, step *godog.Step) string 
 		return c.body(doc.MediaType, []byte(doc.Content))
 	}
 	switch id {
-	case "context.uuid", "httpclient.save", "httpclient.saveHeader", "httpmock.save", "httpmock.saveHeaderMatching", "httpmock.saveFieldMatching":
+	case "context.uuid", "httpclient.save", "httpclient.saveHeader", "httpclient.downloadSaveHeader", "httpmock.save", "httpmock.saveHeaderMatching", "httpmock.saveFieldMatching":
 		key := v[len(v)-1]
 		if !c.dynamic(key) && (strings.TrimSpace(key) != key || strings.ContainsAny(key, ".[]")) {
 			return "expected a top-level scenario key"

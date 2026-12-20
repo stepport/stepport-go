@@ -16,7 +16,8 @@ And I save the HTTP response field "$.id" as "reportId"
 And I save the HTTP response header "Location" as "statusURL"
 And the HTTP response header "Location" should equal "/reports/${reportId}"
 When I poll the HTTP Location until "$.status" changes from "PENDING" to "COMPLETED" within "3s"
-Then the HTTP response status should be 200
+Then the HTTP response status for "submission" should be 202
+And the HTTP response status should be 200
 And the HTTP response field "$.id" should equal "${reportId}"
 And the HTTP response field "$.status" should equal "COMPLETED"
 When I select the HTTP response for "submission"

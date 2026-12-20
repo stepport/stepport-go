@@ -25,12 +25,15 @@ See [#97](https://github.com/stepport/stepport-go/issues/97) for the release che
 ## Check five scenarios without Docker
 
 After the [quickstart](getting-started.md#consumer), return to
-the repository root in the same shell. Keep `consumer` set. This checks
-one feature scenario per phase against the installed CLI.
+the repository root in the same shell. Keep `consumer` set. Use the scenarios
+from the same tag as the CLI. The current checkout uses newer steps in P49.
 
 ```sh
 (
-  cd acceptance
+  set -e
+  preview=$(mktemp -d "$consumer/preview.XXXXXXXX")
+  git archive v0.5.0 acceptance | tar -xf - -C "$preview"
+  cd "$preview/acceptance"
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
   "$consumer/bin/stepport" check --tags '@P04,@P34,@P44,@P49,@P77'

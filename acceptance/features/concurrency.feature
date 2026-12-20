@@ -23,6 +23,8 @@ Feature: Resolve overlapping writes on one isolated payment service
         timeout: 4s
       """
     Then the concurrent HTTP responses should have statuses "201,201"
+    And the HTTP response status for "first" should be 201
+    And the HTTP response status should be 201
     When I select the HTTP response for "first"
     And I save the HTTP response field "$.id" as "paymentId"
     Then the HTTP response field "$.status" should equal "AUTHORIZED"

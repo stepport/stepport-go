@@ -68,6 +68,7 @@ definition under a new name.
 ## Check what arrived
 
 Count calls served by this mock since activation, across all replies.
+Use [a numeric count](http-observations.md#counts) for a variable number of calls.
 An immediate negative check examines the journal at that moment.
 Singular header, field, extraction and whole-request checks require exactly one call.
 Use JSONPath or XPath for a body field. Saving a field preserves its type.

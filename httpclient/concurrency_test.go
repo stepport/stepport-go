@@ -112,7 +112,9 @@ func TestConcurrentOverlap(t *testing.T) {
     json: {side: right}
   """
 Then responses retain declaration order
+And the HTTP response status for "left" should be 201
 And the HTTP response status should be 409
+And responses retain declaration order
 And the concurrent HTTP responses should have statuses "409,201"
 When I select the HTTP response for "left"
 Then the HTTP response field "$.side" should equal "left"

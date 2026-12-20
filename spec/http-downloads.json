@@ -94,5 +94,13 @@
       "decodedLimit": 4,
       "error": "coding"
     }
+  ],
+  "headerCaptures": [
+    {"name": "missing", "values": [], "error": "selection"},
+    {"name": "one empty value", "values": [""], "capture": ""},
+    {"name": "one value containing a comma", "values": ["one, two"], "capture": "one, two"},
+    {"name": "one text value", "values": ["0012"], "capture": "0012"},
+    {"name": "two identical values", "values": ["same", "same"], "error": "selection"},
+    {"name": "two different values", "values": ["one", "two"], "error": "selection"}
   ]
 }

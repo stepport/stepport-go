@@ -1,5 +1,160 @@
 [
   {
+    "name": "SSE current metadata and payload survive repeated checks and combined reads",
+    "format": "sse",
+    "input": "id: 1\nevent: payment\ndata: {\"status\":\"PENDING\"}\n\nid: 2\nevent: payment\ndata: {\"status\":\"PROCESSING\"}\n\nid: 3\nevent: payment\ndata: {\"status\":\"AUTHORIZED\"}\n\ndata: incomplete\n",
+    "records": [
+      {"kind": "payment", "id": "1", "value": {"status": "PENDING"}},
+      {"kind": "payment", "id": "2", "value": {"status": "PROCESSING"}},
+      {"kind": "payment", "id": "3", "value": {"status": "AUTHORIZED"}}
+    ],
+    "checks": [
+      "I read the next SSE event from HTTP stream \"s\"",
+      "HTTP stream \"s\" event type should equal \"payment\"",
+      "HTTP stream \"s\" event ID should equal \"1\"",
+      "HTTP stream \"s\" field \"$.status\" should equal \"PENDING\"",
+      "HTTP stream \"s\" event ID should equal \"1\"",
+      "HTTP stream \"s\" should deliver event \"payment\" with ID \"2\"",
+      "HTTP stream \"s\" field \"$.status\" should equal \"PROCESSING\"",
+      "HTTP stream \"s\" event type should equal \"payment\"",
+      "HTTP stream \"s\" event ID should equal \"2\"",
+      "I read the next SSE event from HTTP stream \"s\"",
+      "HTTP stream \"s\" event ID should equal \"3\"",
+      "HTTP stream \"s\" field \"$.status\" should equal \"AUTHORIZED\"",
+      "HTTP stream \"s\" should end after 3 records"
+    ]
+  },
+  {
+    "name": "SSE metadata is available on a JSON null event",
+    "format": "sse",
+    "input": "id: last\ndata: null\n\n",
+    "records": [
+      {
+        "kind": "message",
+        "id": "last",
+        "value": null
+      }
+    ],
+    "checks": [
+      "I read the next SSE event from HTTP stream \"s\"",
+      "HTTP stream \"s\" event ID should equal \"last\"",
+      "HTTP stream \"s\" event type should equal \"message\""
+    ]
+  },
+  {
+    "name": "SSE event type requires a current event",
+    "format": "sse",
+    "input": "id: 1\nevent: payment\ndata: {\"status\":\"PENDING\"}\n\n",
+    "records": [
+      {"kind": "payment", "id": "1", "value": {"status": "PENDING"}}
+    ],
+    "checks": [
+      "HTTP stream \"s\" event type should equal \"payment\""
+    ],
+    "failure": "read an SSE event first"
+  },
+  {
+    "name": "SSE ID requires a current event",
+    "format": "sse",
+    "input": "id: 1\nevent: payment\ndata: {\"status\":\"PENDING\"}\n\n",
+    "records": [
+      {"kind": "payment", "id": "1", "value": {"status": "PENDING"}}
+    ],
+    "checks": [
+      "HTTP stream \"s\" event ID should equal \"1\""
+    ],
+    "failure": "read an SSE event first"
+  },
+  {
+    "name": "SSE payload requires a current record",
+    "format": "sse",
+    "input": "id: 1\nevent: payment\ndata: {\"status\":\"PENDING\"}\n\n",
+    "records": [
+      {"kind": "payment", "id": "1", "value": {"status": "PENDING"}}
+    ],
+    "checks": [
+      "HTTP stream \"s\" field \"$.status\" should equal \"PENDING\""
+    ],
+    "failure": "read an HTTP stream record first"
+  },
+  {
+    "name": "SSE cancellation discards the current event",
+    "format": "sse",
+    "input": "id: 1\nevent: payment\ndata: {\"status\":\"PENDING\"}\n\n",
+    "records": [
+      {"kind": "payment", "id": "1", "value": {"status": "PENDING"}}
+    ],
+    "checks": [
+      "I read the next SSE event from HTTP stream \"s\"",
+      "I cancel HTTP stream \"s\"",
+      "HTTP stream \"s\" event ID should equal \"1\""
+    ],
+    "failure": "HTTP stream is closed"
+  },
+  {
+    "name": "SSE reports a type mismatch without echoing event metadata",
+    "format": "sse",
+    "input": "event: private-marker\ndata: true\n\n",
+    "records": [
+      {
+        "kind": "private-marker",
+        "id": "",
+        "value": true
+      }
+    ],
+    "checks": [
+      "I read the next SSE event from HTTP stream \"s\"",
+      "HTTP stream \"s\" event type should equal \"payment\""
+    ],
+    "failure": "record 1: event type mismatch"
+  },
+  {
+    "name": "SSE expected sequence rejects a repeated ID",
+    "format": "sse",
+    "input": "id: 1\nevent: payment\ndata: {\"status\":\"PENDING\"}\n\nid: 1\nevent: payment\ndata: {\"status\":\"PROCESSING\"}\n\n",
+    "records": [
+      {"kind": "payment", "id": "1", "value": {"status": "PENDING"}},
+      {"kind": "payment", "id": "1", "value": {"status": "PROCESSING"}}
+    ],
+    "checks": [
+      "I read the next SSE event from HTTP stream \"s\"",
+      "HTTP stream \"s\" event ID should equal \"1\"",
+      "I read the next SSE event from HTTP stream \"s\"",
+      "HTTP stream \"s\" event ID should equal \"2\""
+    ],
+    "failure": "record 2: event ID mismatch"
+  },
+  {
+    "name": "SSE expected sequence rejects a skipped ID",
+    "format": "sse",
+    "input": "id: 1\nevent: payment\ndata: {\"status\":\"PENDING\"}\n\nid: 3\nevent: payment\ndata: {\"status\":\"PROCESSING\"}\n\n",
+    "records": [
+      {"kind": "payment", "id": "1", "value": {"status": "PENDING"}},
+      {"kind": "payment", "id": "3", "value": {"status": "PROCESSING"}}
+    ],
+    "checks": [
+      "I read the next SSE event from HTTP stream \"s\"",
+      "HTTP stream \"s\" event ID should equal \"1\"",
+      "I read the next SSE event from HTTP stream \"s\"",
+      "HTTP stream \"s\" event ID should equal \"2\""
+    ],
+    "failure": "record 2: event ID mismatch"
+  },
+  {
+    "name": "SSE unfinished terminal event cannot satisfy the next read",
+    "format": "sse",
+    "input": "id: 1\nevent: payment\ndata: {\"status\":\"PENDING\"}\n\nid: 2\nevent: payment\ndata: {\"status\":\"AUTHORIZED\"}\n",
+    "records": [
+      {"kind": "payment", "id": "1", "value": {"status": "PENDING"}}
+    ],
+    "checks": [
+      "I read the next SSE event from HTTP stream \"s\"",
+      "HTTP stream \"s\" event ID should equal \"1\"",
+      "I read the next SSE event from HTTP stream \"s\""
+    ],
+    "failure": "record 2: unexpected end of stream"
+  },
+  {
     "name": "SSE split UTF-8 and combined events",
     "format": "sse",
     "input": "\ufeff: heartbeat\r\n\r\nid: a\nevent: payment\ndata: {\"label\":\ndata: \"café\"}\n\nid: b\ndata: {}\n\ndata: incomplete\n",

@@ -54,6 +54,16 @@ func (s sourceStep) executionReport(cause error) *failureReport {
 		op, hint = "exchange HTTP data", "Check service availability and the configured timeout."
 	case diagnostic.Selection:
 		op, hint = "select result", "Check the previous operation and select an existing result before asserting."
+		switch s.id {
+		case "httpclient.namedStatus", "httpclient.select":
+			hint = "Name the request before sending and check that it completed with a response."
+		case "httpclient.status":
+			hint = "Send a buffered request or select a completed response with httpclient.select."
+		case "httpclient.eventType", "httpclient.eventID":
+			hint = "Read a complete event with httpclient.nextEvent on the same SSE stream."
+		case "httpclient.downloadSaveHeader":
+			hint = "Complete the download and choose a header with exactly one value."
+		}
 	case diagnostic.Unavailable:
 		op, hint = "read evidence", "Check that the selected operation recorded the required evidence."
 	case diagnostic.Mismatch:
@@ -61,6 +71,8 @@ func (s sourceStep) executionReport(cause error) *failureReport {
 		switch s.id {
 		case "httpclient.status":
 			op, hint = "compare response status", "Check the selected response and the service's expected status."
+		case "httpclient.namedStatus":
+			op, hint = "compare named status", "Check which completed request was given this name."
 		case "httpmock.spacingMinimum", "httpmock.spacingMaximum":
 			op, hint = "compare attempt start times", "Check consecutive starts on the same provider clock."
 		}

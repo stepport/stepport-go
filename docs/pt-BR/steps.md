@@ -208,7 +208,7 @@ Veja também · [Verificar a resposta selecionada](#result) · [Capturar dados d
 <a id="history"></a>
 ### Voltar a uma resposta nomeada
 
-Nomeie a próxima requisição antes de enviá-la. Selecionar a resposta salva muda o alvo das verificações seguintes sem repetir a operação. [Guia](http-client.md#response)
+Nomeie a requisição antes de enviá-la. Confira o status pelo nome para continuar usando a resposta ativa. Selecione a resposta salva para inspecionar suas outras propriedades. Nenhuma dessas operações envia outra requisição. [Guia](http-client.md#selection)
 
 <!-- steps -->
 
@@ -216,6 +216,7 @@ Nomeie a próxima requisição antes de enviá-la. Selecionar a resposta salva m
 |---|---|
 | Dê um nome exclusivo à próxima requisição.<br>`httpclient.name` | `I name the next HTTP request "health"`<br>[P55](../../acceptance/features/downloads.feature) |
 | Selecione a resposta de uma requisição concluída pelo nome atribuído no cenário.<br>`httpclient.select` | `I select the HTTP response for "health"`<br>[P55](../../acceptance/features/downloads.feature) |
+| Confira o status de uma resposta nomeada sem trocar a seleção nem enviar outra requisição.<br>`httpclient.namedStatus` | `the HTTP response status for "submission" should be 202`<br>[P71](../../acceptance/features/reports.feature) |
 
 Veja também · [Verificar a resposta selecionada](#result) · [Verificar todas as páginas de um resultado](#pages) · [Aguardar um relatório assíncrono](#reports) · [Comparar requisições concorrentes](#concurrent)
 
@@ -277,7 +278,7 @@ Veja também · [Contar chamadas agora](#count) · [Detectar tráfego na rota er
 <a id="count"></a>
 ### Contar chamadas agora
 
-Conte as chamadas atendidas pelo mock desde a ativação até a leitura atual. Use a forma negativa para zero, `once` para uma e `times` para duas ou mais. Essa verificação não detecta uma duplicata posterior. [Guia](http-mock.md#inspection)
+Use `call count should equal` para qualquer inteiro não negativo, inclusive zero. A forma negativa, `once` e `times` (duas ou mais) também contam as chamadas desde a ativação em uma única leitura. Use uma janela para detectar uma duplicata posterior. [Guia](http-observations.md#counts)
 
 <!-- steps -->
 
@@ -286,6 +287,7 @@ Conte as chamadas atendidas pelo mock desde a ativação até a leitura atual. U
 | Confira se o mock ativo não atendeu nenhuma requisição até agora.<br>`httpmock.none` | `the HTTP mock "authorize-payment" should not have been called`<br>[P03](../../acceptance/features/authorization.feature) |
 | Confira se o mock ativo atendeu exatamente uma requisição.<br>`httpmock.once` | `the HTTP mock "authorize-payment" should have been called once`<br>[P01](../../acceptance/features/authorization.feature) |
 | Confira o número exato de requisições atendidas pelo mock ativo.<br>`httpmock.count` | `the HTTP mock "customer-recovers" should have been called 2 times`<br>[P10](../../acceptance/features/resilience.feature) |
+| Confira a contagem atual de chamadas em uma única leitura, inclusive para zero e um.<br>`httpmock.countExact` | `the HTTP mock "authorize-payment" call count should equal 1`<br>[P69](../../acceptance/features/pages.feature) |
 
 Veja também · [Detectar uma duplicata tardia](#window) · [Aguardar uma chamada ou um período sem chamadas](#arrival) · [Detectar tráfego na rota errada](#provider)
 
@@ -557,7 +559,7 @@ Veja também · [Inspecionar uma tentativa específica](#attempts) · [Limitar o
 <a id="streams"></a>
 ### Ler registros SSE e NDJSON ao vivo
 
-Abrir um stream nomeado limpa a resposta comum ativa. A verificação de evento SSE consome o próximo evento. Para NDJSON, leia o próximo registro explicitamente. As verificações de campos permanecem no registro atual. Confirme o fim antes de conferir os trailers ou cancele a leitura antes do fim. [Guia](http-streams.md#overview)
+Abrir um stream nomeado limpa a resposta comum ativa. Leia o próximo evento SSE ou registro NDJSON e inspecione-o quantas vezes quiser. A verificação combinada de SSE `should deliver event` avança uma vez. Confirme o fim antes de conferir os trailers ou cancele a leitura antes do fim. [Guia](http-streams.md#current)
 
 <!-- steps -->
 
@@ -565,7 +567,10 @@ Abrir um stream nomeado limpa a resposta comum ativa. A verificação de evento 
 |---|---|
 | Abra um stream GET com o formato e os limites definidos em uma tabela de nome e valor.<br>`httpclient.openStream` | `I open HTTP stream "progress" to "GET /test/progress/${customerId}"`<br>[P49 · Tabela](../../acceptance/features/streams.feature) |
 | Compare um cabeçalho da resposta antes de ler o stream.<br>`httpclient.streamHeader` | `HTTP stream "progress" header "Content-Type" should equal "text/event-stream"`<br>[P49](../../acceptance/features/streams.feature) |
-| Leia um evento SSE completo e compare o tipo e o ID.<br>`httpclient.streamEvent` | `HTTP stream "progress" should deliver event "payment" with ID "${customerId}-1"`<br>[P49](../../acceptance/features/streams.feature) |
+| Leia um evento SSE completo e torne-o o evento atual deste stream.<br>`httpclient.nextEvent` | `I read the next SSE event from HTTP stream "progress"`<br>[P49](../../acceptance/features/streams.feature) |
+| Confira o tipo do evento SSE atual sem ler outro evento.<br>`httpclient.eventType` | `HTTP stream "progress" event type should equal "payment"`<br>[P49](../../acceptance/features/streams.feature) |
+| Confira o ID do evento SSE atual sem ler outro evento.<br>`httpclient.eventID` | `HTTP stream "progress" event ID should equal "${customerId}-1"`<br>[P49](../../acceptance/features/streams.feature) |
+| Leia um evento SSE completo e compare o tipo e o ID.<br>`httpclient.streamEvent` | `HTTP stream "progress" should deliver event "payment" with ID "${customerId}-1"`<br>[P50](../../acceptance/features/streams.feature) |
 | Leia um documento JSON completo de um stream com um registro por linha.<br>`httpclient.streamRecord` | `I read the next NDJSON record from HTTP stream "export"`<br>[P51](../../acceptance/features/streams.feature) |
 | Confira o único resultado de um JSONPath no registro NDJSON atual ou nos dados do evento SSE atual.<br>`httpclient.streamField` | `HTTP stream "progress" field "$.status" should equal "PENDING"`<br>[P49](../../acceptance/features/streams.feature) |
 | Confira a contagem exata de registros, exija o fim do stream e colete os trailers.<br>`httpclient.streamEnd` | `HTTP stream "progress" should end after 3 records`<br>[P49](../../acceptance/features/streams.feature) |
@@ -596,7 +601,7 @@ Veja também · [Voltar a uma resposta nomeada](#history) · [Verificar um downl
 <a id="downloads"></a>
 ### Verificar um download binário
 
-Um download limpa a resposta comum. Use o último download concluído para conferir o tamanho e o resumo SHA-256. Diferencie os bytes codificados dos decodificados. Um tamanho codificado indisponível não equivale a zero. [Guia](http-downloads.md#overview)
+Um download limpa a resposta comum. Salve um cabeçalho do último download concluído e compare o resumo SHA-256 com o dos bytes correspondentes, codificados ou decodificados. Um tamanho codificado indisponível não equivale a zero. [Guia](http-captures.md#headers)
 
 <!-- steps -->
 
@@ -606,6 +611,7 @@ Um download limpa a resposta comum. Use o último download concluído para confe
 | Leia a resposta de um GET com limites separados para os bytes codificados visíveis e os decodificados.<br>`httpclient.downloadBounded` | `I download "GET /test/binary/receipt" within 65536 encoded and 2097152 decoded bytes`<br>[P57](../../acceptance/features/downloads.feature) |
 | Confira o status do último download concluído.<br>`httpclient.downloadStatus` | `the HTTP download status should be 200`<br>[P55](../../acceptance/features/downloads.feature) |
 | Compare um único cabeçalho do último download concluído.<br>`httpclient.downloadHeader` | `the HTTP download header "Content-Type" should equal "application/octet-stream"`<br>[P55](../../acceptance/features/downloads.feature) |
+| Salve no estado do cenário o único valor de um cabeçalho do último download concluído.<br>`httpclient.downloadSaveHeader` | `I save the HTTP download header "X-Receipt-SHA256" as "receiptDigest"`<br>[P55](../../acceptance/features/downloads.feature) |
 | Compare o tamanho dos dados codificados ou decodificados do último download concluído.<br>`httpclient.downloadSize` | `the HTTP download "decoded" size should be 2097152 bytes`<br>[P55](../../acceptance/features/downloads.feature) |
 | Compare o resumo SHA-256 dos dados codificados ou decodificados com uma string hexadecimal.<br>`httpclient.downloadDigest` | `the HTTP download "decoded" SHA-256 should equal "91d3beb88a9b2f778a6c44a1c53b63d3c79931845a9aef84b3fb414610bd1938"`<br>[P55](../../acceptance/features/downloads.feature) |
 | Exija que o transporte tenha decodificado a resposta sem expor o tamanho nem o resumo dos dados codificados.<br>`httpclient.downloadUnavailable` | `the HTTP download encoded measurements should be unavailable`<br>[P58](../../acceptance/features/downloads.feature) |

@@ -178,6 +178,59 @@ chamadas, libera a consulta e exige uma autorização. Uma chamada antecipada
 injetada no teste confirma que o detector funciona. O teste observa a chegada
 da requisição ao banco.
 
+<a id="counts"></a>
+## Escolha a contagem e a comparação
+
+Compile a [CLI desta revisão](steps.md#cli) para usar a forma numérica.
+Uma leitura do registro conta as chamadas ao mock habilitado desde a
+ativação. Em P69, o banco já recebeu uma chamada no momento da verificação.
+
+```gherkin
+Then the HTTP mock "authorize-payment" call count should equal 1
+```
+
+Use `call count should equal <calls>` em um Scenario Outline para qualquer
+inteiro não negativo. As formas anteriores continuam válidas. Use
+`should not have been called` para zero, `should have been called once` para
+uma e `should have been called 2 times` para duas ou mais, ajustando o
+número. Se a leitura do registro falhar, a verificação imediata falha.
+
+Execute as [três linhas](../../examples/payments/counts.feature) a partir da raiz
+do repositório com o [ambiente isolado e as quatro variáveis](run.md#payment).
+Use a configuração comum de pagamentos com as notificações desativadas.
+
+```sh
+cd acceptance
+stepport check --strict ../examples/payments/counts.feature
+stepport run ../examples/payments/counts.feature
+```
+
+Espere 3 cenários e 18 steps. Um valor zero produz 400 antes de qualquer
+consulta ao cliente. Um pagamento válido exige uma consulta. Uma falha
+temporária 503 seguida de recuperação exige duas. Cada linha usa novos
+mocks e seu próprio ID de cliente.
+
+| Medida | Valor exato | Limites inferior e superior inclusivos | Unidade e abrangência |
+|---|---|---|---|
+| Contagem imediata | `should equal` | — | Chamadas a um mock em uma leitura |
+| [Contagem na janela](#windows) | `should equal` | `at least`, `at most` | Chamadas desde a ativação até a decisão |
+| Corpo da resposta em memória ou da requisição capturada | `should be` | `at least`, `at most` | Bytes lidos pelo cliente ou capturados em uma tentativa |
+| Download | `should be` | Use `within` para limitar a transferência | Bytes codificados ou decodificados |
+| Tempo total da resposta ou tentativa | — | `within` define um limite superior positivo | Duração no cliente até a conclusão ou o desfecho da tentativa |
+| Fase da resposta | — | `at least`, `at most` | Tempo desde o início até o marco ou duração da leitura do corpo |
+| Tempo de serviço ou intervalo entre tentativas | — | `at least`, `at most` | Milissegundos inteiros no relógio do provedor |
+
+Os limites aceitam igualdade. Use uma duração entre aspas, como `"250ms"`.
+Uma [medição de fase](http-measurements.md#client) pode estar indisponível,
+como a do primeiro byte de um corpo vazio. Meça o
+[intervalo entre tentativas](http-measurements.md#provider) entre inícios
+consecutivos, a partir da segunda tentativa. A falta de uma medição não comprova zero.
+
+Para entrega até um prazo, use a [espera pela chegada](http-mock.md#waiting).
+Para verificar ausência, observe o intervalo inteiro. Uma segunda janela
+tem seu próprio prazo e continua contando desde a ativação. Mantenha a ação
+fora das observações. Verifique o provedor para detectar chamadas a outras rotas.
+
 <a id="windows"></a>
 ## Conte as chamadas durante uma janela inteira
 

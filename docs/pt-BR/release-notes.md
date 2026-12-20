@@ -26,11 +26,15 @@ Consulte as verificações da versão na [issue #97](https://github.com/stepport
 
 Depois de seguir o [guia inicial](getting-started.md#consumer),
 volte à raiz do repositório no mesmo terminal. Mantenha a variável `consumer`
-definida. O comando usa a CLI instalada para conferir um cenário de cada etapa.
+definida. Use os cenários da mesma tag da CLI. Na revisão atual, o P49 usa
+steps mais recentes.
 
 ```sh
 (
-  cd acceptance
+  set -e
+  preview=$(mktemp -d "$consumer/preview.XXXXXXXX")
+  git archive v0.5.0 acceptance | tar -xf - -C "$preview"
+  cd "$preview/acceptance"
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
   "$consumer/bin/stepport" check --tags '@P04,@P34,@P44,@P49,@P77'

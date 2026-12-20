@@ -2,10 +2,14 @@ package httpclient
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/iotest"
 )
@@ -16,6 +20,8 @@ func TestStreamCorpus(t *testing.T) {
 	var cases []struct {
 		Name, Format, Input, Error string
 		Bytes, RecordBytes         int
+		Checks                     []string
+		Failure                    string
 		Records                    []struct {
 			ID, Kind string
 			Value    any
@@ -57,7 +63,36 @@ func TestStreamCorpus(t *testing.T) {
 					t.Errorf("expected EOF or %q, got %v", tc.Error, err)
 				}
 			}
+			if len(tc.Checks) != 0 {
+				checkEventSteps(t, tc.Input, limits, tc.Checks, tc.Failure)
+			}
 		})
+	}
+}
+
+// A valid wire sequence can still violate the scenario's expected order.
+// Replay the same bytes through the public steps and count subscriptions.
+func checkEventSteps(t *testing.T, data string, limits streamLimits, checks []string, failure string) {
+	t.Helper()
+	if limits.format != "sse" {
+		t.Fatal("event checks require SSE")
+	}
+	var subscriptions atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		subscriptions.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeResponse(t, w, data)
+	}))
+	defer server.Close()
+	steps := fmt.Sprintf(`When I open HTTP stream "s" to "GET <base>/events"
+  | name        | value |
+  | format      | sse   |
+  | bytes       | %d    |
+  | recordBytes | %d    |
+And %s`, limits.bytes, limits.recordBytes, strings.Join(checks, "\nAnd "))
+	runStreamFeature(t, t.Context(), server.URL, steps, failure)
+	if subscriptions.Load() != 1 {
+		t.Fatalf("expected one subscription, got %d", subscriptions.Load())
 	}
 }
 

@@ -3,6 +3,13 @@ package main
 // portuguesePurposes translates each built-in step's Usage for the pt-BR catalogue.
 func portuguesePurposes() map[string]string {
 	return map[string]string{
+		"httpmock.countExact":           "Confira a contagem atual de chamadas em uma única leitura, inclusive para zero e um.",
+		"httpclient.namedStatus":        "Confira o status de uma resposta nomeada sem trocar a seleção nem enviar outra requisição.",
+		"httpclient.downloadSaveHeader": "Salve no estado do cenário o único valor de um cabeçalho do último download concluído.",
+		"httpclient.nextEvent":          "Leia um evento SSE completo e torne-o o evento atual deste stream.",
+		"httpclient.eventType":          "Confira o tipo do evento SSE atual sem ler outro evento.",
+		"httpclient.eventID":            "Confira o ID do evento SSE atual sem ler outro evento.",
+
 		"context.uuid":            "Salve um UUID de versão 4 no estado do cenário.",
 		"httpclient.name":         "Dê um nome exclusivo à próxima requisição.",
 		"httpclient.select":       "Selecione a resposta de uma requisição concluída pelo nome atribuído no cenário.",

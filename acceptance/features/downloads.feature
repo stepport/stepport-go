@@ -17,7 +17,9 @@ Feature: Check a large binary receipt without buffering the response
     And the HTTP download "encoded" SHA-256 should equal "91d3beb88a9b2f778a6c44a1c53b63d3c79931845a9aef84b3fb414610bd1938"
     And the HTTP download "decoded" SHA-256 should equal "91d3beb88a9b2f778a6c44a1c53b63d3c79931845a9aef84b3fb414610bd1938"
     When I select the HTTP response for "health"
-    Then the HTTP response field "$.status" should equal "UP"
+    And I save the HTTP download header "X-Receipt-SHA256" as "receiptDigest"
+    Then the HTTP download "decoded" SHA-256 should equal "${receiptDigest}"
+    And the HTTP response field "$.status" should equal "UP"
 
   @P56
   Scenario: Resume a receipt at a nonaligned offset and detect a range beyond EOF
@@ -28,6 +30,7 @@ Feature: Check a large binary receipt without buffering the response
     When I download "GET /test/binary/receipt" within 1048575 encoded and 1048575 decoded bytes
     Then the HTTP download status should be 206
     And the HTTP download header "Content-Range" should equal "bytes 0-1048574/2097152"
+    And I save the HTTP download header "X-Receipt-SHA256" as "receiptDigest"
     And the HTTP download "decoded" SHA-256 should equal "d8222d77ac43a9391cb348ce3a3bb3c0221a4a666e907b5bc77de56a41f37848"
     Given I set the HTTP request headers
       | name  | value          |
@@ -35,6 +38,7 @@ Feature: Check a large binary receipt without buffering the response
     When I download "GET /test/binary/receipt" within 1048577 decoded bytes
     Then the HTTP download status should be 206
     And the HTTP download header "Content-Range" should equal "bytes 1048575-2097151/2097152"
+    And the HTTP download header "X-Receipt-SHA256" should equal "${receiptDigest}"
     And the HTTP download "decoded" SHA-256 should equal "cf478bc4aee081811ebd7e762a01c8c17331e70ebed5215bbfe482d5cb0d0612"
     Given I set the HTTP request headers
       | name  | value          |
@@ -52,6 +56,8 @@ Feature: Check a large binary receipt without buffering the response
     When I download "GET /test/binary/receipt" within 65536 encoded and 2097152 decoded bytes
     Then the HTTP download status should be 200
     And the HTTP download header "Content-Encoding" should equal "gzip"
+    And I save the HTTP download header "X-Receipt-SHA256" as "receiptDigest"
+    And the HTTP download "decoded" SHA-256 should equal "${receiptDigest}"
     And the HTTP download "decoded" size should be 2097152 bytes
     And the HTTP download "decoded" SHA-256 should equal "91d3beb88a9b2f778a6c44a1c53b63d3c79931845a9aef84b3fb414610bd1938"
 

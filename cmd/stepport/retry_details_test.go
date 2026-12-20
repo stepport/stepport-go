@@ -76,6 +76,7 @@ func TestRetryDetails(t *testing.T) {
 		{"missing timing", spacing, "httpmock.spacingMaximum", "unavailable", "", 0, 0},
 		{"wrong attempt", "attempt 3 should have recorded status 200", "httpmock.attemptStatus", "selection", "", 0, 0},
 		{"count", "should have been called 3 times", "httpmock.count", "mismatch", "calls", 3, 2},
+		{"numeric zero", "call count should equal 0", "httpmock.countExact", "mismatch", "calls", 0, 2},
 	} {
 		for _, format := range []string{"text", "junit"} {
 			t.Run(tc.name+"/"+format, func(t *testing.T) {
