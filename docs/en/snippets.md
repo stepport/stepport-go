@@ -40,6 +40,28 @@ Copy-Item -LiteralPath $preview.FullName -Destination .vscode/stepport.code-snip
 Repeat after changing CLI versions. Keep only one StepPort export active
 to avoid duplicate suggestions. Remove just the generated entries to uninstall.
 
+<a id="storage"></a>
+## Add storage completions
+
+With the [CLI from this revision](steps.md#cli), replace the command before
+the redirection or pipe in the [installation instructions](#install) with
+one of the following.
+
+```sh
+stepport snippets --catalogue redis
+stepport snippets --guided --catalogue redis,postgresql
+```
+
+One export includes all 99 built-ins plus the selected steps. Choose
+`redis` for eight more or `postgresql` for four. Selecting both gives 111
+entries, or 113 with the two feature starters in guided mode. After a
+Gherkin keyword, try `sp-redis-waitMatch` or `sp-postgresql-rows`. Guided
+mode also accepts `sp-cache-waitMatch` and `sp-query-rows`. Keep the
+generated escapes so the editor inserts literal JSONPath expressions.
+Replace example names and fixtures with those in your [registered Go
+suite](persistence-adoption.md). [Check the feature offline](check.md#storage)
+with the same catalogues.
+
 <a id="example"></a>
 ## Start with a passing scenario
 

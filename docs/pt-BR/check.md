@@ -1,11 +1,12 @@
 <a id="overview"></a>
-# Verifique cenários HTTP sem acessar a rede
+# Verifique cenários HTTP e de persistência sem acessar a rede
 
 Antes de iniciar um serviço, use `stepport check` para detectar um filtro
 sem cenários, um erro de configuração ou um step que a suíte HTTP padrão
 não reconhece. O comando lê arquivos locais e variáveis de ambiente. Ele
 não inicia cenários nem envia requisições ao serviço ou ao WireMock.
-Para executar os cenários verificados, use [stepport run](run.md).
+Use [stepport run](run.md) para os steps integrados. Para [persistência](#storage),
+execute os cenários em Go.
 
 <a id="example"></a>
 ## Experimente o exemplo HTTP
@@ -113,6 +114,47 @@ Ele acompanha quais valores o cenário poderia ter salvo e deixa o conteúdo
 e os campos aninhados para a execução. Um aviso por si só preserva o código
 de saída 0 e o resumo normal em stdout. Adiar a verificação de um caminho
 ou nome não habilita a interpolação em posições que exigem um literal.
+
+<a id="storage"></a>
+## Verifique Redis e PostgreSQL offline
+
+Use a [CLI desta revisão](steps.md#cli). Informe `--catalogue redis`,
+`--catalogue postgresql` ou `--catalogue redis,postgresql` antes dos caminhos.
+Comece na raiz do repositório sem sobrescrever a configuração com variáveis
+`STEPPORT_`. Execute a verificação no diretório a partir do qual o caminho
+das fixtures é válido. O exemplo usa valores locais nas opções HTTP obrigatórias.
+
+```sh
+(
+  cd acceptance/redis
+  APP_URL=http://127.0.0.1:8080 CUSTOMER_URL=http://127.0.0.1:8081 \
+  BANK_URL=http://127.0.0.1:8082 PLAYGROUND_TOKEN=offline \
+  stepport check --strict --catalogue redis --tags @P84 features
+)
+```
+
+Com ou sem `--strict`, cada step de persistência selecionado deve corresponder
+a uma única forma e não aceita tabela nem Doc String. A CLI verifica caminhos
+relativos de fixtures, formatos aceitos, nomes literais, sintaxe de placeholders,
+prazos positivos e seletores JSONPath. Confere matchers estáticos de Redis
+e, no PostgreSQL, parâmetros, estrutura das linhas, compatibilidade entre tipos
+de células e modo de ordenação. Acrescente `--strict` para as
+[verificações adicionais de HTTP](#strict).
+
+Cada step de persistência que passa por essas verificações gera um aviso
+em stderr. O P84 inclui a linha abaixo.
+
+```text
+stepport check: features/reports.feature:114: redis.capture: deferred: run the registered Go suite to verify the selected snapshot and field
+```
+
+O resumo permanece em stdout. O código 0 admite verificações pendentes.
+Só a [suíte Go com os leitores registrados](persistence-adoption.md) pode
+confirmar nomes, valores gerados, matchers personalizados, definições das
+colunas, linhas retornadas, expiração, capturas e tempos. Arquivo ausente,
+step fora dos catálogos selecionados ou filtro sem cenários resultam em 1.
+Nome de catálogo desconhecido ou repetido resulta em 2. O `stepport run`
+rejeita a opção e detecta steps de persistência na seleção antes de enviar requisições.
 
 <a id="limits"></a>
 ## Interprete o resultado

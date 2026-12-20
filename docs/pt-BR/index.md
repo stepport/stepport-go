@@ -46,6 +46,8 @@ Use a [extensão opcional do Redis](redis.md) para verificar se a repetição
 preserva o ID do pagamento e o instante de expiração original.
 Verifique [relatórios](redis.md#records) pelo nome do registro e confira o
 [contrato de persistência](persistence.md#overview) com seus exemplos offline.
+Siga o [guia de adoção da persistência](persistence-adoption.md) para descobrir
+steps opcionais, diagnosticar duas falhas simuladas e voltar à v0.6.0.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade

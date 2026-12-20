@@ -46,6 +46,8 @@ Use the [optional Redis extension](redis.md) to verify that replay preserves
 the payment ID and the original expiry.
 Check [report snapshots](redis.md#records) by name and review the
 [storage contract](persistence.md#overview) with its offline examples.
+Follow the [storage adoption guide](persistence-adoption.md) to discover
+optional steps, diagnose two simulated failures and return to v0.6.0.
 
 <a id="compatibility"></a>
 ## Check compatibility

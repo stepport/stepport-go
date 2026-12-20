@@ -1,5 +1,5 @@
 <a id="overview"></a>
-# Escolha um step HTTP
+# Escolha um step de HTTP ou persistência
 
 Comece pela pergunta que seu teste precisa responder. Para [rodar o primeiro cenário](getting-started.md)
 basta enviar a requisição e conferir o status e o corpo. Em um pagamento, talvez você queira saber
@@ -13,13 +13,14 @@ a tag **P** indicada na feature. No [VS Code](snippets.md), use
 `sp-` e troque o ponto do ID por um hífen. Consulte os [padrões](../../spec/steps.json)
 e as [regras de escrita](design.md#grammar) ao trocar os argumentos.
 
-O índice cobre os steps integrados à CLI. As extensões de [PostgreSQL](postgresql.md),
-[Redis](redis.md) e os [steps personalizados](core.md#existing) dependem de registro na suíte Go.
+A CLI começa com 99 steps integrados. Adicione os de [persistência](#storage)
+para uso offline. Registre os leitores e os [steps personalizados](core.md#existing) na suíte Go.
 
 - [Requisições essenciais](#essential)
 - [Testes de componentes](#component)
 - [Confiabilidade](#reliability)
 - [HTTP especializado](#specialized)
+- [Redis e PostgreSQL](#storage)
 
 <a id="cli"></a>
 ## Pesquise pelo terminal
@@ -68,6 +69,33 @@ As três verificações contam chamadas desde a ativação.
 O comando retorna 0 para resultados ou ajuda, 1 para busca sem resultados,
 ID ou família desconhecidos ou erro de saída e 2 para argumentos inválidos.
 Os diagnósticos vão para a saída de erro sem repetir a consulta.
+
+<a id="storage"></a>
+## Escolha uma verificação de persistência
+
+Use a [CLI desta revisão](#cli). A opção `--catalogue` surgiu após a v0.6.0.
+Informe um nome ou os dois, sem repetir. Use `--id` para copiar um exemplo
+completo e identificar o registro necessário em Go.
+
+```sh
+stepport steps --catalogue redis --family cache
+stepport steps --catalogue postgresql --family query
+stepport steps --catalogue redis,postgresql --id redis.waitMatch
+stepport steps --catalogue redis --catalogue postgresql --id postgresql.rows
+```
+
+| Tarefa | Família | IDs dos steps |
+|---|---|---|
+| Conferir a repetição do pagamento e a expiração original | [cache](redis.md#read) | `redis.record` |
+| Conferir ausência, presença ou conteúdo agora | [cache](redis.md#records) | `redis.absent`, `redis.present`, `redis.match` |
+| Aguardar ausência, presença ou conteúdo | [cache](redis.md#wait) | `redis.waitAbsent`, `redis.waitPresent`, `redis.waitMatch` |
+| Conferir uma linha ou o resultado completo | [query](postgresql.md#rows) | `postgresql.row`, `postgresql.rows` |
+| Aguardar o resultado completo | [query](postgresql.md#rows) | `postgresql.wait` |
+| Salvar um campo do último valor verificado sem repetir a leitura | cache ou query | `redis.capture`, `postgresql.capture` |
+
+Use a mesma seleção para [snippets](snippets.md#storage) e
+[verificações offline](check.md#storage). Execute a feature na
+[suíte Go com os leitores registrados](persistence-adoption.md#prepare).
 
 <a id="essential"></a>
 ## Requisições essenciais

@@ -22,23 +22,38 @@ type stepGuide struct {
 
 // Build from the installed definitions, never a project's configuration or
 // files. Iterate the task map, not the lookup table, for stable results.
-func loadGuide() (stepGuide, error) {
+func loadGuide(owners ...string) (stepGuide, error) {
 	var guide stepGuide
 	if err := json.Unmarshal([]byte(spec.StepFamilies()), &guide.families); err != nil {
 		return stepGuide{}, err
 	}
-	steps, err := builtinSuite().Catalogue()
+	suite := builtinSuite()
+	extra, err := catalogues(owners).install(suite)
+	if err != nil {
+		return stepGuide{}, err
+	}
+	guide.families = append(guide.families, extra...)
+	steps, err := suite.Catalogue()
 	if err != nil {
 		return stepGuide{}, err
 	}
 	guide.steps = make(map[string]stepport.Step, len(steps))
 	for _, step := range steps {
+		if len(owners) > 0 {
+			if match, err := suite.Match(step.Example); err != nil || match.ID != step.ID {
+				return stepGuide{}, fmt.Errorf("ambiguous example for %s", step.ID)
+			}
+		}
 		guide.steps[step.ID] = step
 	}
 	return guide, nil
 }
 
 func runSteps(args []string, stdout, stderr io.Writer) int {
+	args, selected, err := authoringArgs(args)
+	if err != nil {
+		return write(stderr, usage, 2)
+	}
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 		return write(stdout, usage, 0)
 	}
@@ -56,7 +71,7 @@ func runSteps(args []string, stdout, stderr io.Writer) int {
 			return write(stderr, usage, 2)
 		}
 	}
-	guide, err := loadGuide()
+	guide, err := loadGuide(selected...)
 	if err != nil {
 		return write(stderr, "stepport steps: cannot load catalogue\n", 1)
 	}
@@ -98,10 +113,17 @@ func runSteps(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if out.Len() == 0 {
+		if len(selected) != 0 {
+			return write(stderr, "stepport steps: no matching steps in the selected catalogues. Check the search and --catalogue names.\n", 1)
+		}
 		return write(stderr, "stepport steps: no matching built-in steps. Run stepport steps to list all.\n", 1)
 	}
 	if id == "" {
-		out.WriteString("\nUse stepport steps --id ID for the pattern and complete example.\n")
+		flag := ""
+		if len(selected) > 0 {
+			flag = " --catalogue " + strings.Join(selected, ",")
+		}
+		fmt.Fprintf(&out, "\nUse stepport steps%s --id ID for the pattern and complete example.\n", flag)
 	}
 	return write(stdout, out.String(), 0)
 }

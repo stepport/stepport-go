@@ -18,13 +18,17 @@ type snippet struct {
 }
 
 func runSnippets(args []string, stdout, stderr io.Writer) int {
+	args, selected, err := authoringArgs(args)
+	if err != nil {
+		return write(stderr, usage, 2)
+	}
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 		return write(stdout, usage, 0)
 	}
 	if len(args) > 1 || len(args) == 1 && args[0] != "--guided" {
 		return write(stderr, usage, 2)
 	}
-	if err := exportSnippets(stdout, len(args) == 1); err != nil {
+	if err := exportSnippets(stdout, len(args) == 1, selected); err != nil {
 		return write(stderr, "stepport snippets: cannot export snippets\n", 1)
 	}
 	return 0
@@ -45,8 +49,8 @@ func (f stepFamily) prefix(id string) string {
 	return prefix + "-" + strings.ToLower(action[:1]) + action[1:]
 }
 
-func exportSnippets(w io.Writer, guided bool) error {
-	guide, err := loadGuide()
+func exportSnippets(w io.Writer, guided bool, selected catalogues) error {
+	guide, err := loadGuide(selected...)
 	if err != nil {
 		return err
 	}

@@ -24,7 +24,8 @@ Os contratos do [PostgreSQL](../../spec/postgresql.json) e do
 [Redis](../../spec/redis.json) definem sua própria [gramática opcional](#optional-grammar).
 Uma suíte Go só reconhece [`postgresql.row`](postgresql.md#read) ou
 [`redis.record`](redis.md#read) após registrar a extensão correspondente.
-A CLI usa o catálogo integrado.
+A CLI usa o catálogo integrado por padrão. [Selecione as formas opcionais](steps.md#storage)
+para uso offline.
 
 Use a Data Table com `name` e `value` da operação para configurar a requisição.
 Preserve a ordem de parâmetros de consulta repetidos. As opções substituem
@@ -60,7 +61,10 @@ Mantenha o objeto `step` original e acrescente novas formas ao array opcional
 Conte o original uma única vez. Use um único array `stepCases` para a extensão.
 O [exemplo com três formas](../../internal/cataloguetest/testdata/multiple.json)
 e sua [feature](../../internal/cataloguetest/testdata/multiple.feature)
-servem apenas aos testes. A CLI continua usando as 99 formas integradas.
+servem apenas aos testes. Mantenha as 99 formas integradas independentes dos leitores.
+Ao acrescentar uma forma de persistência, atualize a descrição da tarefa na CLI,
+os formatos de argumento aceitos e as [verificações offline](check.md#storage).
+A CLI incorpora os contratos portáteis e não executa steps de persistência.
 
 1. Dê a cada forma um `id` único com o prefixo da extensão, um `pattern`
    único e um `example` concreto sem a palavra-chave do Gherkin. Registre

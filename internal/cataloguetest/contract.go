@@ -1,4 +1,4 @@
-// Package cataloguetest describes the optional grammar used by offline tests.
+// Package cataloguetest describes the optional grammar used by offline tooling and tests.
 // It has no dependency on StepPort or a storage driver.
 package cataloguetest
 
