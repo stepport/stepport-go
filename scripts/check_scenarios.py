@@ -6,10 +6,13 @@ import sys
 from pathlib import Path
 
 
+SLOT = re.compile(r"(\{string\}|\{int\})")
+
+
 def expression(pattern):
     """Only the two documented slots have special meaning."""
     slots = {"{string}": r'"(?:[^"\\\r\n]|\\["\\])+"', "{int}": r"[0-9]+"}
-    parts = re.split(r"(\{string\}|\{int\})", pattern)
+    parts = SLOT.split(pattern)
     return re.compile("".join(slots.get(part, re.escape(part)) for part in parts))
 
 
@@ -20,17 +23,77 @@ def classify(text, patterns):
     return "ambiguous" if matches else "undefined"
 
 
+def check_table(columns, rows):
+    if (not isinstance(columns, list) or not columns
+            or any(not isinstance(c, str) or not c.strip() for c in columns)
+            or not isinstance(rows, list) or len(rows) < 2 or rows[0] != columns):
+        raise ValueError(f"expected table with columns {columns} and data")
+    for row in rows:
+        if not isinstance(row, list) or len(row) != len(columns) or not all(isinstance(cell, str) for cell in row):
+            raise ValueError("expected one string per column")
+
+
 def check_argument(form, argument):
+    """Validate every use and return the full argument for example comparison."""
     kind = form.get("argument")
     if kind == "table":
-        rows = argument.get("dataTable", {}).get("rows", [])
-        if len(rows) < 2 or [cell["value"] for cell in rows[0]["cells"]] != form["columns"]:
-            raise ValueError(f"expected table with columns {form['columns']} and data")
-    elif kind == "doc":
+        table = argument.get("dataTable", {})
+        rows = [[cell["value"] for cell in row["cells"]] for row in table.get("rows", [])]
+        check_table(form["columns"], rows)
+        return rows
+    if kind == "doc":
         if "docString" not in argument:
             raise ValueError("expected a Doc String")
-    elif kind is not None or argument:
+        doc = argument["docString"]
+        return {"mediaType": doc.get("mediaType", ""), "content": doc["content"]}
+    if kind is not None or argument:
         raise ValueError(f"unexpected argument for {form['id']}")
+
+
+def check_form(form):
+    required = {"id", "pattern", "example"}
+    if not isinstance(form, dict) or any(not isinstance(form.get(k), str) or not form[k].strip() for k in required):
+        raise ValueError("expected an optional step with id, pattern and example")
+    literal = SLOT.sub("", form["pattern"])
+    if "{" in literal or "}" in literal:
+        raise ValueError(f"{form['id']}: unsupported slot")
+    if form.get("argument") == "table":
+        required.update(("argument", "columns", "exampleTable"))
+        check_table(form.get("columns"), form.get("exampleTable"))
+    elif form.get("argument") == "doc":
+        required.update(("argument", "exampleDoc"))
+        doc = form.get("exampleDoc")
+        if (not isinstance(doc, dict) or doc.keys() != {"mediaType", "content"}
+                or not all(isinstance(value, str) for value in doc.values())):
+            raise ValueError(f"{form['id']}: expected exampleDoc with mediaType and content")
+    if form.keys() != required:
+        raise ValueError(f"{form['id']}: unsupported argument or fields")
+
+
+def extension_forms(spec):
+    """Keep the original step once and append any additional definitions."""
+    if not isinstance(spec, dict) or "steps" in spec or not isinstance(spec.get("additionalSteps", []), list):
+        raise ValueError("expected step and optional additionalSteps array")
+    forms = [spec.get("step"), *spec.get("additionalSteps", [])]
+    cases = spec.get("stepCases")
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("expected stepCases for optional steps")
+    examples = set()
+    for case in cases:
+        if (not isinstance(case, dict) or case.keys() != {"text", "expected"}
+                or not all(isinstance(value, str) for value in case.values())):
+            raise ValueError("expected stepCases with text and expected ID")
+        examples.add((case["text"], case["expected"]))
+    owner = None
+    for form in forms:
+        check_form(form)
+        prefix, _, name = form["id"].partition(".")
+        if not prefix.strip() or not name.strip() or owner not in (None, prefix):
+            raise ValueError("expected qualified step IDs from the same extension")
+        owner = prefix
+        if (form["example"], form["id"]) not in examples:
+            raise ValueError(f"{form['id']}: missing positive matching case for the published example")
+    return forms
 
 
 def scenarios(path):
@@ -49,11 +112,13 @@ def scenarios(path):
     return result
 
 
-def check(paths, forms, cases, diagnostics=()):
+def check(paths, forms, cases, diagnostics=(), *, subset=False):
     catalogue = {form["id"]: form for form in forms}
     if len(forms) != len(catalogue) or catalogue.keys() & {"undefined", "ambiguous", "custom"}:
         raise ValueError("expected unique, non-reserved step IDs")
     patterns = {key: expression(form["pattern"]) for key, form in catalogue.items()}
+    if len({form["pattern"] for form in forms}) != len(forms):
+        raise ValueError("duplicate step pattern")
     for case in cases:
         extra = {"custom": expression(case["custom"])} if "custom" in case else {}
         actual = classify(case["text"], patterns | extra)
@@ -84,32 +149,46 @@ def check(paths, forms, cases, diagnostics=()):
                 if key not in catalogue:
                     raise ValueError(f"{source}: {key} step {text!r}")
                 try:
-                    check_argument(catalogue[key], step.get("argument", {}))
+                    form = catalogue[key]
+                    argument = check_argument(form, step.get("argument", {}))
                 except ValueError as error:
                     raise ValueError(f"{source}: {text!r}: {error}") from error
+                # Built-in examples live in the Go catalogue. Optional forms
+                # publish their complete example alongside the pattern.
+                if "example" in form:
+                    required = "@needs-" + key.partition(".")[0]
+                    if required not in tags:
+                        raise ValueError(f"{source}: {key} requires {required}")
+                    if "@expected-failure" in tags or text != form["example"]:
+                        continue
+                    if argument != form.get("exampleTable", form.get("exampleDoc")):
+                        continue
                 covered.add(key)
             if "@expected-failure" in tags:
                 expected = failures.pop(keys[0][1:], None)
                 if expected != key:
                     raise ValueError(f"{source}: expected diagnostic for final step {key}")
-    if failures:
+    # A diagnostic may belong to another provider. The combined pass
+    # checks that every diagnostic corresponds to an actual failure.
+    if failures and not subset:
         raise ValueError(f"diagnostics without expected failures: {sorted(failures)}")
     if not names:
         raise ValueError("no scenarios found")
     if missing := catalogue.keys() - covered:
-        raise ValueError(f"step forms without scenarios: {sorted(missing)}")
+        raise ValueError(f"step forms without scenarios covering their examples: {sorted(missing)}")
     return len(names)
 
 
 def check_corpus(http, forms, cases, diagnostics, extensions):
     # Keep HTTP self-contained. Each optional suite can use only the HTTP
-    # catalogue and its own step. Also check global IDs and ambiguities.
-    check(http, forms, cases, diagnostics)
+    # catalogue and its own steps. Also check global IDs and ambiguities.
+    check(http, forms, cases, diagnostics, subset=True)
     paths, all_forms, all_cases = list(http), list(forms), list(cases)
     for features, spec in extensions:
-        check([*http, *features], [*forms, spec["step"]], [*cases, *spec["stepCases"]], diagnostics)
+        optional = extension_forms(spec)
+        check([*http, *features], [*forms, *optional], [*cases, *spec["stepCases"]], diagnostics, subset=True)
         paths.extend(features)
-        all_forms.append(spec["step"])
+        all_forms.extend(optional)
         all_cases.extend(spec["stepCases"])
     return check(paths, all_forms, all_cases, diagnostics)
 
@@ -129,5 +208,6 @@ if __name__ == "__main__":
     except (OSError, ValueError) as error:
         sys.exit(str(error))
     matching = len(cases) + sum(len(spec["stepCases"]) for _, spec in extensions)
-    print(f"Checked {count} scenarios, {len(forms) + len(extensions)} step forms "
-          f"({len(extensions)} opt-in) and {matching} matching cases.")
+    optional = sum(1 + len(spec.get("additionalSteps", [])) for _, spec in extensions)
+    print(f"Checked {count} scenarios, {len(forms) + optional} step forms "
+          f"({optional} opt-in) and {matching} matching cases.")

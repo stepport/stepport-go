@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stepport/stepport-go/internal/cataloguetest"
 )
 
 type redisRead struct {
@@ -33,8 +35,7 @@ type redisExchange struct {
 // Check the Redis contract against the existing payment fixtures offline.
 func TestRedisContract(t *testing.T) {
 	var contract struct {
-		Step                                    Step
-		StepCases                               []struct{ Text, Expected string }
+		cataloguetest.Contract
 		RunID, IdempotencyKey                   string
 		Request                                 map[string]any
 		Read                                    redisRead
@@ -64,6 +65,12 @@ func TestRedisContract(t *testing.T) {
 		}
 	}
 	readVectors(t, "redis.json", &contract)
+	if err := contract.Validate("redis"); err != nil {
+		t.Fatal(err)
+	}
+	if contract.Step.ID != "redis.record" {
+		t.Fatal("the primary Redis operation must remain redis.record")
+	}
 	if len(contract.Exchanges) != 2 || contract.CustomerCalls != 1 || contract.BankCalls != 1 || contract.WriteAttempts != 1 {
 		t.Fatal("creation and replay require one lookup, one authorisation and one Redis write attempt")
 	}

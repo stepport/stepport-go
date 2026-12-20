@@ -21,7 +21,7 @@ parâmetros descrevem exemplos portáveis sem pressupor uma implementação
 específica de expressões no Godog.
 
 Os contratos do [PostgreSQL](../../spec/postgresql.json) e do
-[Redis](../../spec/redis.json) definem seus próprios `step` e `stepCases`.
+[Redis](../../spec/redis.json) definem sua própria [gramática opcional](#optional-grammar).
 Uma suíte Go só reconhece [`postgresql.row`](postgresql.md#read) ou
 [`redis.record`](redis.md#read) após registrar a extensão correspondente.
 A CLI usa o catálogo integrado.
@@ -51,6 +51,47 @@ Os [exemplos de correspondência](../../spec/step-cases.json) incluem sintaxe
 inválida e conflitos com steps próprios. Duas definições compatíveis tornam
 o step ambíguo mesmo se uma for mais específica. A verificação cobre exemplos
 concretos. O Godog verifica steps nativos na execução em modo estrito.
+
+<a id="optional-grammar"></a>
+## Adicione uma forma a uma extensão opcional
+
+Mantenha o objeto `step` original e acrescente novas formas ao array opcional
+`additionalSteps`. Omitir o array preserva o contrato da v0.6.0.
+Conte o original uma única vez. Use um único array `stepCases` para a extensão.
+O [exemplo com três formas](../../internal/cataloguetest/testdata/multiple.json)
+e sua [feature](../../internal/cataloguetest/testdata/multiple.feature)
+servem apenas aos testes. A CLI continua usando as 99 formas integradas.
+
+1. Dê a cada forma um `id` único com o prefixo da extensão, um `pattern`
+   único e um `example` concreto sem a palavra-chave do Gherkin. Registre
+   o mesmo ID, padrão e exemplo em Go. Acrescente um caso com o exemplo
+   exato em `text` e o ID em `expected`. Inclua uma entrada inválida com
+   `undefined` em `expected`.
+2. Para steps simples, omita os campos de argumento. Para `argument: table`,
+   forneça `columns` e `exampleTable` com o mesmo cabeçalho e pelo menos uma
+   linha de dados. Use strings e a mesma largura em todas as linhas.
+   Para `argument: doc`, forneça `exampleDoc` com `mediaType` (vazio para
+   uma Doc String sem tipo) e `content`.
+3. Inclua o exemplo completo em um cenário de pagamento bem-sucedido no
+   diretório `features` do provedor com a tag `@needs-redis` ou
+   `@needs-postgresql` correspondente. O texto compilado deve coincidir
+   junto com todas as células ou com a Doc String completa e o tipo de mídia.
+   A tag `@expected-failure` exclui o exemplo mesmo quando herdada.
+   Inclua os novos cenários executáveis no respectivo executor de aceitação
+   com serviços em execução.
+
+Na raiz do repositório, com as [dependências dos cenários](index.md#checks)
+instaladas, verifique HTTP isoladamente, cada catálogo opcional com HTTP e
+as duas extensões juntas. As verificações usam apenas arquivos e registros
+locais. Com as dependências disponíveis, dispensam Docker, credenciais de
+leitura e acesso à rede. Detectam conflitos em exemplos concretos sem
+executar os handlers nem ativar os dois bancos no serviço.
+
+```sh
+.venv/bin/python -B scripts/check_scenarios.py
+.venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios.py'
+go test -count=1 . ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis
+```
 
 <a id="standalone"></a>
 ## Inicie um teste em Go

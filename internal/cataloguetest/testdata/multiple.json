@@ -1,0 +1,22 @@
+{
+  "step": {
+    "id": "sample.one", "pattern": "sample {int}", "example": "sample 1"
+  },
+  "additionalSteps": [
+    {
+      "id": "sample.rows", "pattern": "sample rows", "example": "sample rows",
+      "argument": "table", "columns": ["name", "value"],
+      "exampleTable": [["name", "value"], ["amount", "1250"]]
+    },
+    {
+      "id": "sample.body", "pattern": "sample body", "example": "sample body",
+      "argument": "doc", "exampleDoc": {"mediaType": "json", "content": "{\"amount\":1250}"}
+    }
+  ],
+  "stepCases": [
+    {"text": "sample 1", "expected": "sample.one"},
+    {"text": "sample rows", "expected": "sample.rows"},
+    {"text": "sample body", "expected": "sample.body"},
+    {"text": "sample -1", "expected": "undefined"}
+  ]
+}

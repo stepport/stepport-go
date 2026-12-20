@@ -20,7 +20,7 @@ validated separately at runtime. These slots describe the portable examples,
 without assuming a particular Godog expression implementation.
 
 The [PostgreSQL](../../spec/postgresql.json) and [Redis](../../spec/redis.json)
-contracts each define their own `step` and `stepCases`. A Go suite recognises
+contracts each define their own [optional grammar](#optional-grammar). A Go suite recognises
 [`postgresql.row`](postgresql.md#read) or [`redis.record`](redis.md#read)
 only after registering the corresponding extension. The CLI uses the built-in
 catalogue.
@@ -45,6 +45,45 @@ checks on every request, fixture-based selection and bounded counts.
 [Matching examples](../../spec/step-cases.json) include invalid syntax and
 custom conflicts. A step with two candidates is ambiguous even if one is
 more specific. The check covers concrete examples. Godog checks native steps at execution in strict mode.
+
+<a id="optional-grammar"></a>
+## Add a form to an optional extension
+
+Keep the original `step` object and append new forms to the optional
+`additionalSteps` array. Omitting the array keeps the v0.6.0 contract.
+Count the original once. Keep one shared `stepCases` array for the extension.
+The [three-form sample](../../internal/cataloguetest/testdata/multiple.json)
+and its [feature](../../internal/cataloguetest/testdata/multiple.feature)
+are test inputs only. The CLI still uses the 99 built-in forms.
+
+1. Give each form a unique, owner-qualified `id`, a unique `pattern` and
+   a concrete `example` without the Gherkin keyword. Register the same
+   ID, pattern and example in Go. Add a case whose `text` is that exact
+   example and whose `expected` is the ID. Include invalid input with
+   `expected` set to `undefined`.
+2. For plain steps omit the argument fields. For `argument: table`, supply
+   `columns` and `exampleTable` with the same header and at least one data
+   row. Use strings and the same width for every row. For `argument: doc`,
+   supply `exampleDoc` with `mediaType` (empty for an untyped Doc String)
+   and `content`.
+3. Put the full example in one passing payment scenario under the provider's
+   `features` directory with its `@needs-redis` or `@needs-postgresql` tag.
+   The compiled text, every cell or the complete Doc String and media type
+   must match together. An inherited `@expected-failure` never counts.
+   Include new runnable scenarios in the corresponding live acceptance runner.
+
+From the repository root, with the [scenario dependencies](index.md#checks)
+installed, check HTTP alone, each optional catalogue with HTTP and both
+extensions together. These checks use local files and registrations only.
+They need no Docker, reader credentials or network access once dependencies
+are available. They detect conflicts on concrete examples without running
+the handlers or enabling both stores on the service.
+
+```sh
+.venv/bin/python -B scripts/check_scenarios.py
+.venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios.py'
+go test -count=1 . ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis
+```
 
 <a id="standalone"></a>
 ## Start a Go test

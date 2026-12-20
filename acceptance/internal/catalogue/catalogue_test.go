@@ -1,0 +1,140 @@
+package catalogue
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/httpclient"
+	"github.com/stepport/stepport-go/httpmock"
+	"github.com/stepport/stepport-go/internal/cataloguetest"
+	"github.com/stepport/stepport-go/postgresql"
+	"github.com/stepport/stepport-go/redis"
+)
+
+// Register the same combinations that the Python corpus checker evaluates.
+// No feature is executed and no database connection is opened.
+func TestSelectedProviders(t *testing.T) {
+	pg := postgresql.New("postgres://reader:synthetic@localhost/payments", postgresql.Query{
+		Name: "example", SQL: "SELECT 1::bigint AS n", Columns: map[string]postgresql.Type{"n": postgresql.BigInt},
+	})
+	cache := redis.New(redis.Config{
+		Name: "example", Addr: "127.0.0.1:6379", Password: "synthetic",
+		RunID: "22222222-2222-4222-8222-222222222222", BeforeCreate: time.Unix(1700000000, 0),
+	})
+	for _, selected := range [][]stepport.Extension{nil, {pg}, {cache}, {cache, pg}} {
+		s := stepport.New()
+		s.Use(httpclient.New(), httpmock.New())
+		s.Use(selected...)
+		for _, ext := range []stepport.Extension{pg, cache} {
+			owner := ext.Name()
+			c := load(t, "../../../spec/"+owner+".json")
+			enabled := false
+			for _, e := range selected {
+				enabled = enabled || e.Name() == owner
+			}
+			if enabled {
+				if err := check(s, owner, c, "../../"+owner+"/features", ""); err != nil {
+					t.Fatal(err)
+				}
+				continue
+			}
+			for _, f := range c.Forms() {
+				if _, err := s.Match(f.Example); !errors.Is(err, stepport.ErrUndefined) {
+					t.Fatalf("unexpected match for unregistered %s: %v", f.ID, err)
+				}
+			}
+		}
+	}
+}
+
+type sample struct {
+	owner string
+	forms []cataloguetest.Form
+}
+
+func (s sample) Name() string { return s.owner }
+
+func (s sample) Register(r *stepport.Registry) error {
+	for _, f := range s.forms {
+		r.Step(stepport.Step{ID: f.ID, Pattern: f.Pattern, Example: f.Example, Usage: "Test only."},
+			func(context.Context, stepport.Arguments) error { panic("catalogue checks must never run a handler") })
+	}
+	return nil
+}
+
+const fixture = "../../../internal/cataloguetest/testdata/multiple"
+
+func TestMultipleForms(t *testing.T) {
+	c := load(t, fixture+".json")
+	s := stepport.New()
+	s.Use(sample{"sample", c.Forms()})
+	if err := check(s, "sample", c, fixture+".feature", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		edit func(*cataloguetest.Contract)
+		want string
+	}{
+		{"wrong case", func(c *cataloguetest.Contract) { c.StepCases[3].Expected = c.Step.ID }, "got undefined"},
+		{"missing form", func(c *cataloguetest.Contract) { c.AdditionalSteps = c.AdditionalSteps[:1] }, "differs"},
+		{"registration drift", func(c *cataloguetest.Contract) { c.Step.Pattern = "sample 1" }, "differs"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			modified := load(t, fixture+".json")
+			tc.edit(&modified)
+			if err := check(s, "sample", modified, fixture+".feature", ""); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected %q, got %v", tc.want, err)
+			}
+		})
+	}
+
+	partial := stepport.New()
+	partial.Use(sample{"sample", c.Forms()[:2]})
+	if err := check(partial, "sample", c, fixture+".feature", ""); err == nil || !strings.Contains(err.Error(), "got 2") {
+		t.Fatalf("expected a missing registration, got %v", err)
+	}
+
+	// A literal from another provider overlaps the first form's integer slot.
+	s.Use(sample{"other", []cataloguetest.Form{{ID: "other.one", Pattern: "sample 1", Example: "sample 1"}}})
+	if err := check(s, "sample", c, fixture+".feature", ""); !errors.Is(err, stepport.ErrAmbiguous) {
+		t.Fatalf("expected an ambiguous example, got %v", err)
+	}
+}
+
+func TestPassingExamples(t *testing.T) {
+	c := load(t, fixture+".json")
+	s := stepport.New()
+	s.Use(sample{"sample", c.Forms()})
+	data, err := os.ReadFile(fixture + ".feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ from, to, want string }{
+		{"sample 1", "sample 2", "sample.one: no passing"},
+		{"| 1250", "| 9999", "sample.rows: no passing"},
+		{"| name", "| key", "unexpected column"},
+		{`"""json`, `"""yaml`, "sample.body: no passing"},
+		{`"amount":1250`, `"amount":9`, "sample.body: no passing"},
+		{"@needs-sample", "@expected-failure @needs-sample", "no passing"},
+		{"@needs-sample", "@needs-redis", "requires @needs-sample"},
+		{"sample body", "sample 1", "unexpected argument shape"},
+	} {
+		t.Run(tc.to, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "changed.feature")
+			if err := os.WriteFile(path, []byte(strings.Replace(string(data), tc.from, tc.to, 1)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := check(s, "sample", c, path, ""); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
