@@ -6,6 +6,7 @@ StepPort Go runs Gherkin component tests with Godog. Try the
 the `net/http` security fixes). The example includes a typed extension and
 an existing Godog suite. No Docker environment is required.
 
+Follow the [short HTTP lesson](learn-http.md) to see a payment recover after a failed lookup.
 [Run your first HTTP scenario](getting-started.md) in a clean Go module
 or against an external service. [Find a step by task](steps.md) to check
 a response, inspect a retry or detect a duplicate notification.
@@ -40,6 +41,9 @@ the payment ID and the original expiry.
 
 <a id="compatibility"></a>
 ## Check compatibility
+
+Use the [v0.5.0 baseline and comparison sheet](author-baseline.md) to compare
+the work of writing a test and the defects it catches.
 
 Pin the StepPort Go revision in your module. The API can change before
 v1.0.0. When upgrading, compare the exported Go API, [step patterns](../../spec/steps.json),

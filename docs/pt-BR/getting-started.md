@@ -1,15 +1,30 @@
 <a id="overview"></a>
 # Seu primeiro cenário HTTP
 
-Use Git, tar e o patch mais recente do Go 1.26 (no mínimo 1.26.12). Se precisar
+Use Git e o patch mais recente do Go 1.26 (no mínimo 1.26.12). Se precisar
 de uma cópia local, execute `git clone https://github.com/stepport/stepport-go.git`
 e `cd stepport-go`. O [exemplo HTTP](../../examples/http) dispensa Docker
-e serviços externos. Use um terminal sem variáveis `STEPPORT_` definidas.
+e serviços externos. O Go pode baixar dependências na primeira execução.
+Comece em um novo terminal sem variáveis `STEPPORT_` definidas. Siga os
+blocos do seu shell e pare se algum comando falhar.
+
+**Shell POSIX**
 
 ```sh
 unset EXAMPLE_URL STEPPORT_HTTPCLIENT__BASEURL
 go test -count=1 -v ./examples/http
 ```
+
+**PowerShell 7 no Windows**
+
+```powershell
+$env:EXAMPLE_URL = $null
+$env:STEPPORT_HTTPCLIENT__BASEURL = $null
+go test -count=1 -v ./examples/http
+```
+
+Os testes `TestStandalone` e `TestExistingGodog` devem passar. Cada um
+executa o mesmo cenário com seu próprio servidor HTTP temporário.
 
 A [feature](../../examples/http/features/health.feature) usa apenas os steps
 fornecidos pelo cliente HTTP.
@@ -25,7 +40,8 @@ Feature: Service health
 
 A [configuração](../../examples/http/stepport.yaml) associa `health` a
 `GET /health`. A [fixture](../../examples/http/fixtures/health.json) exige
-`{"status":"UP"}`. Por padrão, os dois testes iniciam um servidor HTTP temporário.
+`{"status":"UP"}`. Para usar o exemplo em um projeto novo, instale a CLI e a
+biblioteca a seguir. A CLI só precisa de um serviço ativo para a [execução](#service).
 
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
@@ -34,19 +50,54 @@ Use a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
 para o exemplo, a CLI, a biblioteca e as extensões opcionais de armazenamento.
 Se o clone ainda não tiver a tag, execute `git fetch origin tag v0.5.0` primeiro.
 
-Comece em um clone completo. Use o mesmo terminal até o fim para manter
-`revision` e `consumer` disponíveis. O exemplo usa um módulo novo sem
+Comece na raiz de um clone completo. Use o mesmo terminal até o fim para
+manter o caminho do repositório (`repo`), a versão (`revision`), o diretório
+temporário do módulo (`consumer`) e o caminho da CLI (`stepport`). O exemplo
+desativa os workspaces do Go neste terminal e usa um módulo novo sem
 `replace` local.
 
+**Shell POSIX com tar**
+
 ```sh
+repo=$PWD
 revision=v0.5.0
 consumer=$(mktemp -d)
+stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
 export GOWORK=off
 unset EXAMPLE_URL STEPPORT_HTTPCLIENT__BASEURL
 GOBIN="$consumer/bin" go install "github.com/stepport/stepport-go/cmd/stepport@$revision"
-go version -m "$consumer/bin/stepport"
+go version -m "$stepport"
+go mod init example.test/health
+go get "github.com/stepport/stepport-go@$revision"
+go mod tidy
+go mod verify
+go list -m github.com/stepport/stepport-go github.com/cucumber/godog
+go test -count=1 -v ./...
+```
+
+**PowerShell 7 no Windows**
+
+```powershell
+$repo = $PWD.Path
+$revision = 'v0.5.0'
+$consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
+$stepport = Join-Path $consumer 'bin/stepport.exe'
+git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
+Expand-Archive -LiteralPath "$consumer.zip" -DestinationPath $consumer
+Set-Location -LiteralPath $consumer
+$env:GOWORK = 'off'
+$env:EXAMPLE_URL = $null
+$env:STEPPORT_HTTPCLIENT__BASEURL = $null
+$previousBin = $env:GOBIN
+try {
+    $env:GOBIN = Join-Path $consumer 'bin'
+    go install "github.com/stepport/stepport-go/cmd/stepport@$revision"
+} finally {
+    $env:GOBIN = $previousBin
+}
+go version -m $stepport
 go mod init example.test/health
 go get "github.com/stepport/stepport-go@$revision"
 go mod tidy
@@ -80,12 +131,30 @@ Defina `EXAMPLE_URL` para este exemplo. Uma [substituição com `STEPPORT_`](cor
 tem precedência sobre os valores do YAML, inclusive `${env.EXAMPLE_URL}`.
 Deixe `STEPPORT_HTTPCLIENT__BASEURL` sem definir, pois o exemplo Go a rejeita.
 
+**Shell POSIX**
+
 ```sh
-EXAMPLE_URL=http://127.0.0.1:9090 "$consumer/bin/stepport" check
-"$consumer/bin/stepport" snippets > "$consumer/stepport.code-snippets"
+EXAMPLE_URL=http://127.0.0.1:9090 "$stepport" check
+mkdir .vscode && "$stepport" snippets > .vscode/stepport.code-snippets
 ```
 
-Espere `Checked 1 scenario, 3 steps.` e um [arquivo JSON para o VS Code](snippets.md).
+**PowerShell 7 no Windows**
+
+```powershell
+try {
+    $env:EXAMPLE_URL = 'http://127.0.0.1:9090'
+    & $stepport check
+} finally {
+    $env:EXAMPLE_URL = $null
+}
+if (New-Item -ItemType Directory -Path .vscode -ErrorAction Stop) {
+    & $stepport snippets | Set-Content -Encoding utf8NoBOM .vscode/stepport.code-snippets
+}
+```
+
+Espere `Checked 1 scenario, 3 steps.` e um [arquivo JSON para o VS Code](snippets.md)
+no diretório `.vscode/` do novo módulo. Em um workspace existente, revise
+qualquer arquivo com o mesmo nome antes de substituí-lo.
 Os dois comandos dispensam requisições. A [verificação offline](check.md#limits)
 valida os steps selecionados sem carregar as fixtures.
 
@@ -99,11 +168,25 @@ portas temporárias e encerra os serviços após os testes. No módulo
 consumidor, use a URL base sem `/health`. A CLI e o teste Go enviam uma
 requisição cada.
 
+**Shell POSIX**
+
 ```sh
 export EXAMPLE_URL=http://127.0.0.1:9090
-"$consumer/bin/stepport" run
+"$stepport" run
 go test -count=1 -v -run '^TestStandalone$' ./...
 unset EXAMPLE_URL
+```
+
+**PowerShell 7 no Windows**
+
+```powershell
+try {
+    $env:EXAMPLE_URL = 'http://127.0.0.1:9090'
+    & $stepport run
+    go test -count=1 -v -run '^TestStandalone$' ./...
+} finally {
+    $env:EXAMPLE_URL = $null
+}
 ```
 
 Se você iniciou o Playground, encerre a sua infraestrutura com
@@ -115,7 +198,8 @@ validação, execução, limpeza ou escrita e 2 para uso inválido.
 Para gerar [XML JUnit](run.md#junit),
 use `run --format junit` no lugar de `run` e preserve o código de saída.
 Evite segredos em caminhos e chaves de configuração visíveis nos diagnósticos.
-Use [mocks HTTP](http-mock.md) para testar um pagamento com dependências externas.
+A seguir, [crie e consulte um pagamento](learn-http.md#payment) usando
+[mocks HTTP](http-mock.md) para as dependências externas.
 
 <a id="candidate"></a>
 ## Compatibilidade e reversão

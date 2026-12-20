@@ -6,12 +6,19 @@ which calls reached a provider, when the first body byte arrived or
 whether two simultaneous payment requests triggered just one call to the
 [bank authorisation mock](acceptance/features/concurrency.feature).
 
+[Try the HTTP lesson](docs/en/learn-http.md) · [Faça o exercício de HTTP](docs/pt-BR/learn-http.md)
+
 [Find an HTTP step by task](docs/en/steps.md) · [Escolha um step HTTP por tarefa](docs/pt-BR/steps.md)
 
 ## Try v0.5.0 without Docker
 
-Start in a full clone with Git, tar, the latest Go 1.26 patch and no
-`STEPPORT_` overrides. Use the [published tag](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and
+`STEPPORT_` overrides unset. Run `go test -count=1 -v ./examples/http` to try
+both Go integrations against temporary local servers.
+
+To install in a clean module, follow the [PowerShell guide](docs/en/getting-started.md#consumer)
+or use the POSIX commands below with Git and tar.
+Use the [published tag](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
 for the example, CLI and library. If your clone lacks the tag, run
 `git fetch origin tag v0.5.0` first.
 

@@ -85,7 +85,8 @@ go version -m "$consumer/bin/stepport"
 go list -m github.com/stepport/stepport-go
 go test -count=1 ./...
 EXAMPLE_URL=http://127.0.0.1:9090 "$consumer/bin/stepport" check
-"$consumer/bin/stepport" snippets > "$consumer/stepport.code-snippets"
+mkdir -p "$consumer/.vscode"
+"$consumer/bin/stepport" snippets > "$consumer/.vscode/stepport.code-snippets"
 ```
 
 Both the binary's `mod` line and `go list -m` should show `v0.4.0`.
