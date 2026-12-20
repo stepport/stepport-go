@@ -139,6 +139,13 @@ return sc.Eventually(ctx, 0, func(readCtx context.Context) error {
 Keep writes and destructive reads such as consuming a message outside both
 callbacks. See the [portable timing cases](../../spec/waits.json).
 
+For [Redis and PostgreSQL waits](persistence.md#observations), keep actions
+outside the check. In a custom reader, call `sc.PrepareFixture(name)` once
+before waiting. It resolves a text, JSON or YAML expectation once and
+returns a predicate for successive observations in the same scenario.
+Only `false, nil` means an ordinary difference. Stop on any error. Each
+observation gets its own comparison budget.
+
 <a id="extensions"></a>
 ## Extend the checks
 

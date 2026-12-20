@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// These examples exercise the proposed observations against the existing core.
+// These examples exercise the shared observations against the core.
 // They neither register new steps nor require a storage driver.
 func TestPersistenceReview(t *testing.T) {
 	var review struct {
@@ -28,7 +28,7 @@ func TestPersistenceReview(t *testing.T) {
 	}
 	readVectors(t, "persistence-review.json", &review)
 	r, h := review.Report, review.History
-	if review.Status != "proposal" || r.ReportID == "" || r.RunID == "" ||
+	if review.Status != "implemented" || r.ReportID == "" || r.RunID == "" ||
 		r.Key != "playground:"+r.RunID+":reports:"+r.ReportID ||
 		r.TTLMs != 120000 || r.SubmittedCount != "2" || r.BeforeReleaseMs <= 0 {
 		t.Fatal("expected a scoped report with the submission count and a two-minute lifetime")

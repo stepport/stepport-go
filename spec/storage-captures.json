@@ -1,0 +1,18 @@
+[
+  {"provider":"redis","snapshot":{"id":"job-A","count":2},"path":"$.id","expected":"job-A"},
+  {"provider":"redis","snapshot":"${literal}","path":"$","expected":"${literal}"},
+  {"provider":"redis","snapshot":{"count":9007199254740993},"path":"$.count","expected":9007199254740993},
+  {"provider":"redis","snapshot":{"id":null},"path":"$.id","expected":null},
+  {"provider":"redis","snapshot":{"id":""},"path":"$.id","expected":""},
+  {"provider":"redis","snapshot":{"ids":[1,2]},"path":"$.ids[*]","reject":true},
+  {"provider":"redis","snapshot":{"id":"job-A"},"path":"$.id","changedBinding":true,"reject":true},
+  {"provider":"redis","snapshot":{"id":"job-A"},"path":"$.id","newRead":true,"reject":true},
+  {"provider":"postgresql","snapshot":[{"id":"A"},{"id":"B"}],"path":"$[1].id","expected":"B"},
+  {"provider":"postgresql","snapshot":[{"amount":1250.000}],"path":"$[0].amount","expected":1250.000},
+  {"provider":"postgresql","snapshot":[{"info":{"json":null}}],"path":"$[0].info","expected":{"json":null}},
+  {"provider":"postgresql","snapshot":[{"info":null}],"path":"$[0].info","expected":null},
+  {"provider":"postgresql","snapshot":[{"info":{"json":{"active":false}}}],"path":"$[0].info.json.active","expected":false},
+  {"provider":"postgresql","snapshot":[{"info":{"json":{}}}],"path":"$[0].info.json.active","reject":true},
+  {"provider":"postgresql","snapshot":[{"id":"A"},{"id":"B"}],"path":"$[*].id","reject":true},
+  {"provider":"postgresql","snapshot":[{"id":"A"}],"path":"$[0].id","newRead":true,"reject":true}
+]

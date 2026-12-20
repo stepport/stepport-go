@@ -15,6 +15,7 @@ instante de expiração no Redis após cada requisição. Os
 [exemplos offline](redis.md#verification) dispensam um servidor Redis.
 [P78–P81](redis.md#records) verificam o cache de relatórios em outro projeto Redis.
 [P82 e P83](postgresql.md#rows) verificam o histórico completo e uma projeção tipada.
+[P84](redis.md#wait) e [P85](postgresql.md#wait) reutilizam IDs verificados via HTTP.
 
 <a id="run"></a>
 ## Execute os testes de aceitação HTTP
@@ -191,6 +192,8 @@ de mocks isolados. Ative o envio de notificações só em P14, P15, P39 e P42.
 | [Resultados do PostgreSQL](../../acceptance/postgresql/features/history.feature) | P82 histórico misto, P83 valores exatos, nulos e linhas repetidas | [Verificação independente do histórico](https://github.com/stepport/stepport-playground/issues/58) |
 | [Redis](../../acceptance/redis/features/payment.feature) | P31 repetir com o ID original do pagamento, a mesma expiração e uma chamada ao banco | [Registro temporário opcional](https://github.com/stepport/stepport-playground/issues/25) |
 | [Relatórios no Redis](../../acceptance/redis/features/reports.feature) | P78–P81 contagem no envio, liberação, falha e expiração inalterada | [Cache opcional de relatórios](https://github.com/stepport/stepport-playground/issues/56) |
+| [Espera no Redis](../../acceptance/redis/features/reports.feature) | P84 aguarde a contagem do envio e capture o ID do relatório | [Verificações independentes de tempo](https://github.com/stepport/stepport-playground/issues/59) |
+| [Espera no PostgreSQL](../../acceptance/postgresql/features/wait.feature) | P85 confira a criação, capture o ID e consulte o pagamento | [Commit antes do 201](postgresql.md#storage) |
 
 Uma recusa cria um registro de pagamento, por isso P02 espera 201 com `DECLINED`.
 P03 não cria registro. Repita o GET de cliente uma vez em caso de 503. Não

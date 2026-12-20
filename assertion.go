@@ -111,6 +111,46 @@ func (s *Scenario) MatchFixture(name string, actual any) error {
 	return s.compare(want, actual, s.assertions.Fixtures[path.Clean(name)])
 }
 
+// PrepareFixture resolves a text, JSON or YAML fixture once for sequential
+// observations in this scenario. Only an ordinary difference returns false
+// without an error. Invalid input and matcher failures stop the observation.
+func (s *Scenario) PrepareFixture(name string) (func(any) (bool, error), error) {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".txt", ".text":
+		resource, err := s.Load(name)
+		if err != nil {
+			return nil, err
+		}
+		return func(actual any) (bool, error) {
+			text, ok := actual.(string)
+			if !ok || !utf8.ValidString(text) {
+				return false, fmt.Errorf("expected UTF-8 text")
+			}
+			return text == resource.Value, nil
+		}, nil
+	case ".json", ".yaml", ".yml":
+	default:
+		return nil, fmt.Errorf("expected a text, JSON or YAML fixture")
+	}
+	want, err := fixture.Expectation(s.fixtures, name, s.lookup)
+	if err != nil {
+		return nil, s.protect(err)
+	}
+	options := s.assertions.Fixtures[path.Clean(name)]
+	test, err := options.comparison(s.matchers).Predicate(want)
+	if err != nil {
+		return nil, s.protect(err)
+	}
+	return func(actual any) (bool, error) {
+		value, err := copyValue(actual, 0)
+		if err != nil {
+			return false, s.protect(err)
+		}
+		matched, err := test(value)
+		return matched, s.protect(err)
+	}, nil
+}
+
 // MatchFixtureCandidates returns the zero-based indices matching a JSON or
 // YAML fixture, in input order. Resolve placeholders once for the whole set.
 // An invalid fixture, candidate or comparison aborts the entire selection.

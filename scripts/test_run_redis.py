@@ -15,7 +15,8 @@ from run_redis import ROOT, run, run_profile
 def events(reports, output="", *, failure=None):
     if reports:
         name = "TestRedisReports"
-        cases = ["P78", "P79", "P80", "P81", "wrongID", "wrongCount", "changedExpiry", "wrongType", "denied"]
+        cases = ["P78", "P79", "P80", "P81", "P84", "wrongID", "wrongCount", "changedExpiry", "wrongType",
+                 "denied", "waitWrongID", "waitRecomputed", "waitMissing"]
     else:
         name = "TestRedisPayment"
         cases = ["P31", "missing", "mismatch", "persistent", "changedExpiry", "lost"]

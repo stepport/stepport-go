@@ -1,5 +1,5 @@
 {
-  "status": "proposal",
+  "status": "implemented",
   "report": {
     "runId": "22222222-2222-4222-8222-222222222222",
     "reportId": "K7TW2CQJ5LGWIXU333NJFWUZCI",
@@ -81,6 +81,22 @@
     ]
   },
   "waits": [
+    {
+      "name": "creation committed before 201", "mode": "eventually", "durationMs": 100, "intervalMs": 50,
+      "reads": [{"atMs": 0, "result": "ok"}],
+      "outcome": "success", "elapsedMs": 0
+    },
+    {
+      "name": "cancel while the insert is hidden", "mode": "eventually", "durationMs": 200,
+      "intervalMs": 50, "cancelAtMs": 75,
+      "reads": [{"atMs": 0, "result": "pending"}, {"atMs": 50, "result": "pending"}],
+      "outcome": "cancelled", "elapsedMs": 75
+    },
+    {
+      "name": "an absent key becomes a different result", "mode": "eventually", "durationMs": 100, "intervalMs": 50,
+      "reads": [{"atMs": 0, "result": "pending", "detail": "missing"}, {"atMs": 50, "result": "pending", "detail": "mismatch"}],
+      "outcome": "timeout", "elapsedMs": 100, "contains": "last difference: mismatch", "forbiddenInOutput": ["missing"]
+    },
     {
       "name": "report visible within budget", "mode": "eventually", "durationMs": 50, "intervalMs": 20,
       "reads": [{"atMs": 0, "result": "pending", "detail": "no result yet"}, {"atMs": 20, "result": "ok"}],

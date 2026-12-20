@@ -9,9 +9,25 @@
       "id": "postgresql.rows",
       "pattern": "the PostgreSQL query {string} should return rows using {string}",
       "example": "the PostgreSQL query \"paymentHistory\" should return rows using \"postgresql/history.json\""
+    },
+    {
+      "id": "postgresql.wait",
+      "pattern": "the PostgreSQL query {string} should return rows using {string} within {string}",
+      "example": "the PostgreSQL query \"paymentHistory\" should return rows using \"postgresql/first.json\" within \"3s\""
+    },
+    {
+      "id": "postgresql.capture",
+      "pattern": "I save the PostgreSQL result {string} field {string} as {string}",
+      "example": "I save the PostgreSQL result \"paymentHistory\" field \"$[0].id\" as \"storedPaymentId\""
     }
   ],
   "stepCases": [
+    {"text": "the PostgreSQL query \"paymentHistory\" should return rows using \"postgresql/first.json\" within \"3s\"", "expected": "postgresql.wait"},
+    {"text": "the PostgreSQL query \"paymentHistory\" should return rows using \"postgresql/first.json\" within \"\"", "expected": "undefined"},
+    {"text": "the PostgreSQL query unquoted should return rows using \"postgresql/first.json\" within \"3s\"", "expected": "undefined"},
+    {"text": "I save the PostgreSQL result \"paymentHistory\" field \"$[0].id\" as \"storedPaymentId\"", "expected": "postgresql.capture"},
+    {"text": "I save the PostgreSQL result \"paymentHistory\" field \"$[0].id\" as \"\"", "expected": "undefined"},
+    {"text": "I save the PostgreSQL result unquoted field \"$[0].id\" as \"storedPaymentId\"", "expected": "undefined"},
     {"text": "the PostgreSQL query \"paymentHistory\" should return rows using \"postgresql/history.json\"", "expected": "postgresql.rows"},
     {"text": "the PostgreSQL query \"\" should return rows using \"postgresql/history.json\"", "expected": "undefined"},
     {"text": "the PostgreSQL query \"paymentHistory\" should return rows using \"\"", "expected": "undefined"},

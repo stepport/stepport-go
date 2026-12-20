@@ -12,6 +12,7 @@ import (
 
 	"github.com/gomodule/redigo/redis"
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/storage"
 )
 
 // Reader connects to a scoped Redis 7+ primary on a trusted test network.
@@ -54,7 +55,8 @@ type namedRecords struct {
 	open        connect
 }
 
-// NewRecords registers named read-only checks. It does not contact Redis.
+// NewRecords registers named read-only checks, bounded waits and capture
+// from the latest verified value. Registration does not contact Redis.
 func NewRecords(reader Reader, records ...Record) stepport.Extension {
 	if reader.MaxBytes == 0 {
 		reader.MaxBytes = 64 << 10
@@ -120,6 +122,7 @@ func (e namedRecords) Register(r *stepport.Registry) error {
 	r.Before(func(ctx context.Context) (context.Context, error) {
 		return context.WithValue(ctx, samplesKey{}, make(samples)), nil
 	})
+	storage.Register(r, "redis")
 	for _, step := range []stepport.Step{
 		{
 			ID: "redis.absent", Pattern: "the Redis record {string} for {string} should be absent",
@@ -136,8 +139,31 @@ func (e namedRecords) Register(r *stepport.Registry) error {
 			Usage:   "Compare a text or JSON fixture and check the registered expiry policy.",
 			Example: `the Redis record "reportResult" for "reportId" should match "redis/report.json"`,
 		},
+		{
+			ID: "redis.waitAbsent", Pattern: "the Redis record {string} for {string} should be absent within {string}",
+			Usage:   "Wait for one complete observation of an absent key.",
+			Example: `the Redis record "reportResult" for "reportId" should be absent within "3s"`,
+		},
+		{
+			ID: "redis.waitPresent", Pattern: "the Redis record {string} for {string} should be present within {string}",
+			Usage:   "Wait for a valid value with the registered expiry policy.",
+			Example: `the Redis record "reportResult" for "reportId" should be present within "3s"`,
+		},
+		{
+			ID: "redis.waitMatch", Pattern: "the Redis record {string} for {string} should match {string} within {string}",
+			Usage:   "Wait for a valid record matching a text or JSON fixture.",
+			Example: `the Redis record "reportResult" for "reportId" should match "redis/report.json" within "3s"`,
+		},
+		{
+			ID: "redis.capture", Pattern: "I save the Redis record {string} for {string} field {string} as {string}",
+			Usage:   "Copy one JSONPath selection from the last verified value without another read.",
+			Example: `I save the Redis record "reportResult" for "reportId" field "$.id" as "cachedReportId"`,
+		},
 	} {
 		r.Step(step, func(ctx context.Context, args stepport.Arguments) error {
+			if step.ID != "redis.capture" {
+				storage.Clear(ctx, "redis")
+			}
 			d, ok := defs[args.Values[0]]
 			if !ok {
 				return errors.New("unregistered Redis record")
@@ -181,51 +207,80 @@ func (d Record) buildKey(value string) (key string) {
 
 func (e namedRecords) check(ctx context.Context, d Record, operation string, args stepport.Arguments) error {
 	sc, _ := stepport.FromContext(ctx)
-	key, valid := d.key(sc, args.Values[1])
+	binding := args.Values[1]
+	key, valid := d.key(sc, binding)
 	if !valid || args.Table != nil || args.DocString != nil {
 		return errors.New("invalid bindings")
 	}
-	var fixtureName string
-	if operation == "redis.match" {
-		fixtureName = args.Values[2]
+	if operation == "redis.capture" {
+		return storage.Capture(ctx, "redis", d.Name, binding+":"+key, args.Values[2], args.Values[3])
+	}
+	goal := requirement{absent: operation == "redis.absent" || operation == "redis.waitAbsent"}
+	if strings.HasPrefix(operation, "redis.wait") {
+		goal.within = args.Values[len(args.Values)-1]
+	}
+	if operation == "redis.match" || operation == "redis.waitMatch" {
+		fixtureName := args.Values[2]
 		ext := strings.ToLower(path.Ext(fixtureName))
 		if (d.Format == Text && ext != ".text" && ext != ".txt") ||
 			(d.Format == JSON && ext != ".json" && ext != ".yaml" && ext != ".yml") {
 			return errors.New("invalid fixture format")
 		}
-	}
-
-	return e.verify(ctx, d, key, operation == "redis.absent", func(value any) error {
-		if fixtureName != "" && sc.MatchFixture(fixtureName, value) != nil {
-			return errors.New("mismatch")
+		match, err := sc.PrepareFixture(fixtureName)
+		if err != nil {
+			return errors.New("invalid fixture")
 		}
-		return nil
-	})
+		goal.match = match
+	}
+	goal.save = func(value any) error {
+		return storage.Save(ctx, "redis", d.Name, binding+":"+key, value)
+	}
+	return e.verify(ctx, d, key, goal)
 }
 
-func (e namedRecords) verify(ctx context.Context, d Record, key string, absent bool, compare func(any) error) error {
+type requirement struct {
+	absent bool
+	within string
+	match  func(any) (bool, error)
+	save   func(any) error
+}
+
+func (e namedRecords) verify(ctx context.Context, d Record, key string, goal requirement) error {
 	id := identity{d.Name, key}
 	history := ctx.Value(samplesKey{}).(samples)
-	next := history[id]
-	err := observe(ctx, e.open, key, e.reader.MaxBytes, func(reply any) error {
-		s, err := decode(reply, e.reader.MaxBytes)
-		if err != nil {
+	var next baseline
+	var value any
+	check := func(ctx context.Context) error {
+		next = history[id]
+		err := observe(ctx, e.open, key, e.reader.MaxBytes, func(reply any) error {
+			s, err := decode(reply, e.reader.MaxBytes)
+			if err != nil {
+				return err
+			}
+			value, err = goal.evaluate(d, &next, s)
 			return err
+		})
+		// Classify only after Close. A joined cleanup error makes even
+		// an otherwise retryable difference terminal.
+		if _, pending := err.(difference); pending && goal.within != "" {
+			return stepport.Pending(err)
 		}
-		if err := next.check(d, s, absent); err != nil {
-			return err
-		}
-		if s.expiry == -2 {
-			return nil
-		}
-		value, err := s.value(d.Format)
-		if err != nil {
-			return err
-		}
-		return compare(value)
-	})
-	if err == nil {
-		history[id] = next
+		return err
 	}
-	return err
+	var err error
+	if goal.within != "" {
+		err = storage.Wait(ctx, goal.within, check)
+	} else {
+		err = check(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	if !goal.absent && goal.save != nil {
+		if err := goal.save(value); err != nil {
+			return err
+		}
+	}
+	history[id] = next
+	return nil
 }

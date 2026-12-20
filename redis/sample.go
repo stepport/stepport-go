@@ -54,35 +54,65 @@ func (s sample) value(format Format) (any, error) {
 	return string(s.data), nil
 }
 
+// Only ordinary differences in a complete, valid sample can be pending.
+type difference string
+
+func (d difference) Error() string { return string(d) }
+
+func (goal requirement) evaluate(d Record, next *baseline, s sample) (any, error) {
+	if err := next.check(d, s, goal); err != nil || s.expiry == -2 {
+		return nil, err
+	}
+	value, err := s.value(d.Format)
+	if err != nil {
+		return nil, err
+	}
+	if goal.absent {
+		return nil, difference("present")
+	}
+	if goal.match != nil {
+		match, err := goal.match(value)
+		if err != nil {
+			return nil, errors.New("comparison failed")
+		}
+		if !match {
+			return nil, difference("mismatch")
+		}
+	}
+	return value, nil
+}
+
 // The caller commits this copy only after comparison and cleanup succeed.
 // A later absence can narrow the creation window, never erase a deadline.
 type baseline struct {
 	last, expiry int64
 }
 
-func (b *baseline) check(d Record, s sample, absent bool) error {
+func (b *baseline) check(d Record, s sample, goal requirement) error {
 	before := max(b.last, d.BeforeCreate.UnixMilli())
 	switch {
 	case s.now < before:
 		return errors.New("clockReversed")
-	case absent && s.expiry != -2:
-		return errors.New("present")
-	case absent:
+	case goal.absent && s.expiry == -2:
 		b.last = s.now
 		return nil
+	case goal.absent && goal.within == "":
+		return difference("present")
 	case s.expiry == -2:
-		return errors.New("missing")
+		return difference("missing")
 	case d.TTL == 0 && s.expiry != -1:
 		return errors.New("expiring")
 	case d.TTL > 0 && s.expiry == -1:
 		return errors.New("persistent")
 	case b.expiry != 0 && b.expiry != s.expiry:
 		return errors.New("changedExpiry")
-	case d.TTL > 0 && before == 0:
+	case d.TTL > 0 && before == 0 && !goal.absent:
 		return errors.New("missing creation time")
 	case d.TTL > 0 && b.expiry == 0:
+		// Waiting for absence need not establish a creation time, but
+		// an invalid lifetime must never become a pending difference.
 		// Subtraction avoids overflow near the end of the timestamp range.
-		if s.expiry-before < d.TTL.Milliseconds() || s.expiry-s.now > d.TTL.Milliseconds() {
+		if before > 0 && s.expiry-before < d.TTL.Milliseconds() || s.expiry-s.now > d.TTL.Milliseconds() {
 			return errors.New("invalidTTL")
 		}
 	}

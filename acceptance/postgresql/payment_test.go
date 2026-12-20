@@ -133,7 +133,7 @@ func (o *observation) run(t *testing.T, ctx context.Context, suite *stepport.Sui
 				runs++
 				failure = err
 				if err == nil && o.outcome == "P30" {
-					return ctx, o.checkReplay(ctx)
+					return ctx, o.checkCreation(ctx)
 				}
 				return ctx, nil
 			})
@@ -207,7 +207,7 @@ func (o *observation) reserve(ctx context.Context, s *stepport.Scenario) error {
 	return nil
 }
 
-func (o *observation) checkReplay(ctx context.Context) error {
+func (o *observation) checkCreation(ctx context.Context) error {
 	state, _ := stepport.FromContext(ctx)
 	id, _ := state.Get("paymentId")
 	var correct bool
@@ -215,7 +215,7 @@ func (o *observation) checkReplay(ctx context.Context) error {
 		id=$2 AND amount=1250 AND currency='BRL' AND status='AUTHORIZED'
 	) FROM playground.payment_creations WHERE customer_id=$1`, o.customer, id).Scan(&correct)
 	if err != nil || !correct {
-		return errors.New("expected one matching creation after replay")
+		return errors.New("expected one matching creation")
 	}
 	return o.checkCalls(ctx, 1250)
 }

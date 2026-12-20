@@ -61,12 +61,35 @@ func (c Comparison) Match(expected, actual any) error {
 	return nil
 }
 
+const pairBudget = 65536
+
 func (c Comparison) prepare(expected any) (check, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	run := comparison{Comparison: c, pairsLeft: 65536}
+	run := comparison{Comparison: c, pairsLeft: pairBudget}
 	return run.compile("$", expected, c.Literal)
+}
+
+// Predicate compiles once for sequential observations. Each independent
+// snapshot gets the same work limit as a standalone comparison.
+func (c Comparison) Predicate(expected any) (func(any) (bool, error), error) {
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	run := comparison{Comparison: c}
+	test, err := run.compile("$", expected, c.Literal)
+	if err != nil {
+		return nil, err
+	}
+	return func(actual any) (bool, error) {
+		run.pairsLeft = pairBudget
+		err := test(actual)
+		if _, mismatch := err.(difference); mismatch {
+			return false, nil
+		}
+		return err == nil, err
+	}, nil
 }
 
 // Matching reuses the compiled expectation and the unordered pair budget

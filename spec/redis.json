@@ -19,9 +19,41 @@
       "id": "redis.match",
       "pattern": "the Redis record {string} for {string} should match {string}",
       "example": "the Redis record \"reportResult\" for \"reportId\" should match \"redis/report.json\""
+    },
+    {
+      "id": "redis.waitAbsent",
+      "pattern": "the Redis record {string} for {string} should be absent within {string}",
+      "example": "the Redis record \"reportResult\" for \"reportId\" should be absent within \"3s\""
+    },
+    {
+      "id": "redis.waitPresent",
+      "pattern": "the Redis record {string} for {string} should be present within {string}",
+      "example": "the Redis record \"reportResult\" for \"reportId\" should be present within \"3s\""
+    },
+    {
+      "id": "redis.waitMatch",
+      "pattern": "the Redis record {string} for {string} should match {string} within {string}",
+      "example": "the Redis record \"reportResult\" for \"reportId\" should match \"redis/report.json\" within \"3s\""
+    },
+    {
+      "id": "redis.capture",
+      "pattern": "I save the Redis record {string} for {string} field {string} as {string}",
+      "example": "I save the Redis record \"reportResult\" for \"reportId\" field \"$.id\" as \"cachedReportId\""
     }
   ],
   "stepCases": [
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should be absent within \"3s\"", "expected": "redis.waitAbsent"},
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should be absent within \"\"", "expected": "undefined"},
+    {"text": "the Redis record unquoted for \"reportId\" should be absent within \"3s\"", "expected": "undefined"},
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should be present within \"3s\"", "expected": "redis.waitPresent"},
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should be present within \"\"", "expected": "undefined"},
+    {"text": "the Redis record unquoted for \"reportId\" should be present within \"3s\"", "expected": "undefined"},
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should match \"redis/report.json\" within \"3s\"", "expected": "redis.waitMatch"},
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should match \"redis/report.json\" within \"\"", "expected": "undefined"},
+    {"text": "the Redis record unquoted for \"reportId\" should match \"redis/report.json\" within \"3s\"", "expected": "undefined"},
+    {"text": "I save the Redis record \"reportResult\" for \"reportId\" field \"$.id\" as \"cachedReportId\"", "expected": "redis.capture"},
+    {"text": "I save the Redis record \"reportResult\" for \"reportId\" field \"$.id\" as \"\"", "expected": "undefined"},
+    {"text": "I save the Redis record unquoted for \"reportId\" field \"$.id\" as \"cachedReportId\"", "expected": "undefined"},
     {"text": "the Redis record \"reportResult\" for \"reportId\" should be absent", "expected": "redis.absent"},
     {"text": "the Redis record \"reportResult\" for \"reportId\" should be present", "expected": "redis.present"},
     {"text": "the Redis record \"reportResult\" for \"reportId\" should match \"redis/report.json\"", "expected": "redis.match"},

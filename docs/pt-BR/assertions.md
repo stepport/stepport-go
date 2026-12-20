@@ -152,6 +152,13 @@ return sc.Eventually(ctx, 0, func(readCtx context.Context) error {
 Mantenha escritas e leituras destrutivas, como o consumo de uma mensagem,
 fora dos dois callbacks. Consulte os [casos portáveis de espera](../../spec/waits.json).
 
+Nas [esperas do Redis e do PostgreSQL](persistence.md#observations), mantenha
+ações fora da verificação. Em um leitor personalizado, chame
+`sc.PrepareFixture(name)` uma vez antes de esperar. Ele resolve a expectativa
+de texto, JSON ou YAML uma vez e devolve um predicado para leituras sucessivas
+no mesmo cenário. Só `false, nil` indica uma divergência comum. Pare diante
+de qualquer erro. Cada leitura tem seu próprio limite de comparação.
+
 <a id="extensions"></a>
 ## Estenda as verificações
 

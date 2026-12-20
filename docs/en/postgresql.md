@@ -152,6 +152,41 @@ limit fails the assertion without accepting a truncated prefix.
 Run the [row cases](../../spec/postgresql-rows.json) and
 [value cases](../../spec/postgresql-values.json) with `go test ./postgresql`.
 
+<a id="wait"></a>
+## Wait for rows and reuse a payment ID
+
+In [P85](../../acceptance/postgresql/features/wait.feature) submit one payment.
+A separate connection checks the committed creation immediately after 201.
+Keep the original ID as `paymentId` in [first.json](../../acceptance/fixtures/postgresql/first.json).
+The [registered query](../../acceptance/postgresql/catalogue_test.go) uses a
+deterministic order. Only missing, extra or different rows permit another
+complete SELECT under the [shared deadline](persistence.md#observations).
+
+```gherkin
+    And the PostgreSQL query "paymentHistory" should return rows using "postgresql/first.json" within "3s"
+    And I save the PostgreSQL result "paymentHistory" field "$[0].id" as "storedPaymentId"
+```
+
+The [GET endpoint](../../acceptance/postgresql/stepport.yaml) uses
+`/payments/${storedPaymentId}`. Compare its response with the original
+ID, amount, currency, customer and decision. The runner also checks one
+POST, one GET, one customer lookup and one authorization.
+
+Capture from `postgresql.rows` or `postgresql.wait`. The root is the actual
+array. Use zero-based positions for ordered rows. Only a singleton allows
+capture in unordered mode. Empty results and the legacy one-row check
+leave no snapshot. BigInt and Numeric preserve exact digits as `json.Number`.
+Booleans stay boolean. Text, UUID, ISO date and UTC timestamp are strings.
+SQL NULL becomes a stored null. A JSON column keeps its `{"json": ...}`
+wrapper, so a JSON null differs from SQL NULL. Select the inner value
+with the `.json` member. A missing member fails selection.
+
+For delayed visibility, the isolated harness holds a fixture insert in a
+transaction. Only the administrator reads scan counters and commits after
+two scans, keeps the row hidden through timeout or cancels the caller.
+These controls issue no HTTP actions. The application still commits before
+201. Run the suite twice for fresh customers and rollback checks.
+
 <a id="read"></a>
 ## Register a single-row query
 
@@ -275,11 +310,11 @@ after restart or on another instance could charge again.
 <a id="verification"></a>
 ## Interpret results
 
-Each assertion opens a fresh connection and runs one query in a read-only
+Each immediate assertion opens a fresh connection and runs one query in a read-only
 transaction. One second covers connection, execution and reading. Earlier caller
 deadlines apply. Cancellation prevents or stops the read. The extension
-discards partial results, closes rows and releases the connection. It never
-polls or retries.
+discards partial results, closes rows and releases the connection.
+Only [explicit waits](#wait) repeat a complete query.
 
 | Outcome | Meaning |
 |---|---|
@@ -290,7 +325,7 @@ polls or retries.
 | `timeout`, `cancelled` | Deadline exceeded or caller cancelled |
 
 Diagnostics omit SQL, credentials, raw errors, parameters and row contents.
-Connection cleanup has its own one-second deadline. Cleanup errors accompany
+For immediate checks, cleanup has its own one-second deadline. Cleanup errors accompany
 the original failure. Check the [portable cases](../../spec/postgresql.json)
 and the extension without a database.
 

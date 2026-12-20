@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/storage"
 )
 
 // Type describes a non-null parameter or result column.
@@ -78,6 +79,7 @@ func (e extension) Register(r *stepport.Registry) error {
 		Usage:   "Compare exactly one row with a fixture containing bindings and expected columns.",
 		Example: `the PostgreSQL query "paymentByCustomer" should return one row using "postgresql/payment.json"`,
 	}, func(ctx context.Context, args stepport.Arguments) error {
+		storage.Clear(ctx, "postgresql")
 		q, ok := queries[args.Values[0]]
 		if !ok {
 			return errors.New("unregistered PostgreSQL query")

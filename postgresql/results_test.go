@@ -121,10 +121,10 @@ func TestInvalidResultFixtures(t *testing.T) {
 		{"bindings": valid, "order": "unordered", "expected": []any{1, 2, 3, 4, 5}},
 		{"bindings": valid, "order": "unordered", "expected": []any{repeated, repeated, repeated, repeated}},
 	} {
-		err := d.projection().check(t.Context(), func(context.Context) (connection, error) {
+		_, err := d.projection().check(t.Context(), func(context.Context) (connection, error) {
 			t.Fatal("invalid fixture reached PostgreSQL")
 			return nil, nil
-		}, doc)
+		}, doc, "")
 		if err == nil || strings.Contains(err.Error(), "private") {
 			t.Fatal("expected safe preflight failure")
 		}
@@ -242,8 +242,16 @@ func TestResultVectors(t *testing.T) {
 				}, nil
 			}
 			got := "match"
-			if err := d.projection().check(ctx, open, map[string]any{"bindings": []any{"customer"}, "order": tc.Order, "expected": expected}); err != nil {
+			snapshot, err := d.projection().check(ctx, open, map[string]any{"bindings": []any{"customer"}, "order": tc.Order, "expected": expected}, "")
+			if err != nil {
 				got = err.Error()
+			}
+			if err != nil || tc.Order == "unordered" && len(expected) > 1 {
+				if snapshot != nil {
+					t.Fatal("failed or ambiguous result returned a snapshot")
+				}
+			} else if !reflect.DeepEqual(snapshot, expected) {
+				t.Fatal("snapshot lost a row, type or column")
 			}
 			if got != tc.Outcome || opened != 1 || queried != 1 || closed != 1 {
 				t.Fatalf("got %s, expected %s with one complete read", got, tc.Outcome)
@@ -275,9 +283,9 @@ func TestResultBudget(t *testing.T) {
 						},
 					}, nil
 				}
-				err := historyResult().projection().check(t.Context(), open, map[string]any{
+				_, err := historyResult().projection().check(t.Context(), open, map[string]any{
 					"bindings": []any{"customer"}, "order": "ordered", "expected": []any{},
-				})
+				}, "")
 				want, elapsed := "timeout", time.Second
 				if stage == "cleanup" {
 					want, elapsed = "connection cleanup failed", 1100*time.Millisecond

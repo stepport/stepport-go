@@ -43,8 +43,14 @@ func observe(ctx context.Context, open connect, key string, limit int, check fun
 		// failure from Close. Only report a separate cleanup failure once.
 		closed := conn.Err() != nil
 		closeErr := conn.Close()
-		if err == nil && ctx.Err() != nil {
-			err = failure(ctx, ctx.Err())
+		if _, pending := err.(difference); err == nil || pending {
+			if ctx.Err() != nil {
+				err = failure(ctx, ctx.Err())
+			} else if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+				// The timer callback may still be waiting to run. Do not use
+				// a late difference as a reason to dial again.
+				err = errors.New("timeout")
+			}
 		}
 		if closeErr != nil && !closed {
 			err = errors.Join(err, errors.New("connection cleanup failed"))

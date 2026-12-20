@@ -15,14 +15,16 @@ def events(output="", failure=None):
     payment = ["P30", "missing", "duplicate", "mismatch"]
     history = ["P82", "P83", "missing", "extra", "swapped", "altered", "lostMultiplicity", "null",
                "wrongType", "emptyType", "denied", "interrupted"]
+    wait = ["P85", "delayed", "timeout", "cancelled"]
     if failure == "missing":
-        history.remove("interrupted")
+        wait.remove("cancelled")
     if failure == "duplicate":
         history.append("P82")
     if failure == "extra":
         history.append("unexpected")
     results = []
-    for suite, cases in (("TestPostgreSQLPayment", payment), ("TestPostgreSQLHistory", history)):
+    for suite, cases in (("TestPostgreSQLPayment", payment), ("TestPostgreSQLHistory", history),
+                         ("TestPostgreSQLWait", wait)):
         for case in cases:
             results.append({"Action": "pass", "Test": f"{suite}/{case}", "Output": output})
         results.append({"Action": "pass", "Test": suite})
@@ -61,7 +63,7 @@ class PostgreSQLRunnerTest(unittest.TestCase):
         stack, env = start.kwargs["env"], test.kwargs["env"]
         self.assertEqual(test.kwargs["cwd"], ROOT)
         self.assertIn("./acceptance/postgresql", test.args[0])
-        self.assertIn("^TestPostgreSQL(Payment|History)$", test.args[0])
+        self.assertIn("^TestPostgreSQL(Payment|History|Wait)$", test.args[0])
         self.assertIn("-race", test.args[0])
         self.assertIn("-tags=acceptance", test.args[0])
         first, second = start.args[0], again.args[0]

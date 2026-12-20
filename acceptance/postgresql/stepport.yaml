@@ -6,6 +6,7 @@ httpclient:
     Authorization: "Bearer ${env.PLAYGROUND_TOKEN}"
   endpoints:
     create-payment: {method: POST, path: /payments}
+    get-stored-payment: {method: GET, path: "/payments/${storedPaymentId}"}
 httpmock:
   providers:
     customer: {type: wiremock, url: "${env.CUSTOMER_URL}"}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -11,6 +12,36 @@ import (
 	"github.com/stepport/stepport-go/internal/assertion"
 	"github.com/stepport/stepport-go/internal/fixture"
 )
+
+func TestSnapshotCellValues(t *testing.T) {
+	for _, tc := range []struct {
+		kind Type
+		raw  string
+		want any
+	}{
+		{UUID, "ABBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB", "abbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"},
+		{BigInt, "9223372036854775807", json.Number("9223372036854775807")},
+		{Numeric, "9007199254740993.1000", json.Number("9007199254740993.1000")},
+		{Text, "${other}", "${other}"},
+		{Text, "", ""},
+		{Boolean, "t", true},
+		{Boolean, "f", false},
+		{Date, "2024-02-29", "2024-02-29"},
+		{TimestampTZ, "2026-01-02 03:04:05.600000+00", "2026-01-02T03:04:05.6Z"},
+		{JSON, "null", map[string]any{"json": nil}},
+		{JSONB, `[9007199254740993.00,false,null]`, map[string]any{"json": []any{json.Number("9007199254740993.00"), false, nil}}},
+	} {
+		raw := []byte(tc.raw)
+		_, got, ok := tc.kind.actualCell(raw, true)
+		clear(raw) // pgx only guarantees its buffer until the next row.
+		if !ok || !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("did not preserve the actual %s value", tc.kind)
+		}
+		if _, value, ok := tc.kind.actualCell(nil, true); !ok || value != nil {
+			t.Errorf("lost SQL NULL for %s", tc.kind)
+		}
+	}
+}
 
 // Each actual value is a PostgreSQL text field, or null for SQL NULL.
 // Decode the fixture separately so large numbers retain their original digits.
@@ -43,7 +74,7 @@ func TestPortableValues(t *testing.T) {
 				raw = []byte(*text)
 			}
 			want, expectedOK := tc.Type.expectedCell(value, tc.Nullable)
-			got, actualOK := tc.Type.actualCell(raw, tc.Nullable)
+			got, _, actualOK := tc.Type.actualCell(raw, tc.Nullable)
 			outcome := "match"
 			switch {
 			case !expectedOK && !actualOK:
@@ -76,7 +107,7 @@ func TestResultTypes(t *testing.T) {
 		}
 		for _, nullable := range []bool{false, true} {
 			want, expectedOK := kind.expectedCell(nil, nullable)
-			got, actualOK := kind.actualCell(nil, nullable)
+			got, _, actualOK := kind.actualCell(nil, nullable)
 			if expectedOK != nullable || actualOK != nullable || got != want {
 				t.Errorf("incorrect nullability for %s", kind)
 			}
@@ -98,7 +129,7 @@ func TestDecimalKeysAgreeWithCore(t *testing.T) {
 			t.Fatal("rejected a valid number or expanded its exponent")
 		}
 		for _, b := range values {
-			right, ok := Numeric.actualCell([]byte(b), false)
+			right, _, ok := Numeric.actualCell([]byte(b), false)
 			if !ok || (left == right) != (core.Match(a, b) == nil) {
 				t.Fatal("decimal comparison differs from the exact core comparison")
 			}
@@ -139,7 +170,7 @@ func TestInvalidCells(t *testing.T) {
 		JSONB:       {"", "\"\xff\"", "\"\\uD800\""},
 	} {
 		for _, v := range values {
-			if _, ok := kind.actualCell([]byte(v), true); ok {
+			if _, _, ok := kind.actualCell([]byte(v), true); ok {
 				t.Errorf("accepted invalid %s result", kind)
 			}
 		}
@@ -150,7 +181,7 @@ func TestJSONTemplateValues(t *testing.T) {
 	items := []any{json.Number("1.00"), uint64(math.MaxUint64)}
 	value := map[string]any{"json": items}
 	want, ok := JSONB.expectedCell(value, false)
-	got, valid := JSONB.actualCell([]byte("[1,18446744073709551615]"), false)
+	got, _, valid := JSONB.actualCell([]byte("[1,18446744073709551615]"), false)
 	if !ok || !valid || got != want || items[0] != json.Number("1.00") {
 		t.Fatal("lost precision or mutated a scenario value")
 	}
