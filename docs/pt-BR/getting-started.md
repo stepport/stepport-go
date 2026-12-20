@@ -46,11 +46,9 @@ biblioteca a seguir. A CLI só precisa de um serviço ativo para a [execução](
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-A [candidata à v0.6.0](release-notes.md) usa o [commit 8b12992](https://github.com/stepport/stepport-go/commit/8b129920d33cbb2779e2200e21c46202f313fadb)
+Use a [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0)
 para o exemplo, a CLI, a biblioteca e as extensões opcionais de armazenamento.
-Para usar a [v0.5.0 publicada](https://github.com/stepport/stepport-go/releases/tag/v0.5.0),
-altere o valor de `revision` abaixo para `v0.5.0`. Se o clone ainda não
-tiver a tag, execute `git fetch origin tag v0.5.0` primeiro.
+Se o clone ainda não tiver a tag, execute `git fetch origin tag v0.6.0` primeiro.
 
 Comece na raiz de um clone completo. Use o mesmo terminal até o fim para
 manter o caminho do repositório (`repo`), a versão (`revision`), o diretório
@@ -62,7 +60,7 @@ desativa os workspaces do Go neste terminal e usa um módulo novo sem
 
 ```sh
 repo=$PWD
-revision=8b129920d33cbb2779e2200e21c46202f313fadb
+revision=v0.6.0
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -83,7 +81,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = '8b129920d33cbb2779e2200e21c46202f313fadb'
+$revision = 'v0.6.0'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -109,8 +107,7 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar a mesma pseudoversão do Go terminada em `-8b129920d33c`
-para a candidata ou `v0.5.0` para a versão publicada.
+Ambas devem indicar `v0.6.0`.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -207,8 +204,8 @@ A seguir, [crie e consulte um pagamento](learn-http.md#payment) usando
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-A candidata mantém os 93 steps nativos da v0.5.0 e acrescenta seis,
-totalizando 99. Com a CLI da candidata, [verifique cinco cenários](release-notes.md#preview)
+A v0.6.0 mantém os 93 steps nativos da v0.5.0 e acrescenta seis,
+totalizando 99. Use a CLI para [verificar cinco cenários](release-notes.md#preview)
 que usam os novos steps sem iniciar serviços.
 Confira se os padrões dos seus steps entram em conflito em uma
 [suíte Go](core.md#existing). A CLI só reconhece os steps nativos.

@@ -11,7 +11,7 @@ Veja no [exercício de HTTP](learn-http.md) como um pagamento se recupera de uma
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
 limpo ou contra um serviço externo. [Encontre um step por tarefa](steps.md)
 para verificar uma resposta, inspecionar uma nova tentativa ou detectar
-uma notificação duplicada. Leia as [notas da candidata à v0.6.0](release-notes.md)
+uma notificação duplicada. Leia as [notas da versão v0.6.0](release-notes.md)
 para testar seis novos steps HTTP e as ferramentas da CLI ou [voltar à v0.5.0](release-notes.md#rollback).
 [Busque um step offline](steps.md#cli) por tarefa, ID ou família.
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
@@ -19,7 +19,7 @@ para testar seis novos steps HTTP e as ferramentas da CLI ou [voltar à v0.5.0](
 [Execute os cenários HTTP selecionados](run.md) no seu ambiente de teste.
 [Colete relatórios JUnit XML na CI](run.md#junit) para ver os resultados individuais.
 [Diagnostique falhas](run.md#details) com medições seguras e a linha de Examples.
-Com a [CLI da candidata](getting-started.md#consumer), [escolha uma comparação](http-observations.md#counts),
+Com a [CLI da v0.6.0](getting-started.md#consumer), [escolha uma comparação](http-observations.md#counts),
 [identifique o resultado ativo](http-client.md#selection) e
 [salve um campo ou cabeçalho](http-captures.md). Veja [como avançar em um stream SSE](http-streams.md#current).
 

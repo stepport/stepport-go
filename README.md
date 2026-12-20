@@ -1,7 +1,7 @@
 # StepPort Go
 
-StepPort Go runs Gherkin component tests with Godog. The
-[v0.6.0 candidate](docs/en/release-notes.md) helps you find a step, check
+StepPort Go runs Gherkin component tests with Godog.
+[StepPort Go v0.6.0](docs/en/release-notes.md) helps you find a step, check
 your feature offline and diagnose a failure on the first run. It adds
 six HTTP steps and keeps the 93 from v0.5.0.
 
@@ -9,7 +9,7 @@ six HTTP steps and keeps the 93 from v0.5.0.
 
 [Find an HTTP step by task](docs/en/steps.md) · [Escolha um step HTTP por tarefa](docs/pt-BR/steps.md)
 
-## Try the candidate without Docker
+## Try v0.6.0 without Docker
 
 In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and
 `STEPPORT_` overrides unset. Run `go test -count=1 -v ./examples/http` to try
@@ -17,13 +17,12 @@ both Go integrations against temporary local servers.
 
 To install in a clean module, follow the [PowerShell guide](docs/en/getting-started.md#consumer)
 or use the POSIX commands below with Git and tar.
-The example, CLI and library use [the same commit](https://github.com/stepport/stepport-go/commit/8b129920d33cbb2779e2200e21c46202f313fadb).
-For the [published version](https://github.com/stepport/stepport-go/releases/tag/v0.5.0),
-set `revision=v0.5.0` on the first line. Fetch the tag with
-`git fetch origin tag v0.5.0` if your clone lacks it.
+Use the [v0.6.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.6.0)
+for the example, CLI and library. If your clone lacks the tag, run
+`git fetch origin tag v0.6.0` first.
 
 ```sh
-revision=8b129920d33cbb2779e2200e21c46202f313fadb
+revision=v0.6.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -50,7 +49,7 @@ your service and [collect JUnit XML](docs/en/run.md#junit). Try
 
 ## Find a step and check a feature
 
-With the candidate installed, try these commands in the same module.
+With v0.6.0 installed, try these commands in the same module.
 They run without a service.
 
 ```sh
