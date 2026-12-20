@@ -2,13 +2,13 @@
   "httpclient.status": {
     "scope": "cucumber,gherkin",
     "prefix": "sp-httpclient-status",
-    "description": "Check the selected HTTP status.",
+    "description": "[result] Check the selected HTTP status. Send a request or select a saved response first. These checks do not repeat the request. Related: sp-httpclient-name, sp-httpclient-size, sp-httpclient-headerCount.",
     "body": ["the HTTP response status should be ${1:201}"]
   },
   "httpclient.cookies": {
     "scope": "cucumber,gherkin",
     "prefix": "sp-httpclient-cookies",
-    "description": "Supply a name and value table of request cookies.",
+    "description": "[options] Supply a name and value table of request cookies. Set these options before sending. They apply only to the next request. Related: sp-httpclient-send, sp-httpclient-form.",
     "body": [
       "I set the HTTP request cookies",
       "  | name | value |",
@@ -18,7 +18,7 @@
   "httpclient.sendInline": {
     "scope": "cucumber,gherkin",
     "prefix": "sp-httpclient-sendInline",
-    "description": "Send a typed Doc String to an endpoint or method and URL.",
+    "description": "[send] Send a typed Doc String to an endpoint or method and URL. Negative example: zero amount tests rejection. Use a configured endpoint or a method and URL. A completed send selects its response. Related: sp-httpclient-headers, sp-httpclient-status.",
     "body": [
       "I send an HTTP request to \"${1:create-payment}\" with body",
       "  \"\"\"json",
@@ -29,7 +29,7 @@
   "httpmock.field": {
     "scope": "cucumber,gherkin",
     "prefix": "sp-httpmock-field",
-    "description": "Compare one JSONPath or XPath result from the only recorded request.",
+    "description": "[one] Compare one JSONPath or XPath result from the only recorded request. Exactly one call must have reached the active mock. Multiple calls fail even when identical. Related: sp-httpmock-everyHeader, sp-httpmock-saveHeaderMatching, sp-httpmock-none.",
     "body": [
       "the HTTP mock \"${1:authorize-payment}\" request field \"${2:\\$.customerId}\" should equal \"${3:\\${customerId\\}}\""
     ]

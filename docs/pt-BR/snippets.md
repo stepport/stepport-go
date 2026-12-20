@@ -1,87 +1,133 @@
 <a id="overview"></a>
 # Complete steps Gherkin no VS Code
 
-Use `stepport snippets` para gerar sugestões no workspace a partir do
-[catálogo de steps](../../spec/steps.json) integrado. O comando escreve JSON
-na saída padrão. Dispensa configuração, features, credenciais, serviços em
-execução e Docker. Steps personalizados em Go ficam fora desse catálogo.
+Digite `sp-health` ou `sp-payment` em uma feature vazia para começar com um
+cenário completo. Use [a CLI desta revisão](steps.md#cli) para a opção
+`--guided`. A CLI v0.5.0 oferece a exportação original `stepport snippets`.
 
 <a id="install"></a>
-## Experimente em um novo workspace
+## Instale ou atualize os snippets do workspace
 
-Em um checkout que contenha [o comando](../../cmd/stepport), compile com o
-patch mais recente do Go 1.26. A tag v0.1.0 é anterior à CLI. A compilação pode
-baixar módulos. A geração de snippets funciona sem acesso à rede.
+Abra a pasta do projeto no VS Code. Para os exercícios abaixo, use a raiz
+do StepPort Go. Instale uma extensão de linguagem que reconheça arquivos
+`.feature` como `cucumber` ou `gherkin`, como a [Cucumber](https://github.com/cucumber/vscode).
+
+Execute um dos blocos nessa pasta. O comando gera uma prévia offline,
+sem configuração, credenciais, Docker ou serviço ativo. No POSIX, confirme
+antes de substituir um arquivo existente. O PowerShell pede confirmação
+antes da cópia. Se já houver snippets personalizados nesse arquivo, recuse
+a cópia, compare `$preview` com `.vscode/stepport.code-snippets` e incorpore
+as entradas desejadas.
+
+**POSIX**
 
 ```sh
-demo=$(mktemp -d)
-go build -o "$demo/stepport" ./cmd/stepport
-mkdir "$demo/.vscode" "$demo/features"
-cp examples/http/stepport.yaml "$demo/"
-"$demo/stepport" snippets > "$demo/.vscode/stepport.code-snippets"
-printf '%s\n' "$demo"
+preview=$(mktemp)
+stepport snippets --guided > "$preview" &&
+  mkdir -p .vscode &&
+  cp -i "$preview" .vscode/stepport.code-snippets
 ```
 
-Abra o diretório exibido como uma pasta no VS Code. Use uma extensão de
-linguagem que reconheça arquivos `.feature` como `cucumber` ou `gherkin`, como
-a [Cucumber](https://github.com/cucumber/vscode). Em um workspace existente,
-copie o arquivo gerado para `.vscode/`. Confira se já existe um arquivo com
-esse nome e revise o conteúdo antes de substituí-lo. Gere o arquivo novamente
-ao mudar a revisão do StepPort. Para remover as sugestões, exclua só esse arquivo.
+**PowerShell 7 no Windows**
+
+```powershell
+$preview = New-TemporaryFile
+stepport snippets --guided | Set-Content -LiteralPath $preview.FullName -Encoding utf8NoBOM
+if ($LASTEXITCODE -ne 0) { throw 'Snippet export failed' }
+New-Item -ItemType Directory -Path .vscode -Force | Out-Null
+Copy-Item -LiteralPath $preview.FullName -Destination .vscode/stepport.code-snippets -Confirm
+```
+
+Repita o processo ao mudar a versão da CLI. Mantenha apenas uma exportação
+do StepPort ativa para evitar sugestões duplicadas. Para desinstalar,
+remova somente as entradas geradas.
 
 <a id="example"></a>
-## Escreva uma verificação de saúde do serviço
+## Comece com um cenário que passa
 
-Crie `features/health.feature`. Após cada palavra-chave e um espaço, digite
-`sp-` e acione **Trigger Suggest**. Selecione o prefixo indicado abaixo e use
-Tab para passar de um valor a outro. Mantenha as aspas ao redor das strings.
+Crie os dois arquivos vazios abaixo na raiz do repositório. Na primeira
+linha de cada arquivo, digite o prefixo indicado e acione **Trigger Suggest**.
+Aceite a sugestão sem acrescentar uma palavra-chave. Salve o arquivo.
 
-| Palavra-chave | Prefixo | Edição |
+| Arquivo | Prefixo | O que o cenário exige |
 |---|---|---|
-| When | `sp-httpclient-send` | Mantenha `GET /health`. |
-| Then | `sp-httpclient-status` | Troque `201` por `200`. |
-| And | `sp-httpclient-field` | Mantenha `$.status` e substitua `DECLINED` por `UP`. |
+| `health-demo.feature` | `sp-health` | A [configuração de saúde](../../examples/http/stepport.yaml) e a [fixture UP](../../examples/http/fixtures/health.json) |
+| `payment-demo.feature` | `sp-payment` | A [configuração de pagamentos](../../acceptance/stepport.yaml), as fixtures, o Playground e duas instâncias dedicadas do WireMock |
 
-Salve o resultado abaixo e [verifique-o sem acessar a rede](check.md) no mesmo terminal.
+A sugestão de pagamento inclui a preparação do [P01](learn-http.md#create).
+Gera um ID de cliente, ativa dois mocks e verifica se o banco recebeu
+exatamente uma chamada. Mantenha os dois arquivos fora dos diretórios de
+features existentes para evitar execuções duplicadas nas suítes originais.
 
-```gherkin
-Feature: Service health
+[Confira os dois arquivos offline](check.md) a partir da raiz do repositório
+em um terminal novo, sem variáveis `STEPPORT_` definidas. As URLs de exemplo
+atendem aos requisitos do YAML.
 
-  Scenario: The service is up
-    When I send an HTTP request to "GET /health"
-    Then the HTTP response status should be 200
-    And the HTTP response field "$.status" should equal "UP"
-```
+**POSIX**
 
 ```sh
 (
-  cd "$demo"
-  unset STEPPORT_HTTPCLIENT__BASEURL
-  EXAMPLE_URL=http://127.0.0.1:9090 ./stepport check
+  cd examples/http
+  EXAMPLE_URL=http://127.0.0.1:9090 stepport check ../../health-demo.feature
+)
+(
+  cd acceptance
+  export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
+  export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
+  stepport check ../payment-demo.feature
 )
 ```
 
-O resultado esperado é `Checked 1 scenario, 3 steps.` Para [executar o cenário](run.md),
-use um serviço de teste dedicado que retorne HTTP 200 e `{"status":"UP"}`.
+**PowerShell 7 no Windows**
+
+```powershell
+$env:EXAMPLE_URL = 'http://127.0.0.1:9090'
+Push-Location examples/http
+try { stepport check ../../health-demo.feature } finally { Pop-Location }
+$env:APP_URL = 'http://127.0.0.1:9090'
+$env:CUSTOMER_URL = 'http://127.0.0.1:9091'
+$env:BANK_URL = 'http://127.0.0.1:9092'
+$env:PLAYGROUND_TOKEN = 'local-example'
+Push-Location acceptance
+try { stepport check ../payment-demo.feature } finally { Pop-Location }
+```
+
+Espere `Checked 1 scenario, 3 steps.` e `Checked 1 scenario, 8 steps.`
+Para executar um arquivo, inicie o [serviço de saúde](run.md#health) ou um
+[ambiente isolado de pagamentos](run.md#payment) com a configuração indicada.
+Troque `check` por `run` para esse arquivo. Espere `Passed` com as mesmas
+contagens. Cada execução do pagamento cria um novo pagamento. Feche o
+terminal de teste ao concluir.
 
 <a id="format"></a>
-## Entenda a saída
+## Encontre ações individuais
 
-Cada chave do JSON é o ID de um step. A entrada contém o escopo de linguagem,
-um prefixo (`sp-` seguido do ID com pontos trocados por hífens), uma descrição
-e um array com as linhas do corpo. Veja os [exemplos portáveis](../../spec/snippets.json).
-O editor expande os campos numerados e preserva textos como `${customerId}`
-para o StepPort. As tabelas incluem linhas de dados editáveis. Edite as
-Doc Strings JSON e YAML diretamente após a inserção.
+Após uma palavra-chave do Gherkin e um espaço, digite `sp-` e escolha uma
+sugestão. Use Tab para editar valores sem remover as aspas. Cada descrição
+informa a [família](steps.md), o uso, os pré-requisitos e os prefixos relacionados.
 
-Os valores iniciais vêm dos [cenários de pagamento](payments.md). Ajuste os
-nomes dos mocks, as fixtures, os valores e os resultados esperados ao seu
-serviço antes de executar. Por exemplo, `sp-httpclient-sendInline` usa um valor
-zero para testar a rejeição. Os snippets não validam referências do projeto
-nem criam fixtures.
+| Tarefa | Prefixo original | Prefixo adicional com --guided |
+|---|---|---|
+| Preparar cabeçalhos | `sp-httpclient-headers` | `sp-options-headers` |
+| Enviar a requisição | `sp-httpclient-send` | `sp-send` |
+| Conferir o resultado | `sp-httpclient-status` | `sp-result-status` |
 
-| Saída | Significado |
+As linhas das tabelas têm campos editáveis. Edite as Doc Strings JSON e YAML
+diretamente. O editor preserva placeholders do StepPort como `${customerId}`.
+Adapte os [valores de pagamento](payments.md) ao seu serviço. Dois exemplos
+testam falhas intencionais. `sp-httpclient-sendInline` envia um valor zero e
+`sp-httpmock-enableInline` devolve JSON malformado. Os snippets não criam
+fixtures nem validam referências.
+
+`stepport snippets` continua gerando JSON na saída padrão com um prefixo em
+string para cada ID de step nativo. Veja os [exemplos portáveis](../../spec/snippets.json).
+Com `--guided`, cada step recebe um array com esse prefixo e um atalho por
+família. Os dois cenários completos têm entradas próprias com prefixos em
+string. As duas exportações excluem steps personalizados em Go e aceitam
+redirecionamento de saída.
+
+| Código | Significado |
 |---|---|
-| 0 | Snippets gerados ou ajuda solicitada. |
+| 0 | Snippets gerados ou ajuda solicitada com `-h` ou `--help`. |
 | 1 | Falha na geração ou na escrita. Descarte a saída incompleta. |
-| 2 | Argumentos inesperados. Só são aceitos `-h` e `--help`. |
+| 2 | Argumentos inválidos. |

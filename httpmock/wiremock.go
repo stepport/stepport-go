@@ -16,6 +16,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
 
 const adminTimeout = 5 * time.Second
@@ -204,7 +206,7 @@ func (w wiremock) fullJournal(ctx context.Context) ([]wireEvent, error) {
 		return nil, err
 	}
 	if journal.RequestJournalDisabled == nil || *journal.RequestJournalDisabled {
-		return nil, errors.New("WireMock request journal disabled or unknown")
+		return nil, diagnostic.Mark(diagnostic.Unavailable, errors.New("WireMock request journal disabled or unknown"))
 	}
 	if journal.Requests == nil || journal.Meta.Total == nil || *journal.Meta.Total != len(journal.Requests) {
 		return nil, errors.New("incomplete WireMock request journal")
@@ -240,7 +242,7 @@ func (s wireStub) attempts(ctx context.Context, other activation) ([]recordedAtt
 	}
 	events, err := s.server.fullJournal(ctx)
 	if err != nil {
-		return nil, nil, fmt.Errorf("journal unavailable: %w", err)
+		return nil, nil, diagnostic.Mark(diagnostic.Unavailable, fmt.Errorf("journal unavailable: %w", err))
 	}
 	var left, right []recordedAttempt
 	for _, e := range events {
@@ -271,7 +273,7 @@ func (w wiremock) events(ctx context.Context, id string) ([]wireEvent, error) {
 	}
 	incomplete := journal.Meta.Total != nil && *journal.Meta.Total != len(journal.Requests)
 	if (journal.RequestJournalDisabled != nil && *journal.RequestJournalDisabled) || journal.Requests == nil || incomplete {
-		return nil, errors.New("WireMock request journal unavailable or incomplete")
+		return nil, diagnostic.Mark(diagnostic.Unavailable, errors.New("WireMock request journal unavailable or incomplete"))
 	}
 	seen := make(map[string]bool, len(journal.Requests))
 	for _, event := range journal.Requests {
@@ -409,13 +411,13 @@ func (w wiremock) admin(ctx context.Context, method, path string, body, target a
 		// Do not log raw transport errors, which can contain sensitive URLs.
 		for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
 			if errors.Is(err, cause) {
-				return fmt.Errorf("%s %s: %w: %w", method, resource, errNoResponse, cause)
+				return diagnostic.Mark(diagnostic.Transport, fmt.Errorf("%s %s: %w: %w", method, resource, errNoResponse, cause))
 			}
 		}
 		if method == http.MethodGet && lostConnection(err) {
-			return fmt.Errorf("%w: %w", errTransientJournal, errNoResponse)
+			return diagnostic.Mark(diagnostic.Transport, fmt.Errorf("%w: %w", errTransientJournal, errNoResponse))
 		}
-		return fmt.Errorf("%s %s: %w", method, resource, errNoResponse)
+		return diagnostic.Mark(diagnostic.Transport, fmt.Errorf("%s %s: %w", method, resource, errNoResponse))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {

@@ -66,6 +66,50 @@ and counts each Scenario Outline example separately.
 | 1 | Configuration, feature parsing, selection or step validation failed. |
 | 2 | Invalid command, flags or tag expression. |
 
+<a id="strict"></a>
+## Catch missing files and references
+
+Add `--strict` to `check` when you have the project fixtures locally. Use
+the binary built above from this checkout. Try these
+[intentional failures](../../acceptance/features/diagnostics.feature)
+from the repository root. The final command deliberately exits with code 1.
+
+```sh
+(
+  cd acceptance
+  export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
+  export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
+  "$bin/stepport" check --tags '@P25,@P26,@P27'
+  "$bin/stepport" check --strict --tags '@P26,@P27'
+  "$bin/stepport" check --strict --tags '@P25'
+)
+```
+
+The default check accepts all three scenarios. Strict mode accepts P26 and
+P27 because the wrong amount and unexpected status require a real response.
+P25 fails at `diagnostics.feature:6` on `httpclient.sendFile` because the
+request fixture is missing. For an outline the diagnostic also identifies
+the Examples row. Each selected row starts with its own Background and
+empty scenario state.
+
+| What to check | What strict mode can establish |
+|---|---|
+| Target | An endpoint alias exists, or a target specifies a method with an HTTP URL or a path relative to `baseURL`. |
+| Files | Literal paths point to regular files under `fixtures`. The check also follows selected mock definitions to their response files. It does not follow external links. |
+| Setup | A mock was enabled, a request was named and sent, or a stream was opened before a step uses it. A scenario key must exist before a step interpolates it. |
+| Limits | Examples include status codes from 100 to 599, attempt numbers starting at one, positive timeouts and the [download limits](http-downloads.md). |
+
+For an immediate mock count use `should not have been called` for zero
+and `should have been called once` for one. The `times` form starts at two.
+These rules differ from [counts over a window](http-observations.md#windows).
+
+Read `deferred:` on stderr as a reminder to verify the value at runtime.
+The command never executes a template function, generates a UUID or reads a
+response. It tracks which values could have been saved and leaves their
+contents and nested fields unresolved. A warning alone preserves exit code
+0 and the normal stdout summary. Deferring a path or name does not enable
+interpolation in a slot that requires a literal at runtime.
+
 <a id="limits"></a>
 ## Understand the result
 
@@ -78,9 +122,8 @@ accept only JSON and YAML. It reports the first failing step by file and
 line without echoing its text. Keep sensitive data out of file names and keys.
 
 Custom extensions and native Godog steps are outside this catalogue. Use
-[your own runner](core.md#existing) to check them. The command does not
-resolve scenario placeholders, read referenced fixtures, verify endpoint
-or mock references, or interpret argument values and response assertions.
-For example, P25 matches the grammar even though its request fixture is
-intentionally missing. Run the [payment suite](payments.md#run) to verify
-actual behaviour.
+[your own runner](core.md#existing) to check them. The default check skips
+referenced fixtures and the extra validations above. Even in strict mode,
+the command checks only selected literal arguments. It cannot prove
+that response selectors, payloads, timings or side effects satisfy a test.
+Run the [payment suite](payments.md#run) to verify actual behaviour.

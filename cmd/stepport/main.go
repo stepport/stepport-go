@@ -17,15 +17,21 @@ import (
 	"github.com/stepport/stepport-go"
 	"github.com/stepport/stepport-go/httpclient"
 	"github.com/stepport/stepport-go/httpmock"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/fixture"
 )
 
-const usage = `Usage: stepport check [--config FILE] [--tags EXPR] [PATH...]
-       stepport run [--format text|junit] [--config FILE] [--tags EXPR] [PATH...]
-       stepport snippets
+const usage = `Usage: stepport check [--strict] [--config FILE] [--tags EXPR] [PATH...]
+       stepport run [--details] [--format text|junit] [--config FILE] [--tags EXPR] [PATH...]
+       stepport steps [WORDS... | --id ID | --family FAMILY]
+       stepport snippets [--guided]
+  steps           browse built-in steps offline, e.g. stepport steps retry
   snippets        print VS Code snippets for built-in steps as JSON
+  --guided        add action prefixes and complete health and payment features
   check           validate built-in steps offline
+  --strict        check literal references and ranges, warn about runtime values
   run             validate first, then execute sequentially against test services
+  --details       include safe failure details in stderr and JUnit
   --format FORMAT run output on stdout: text (default) or junit
   --config FILE   StepPort YAML file (default stepport.yaml)
   --tags EXPR     select scenarios (default ~@expected-failure)
@@ -41,17 +47,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		return write(stdout, usage, 0)
 	}
-	if len(args) > 0 && args[0] == "snippets" {
-		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
-			return write(stdout, usage, 0)
+	if len(args) > 0 {
+		switch args[0] {
+		case "steps":
+			return runSteps(args[1:], stdout, stderr)
+		case "snippets":
+			return runSnippets(args[1:], stdout, stderr)
 		}
-		if len(args) != 1 {
-			return write(stderr, usage, 2)
-		}
-		if err := writeSnippets(stdout); err != nil {
-			return write(stderr, "stepport snippets: cannot export snippets\n", 1)
-		}
-		return 0
 	}
 	if len(args) == 0 || (args[0] != "check" && args[0] != "run") {
 		return write(stderr, usage, 2)
@@ -62,8 +64,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	config := flags.String("config", "stepport.yaml", "")
 	tags := flags.String("tags", "~@expected-failure", "")
 	format := "text"
+	opts := validationOptions{warnings: stderr}
 	if args[0] == "run" {
 		flags.StringVar(&format, "format", "text", "")
+		flags.BoolVar(&opts.details, "details", false, "")
+	} else {
+		flags.BoolVar(&opts.strict, "strict", false, "")
 	}
 	err := flags.Parse(args[1:])
 	if errors.Is(err, flag.ErrHelp) {
@@ -81,7 +87,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if args[0] == "run" && hasLineFilter(paths) {
 		return write(stderr, "stepport run: select scenarios with --tags instead of file:line\n", 2)
 	}
-	selected, err := prepare(*config, *tags, paths)
+	selected, err := prepareWithOptions(*config, *tags, paths, opts)
 	var results []scenarioResult
 	verb := "Checked"
 	if err == nil && args[0] == "run" {
@@ -90,13 +96,29 @@ func run(args []string, stdout, stderr io.Writer) int {
 		results, err = selected.execute(ctx)
 		verb = "Passed"
 	}
+	var report *failureReport
+	if opts.details && err != nil {
+		report = detailedError(selected, results, err)
+		err = report
+	}
 	if format == "junit" {
 		if reportErr := writeJUnit(stdout, selected, results, err); reportErr != nil {
 			// The destination error can include a sensitive path.
-			err = errors.Join(err, errors.New("cannot write JUnit report"))
+			if opts.details {
+				if report == nil {
+					report = sourceStep{}.report("write JUnit", diagnostic.Facts{Category: "output"}, "Check the report destination.")
+				}
+				report.OutputFailed = true
+				err = report
+			} else {
+				err = errors.Join(err, errors.New("cannot write JUnit report"))
+			}
 		}
 	}
 	if err != nil {
+		if opts.details {
+			return write(stderr, err.Error()+"\n", 1)
+		}
 		return write(stderr, fmt.Sprintf("stepport %s: %v\n", args[0], err), 1)
 	}
 	if format == "junit" {
@@ -138,6 +160,7 @@ type sourceStep struct {
 	file string
 	line int64
 	id   string
+	row  int64
 }
 
 type sourceScenario struct {
@@ -147,6 +170,7 @@ type sourceScenario struct {
 
 type selection struct {
 	suite     *stepport.Suite
+	details   bool
 	tags      string
 	features  []godog.Feature
 	scenarios []sourceScenario
@@ -170,9 +194,33 @@ func builtinSuite(options ...stepport.Option) *stepport.Suite {
 }
 
 func prepare(config, tags string, paths []string) (*selection, error) {
+	return prepareWithOptions(config, tags, paths, validationOptions{})
+}
+
+type validationOptions struct {
+	strict, details bool
+	warnings        io.Writer
+}
+
+func prepareWithOptions(config, tags string, paths []string, opts validationOptions) (*selection, error) {
 	suite := builtinSuite(stepport.WithConfig(config))
 	if err := suite.Validate(); err != nil {
+		if opts.details {
+			return nil, sourceStep{}.report("load configuration", diagnostic.Facts{Category: "configuration"}, "Check the YAML file and environment overrides.")
+		}
+		if opts.strict {
+			return nil, errors.New("configuration: check the YAML file and environment overrides")
+		}
 		return nil, fmt.Errorf("configuration: %w", err)
+	}
+
+	var checker *strictChecker
+	if opts.strict {
+		var err error
+		checker, err = newStrictChecker(config)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// RetrieveFeatures compiles backgrounds and outline rows without a runner
@@ -189,7 +237,7 @@ func prepare(config, tags string, paths []string) (*selection, error) {
 		}
 		return nil, errors.New("cannot read or parse features, check paths and Gherkin syntax")
 	}
-	selected := &selection{suite: suite, tags: tags}
+	selected := &selection{suite: suite, tags: tags, details: opts.details}
 	// Godog deduplicates identical URIs, but different spellings or links
 	// to the same file can cause a payment to run twice. Line selections
 	// remain available only for the offline check.
@@ -217,13 +265,38 @@ func prepare(config, tags string, paths []string) (*selection, error) {
 			// A compiled outline points to the Examples row, so each case
 			// has a distinct location without publishing its expanded name.
 			selected.scenarios = append(selected.scenarios, sourceScenario{feature.Uri, scenario.Location.Line})
+			if checker != nil {
+				checker.reset()
+			}
+			var row int64
+			if len(scenario.AstNodeIds) > 1 {
+				row = scenario.Location.Line
+			}
 			for _, step := range scenario.Steps {
 				line := feature.FindStep(step.AstNodeIds[0]).Location.Line
 				id, err := checkStep(suite, step)
+				source := sourceStep{file: feature.Uri, line: line, id: id, row: row}
 				if err != nil {
+					if opts.details {
+						return nil, source.validationReport()
+					}
+					if opts.strict {
+						return nil, fmt.Errorf("%s: %w", source.location(), err)
+					}
 					return nil, fmt.Errorf("%s:%d: %w", feature.Uri, line, err)
 				}
-				selected.steps = append(selected.steps, sourceStep{feature.Uri, line, id})
+				if checker != nil {
+					issue := checker.check(id, step)
+					if issue.message != "" {
+						if !issue.deferred {
+							return nil, fmt.Errorf("%s: %s: %s", source.location(), id, issue.message)
+						}
+						if _, err := fmt.Fprintf(opts.warnings, "stepport check: %s: %s: deferred: %s\n", source.location(), id, issue.message); err != nil {
+							return nil, errors.New("cannot write warnings")
+						}
+					}
+				}
+				selected.steps = append(selected.steps, source)
 			}
 		}
 	}
@@ -231,6 +304,14 @@ func prepare(config, tags string, paths []string) (*selection, error) {
 		return nil, errors.New("no scenarios selected")
 	}
 	return selected, nil
+}
+
+func (s sourceStep) location() string {
+	location := fmt.Sprintf("%s:%d", s.file, s.line)
+	if s.row != 0 {
+		location += fmt.Sprintf(" (Examples row %d)", s.row)
+	}
+	return location
 }
 
 func checkStep(suite *stepport.Suite, step *godog.Step) (string, error) {

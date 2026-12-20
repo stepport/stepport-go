@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
 
@@ -125,7 +126,7 @@ func readDownload(res *http.Response, encodedLimit *int64, decodedLimit int64) (
 	d := &download{status: res.StatusCode, header: res.Header}
 	if res.Uncompressed {
 		if encodedLimit != nil {
-			return nil, errors.New("HTTP download encoded limit unavailable after automatic decompression")
+			return nil, diagnostic.Mark(diagnostic.Unavailable, errors.New("HTTP download encoded limit unavailable after automatic decompression"))
 		}
 		if err := d.readDecoded(res.Body, decodedLimit); err != nil {
 			return nil, err
@@ -188,7 +189,7 @@ func lastDownload(ctx context.Context, args stepport.Arguments) (*download, erro
 	}
 	d := ctx.Value(stateKey{}).(*state).download
 	if d == nil {
-		return nil, errors.New("no completed HTTP download in this scenario")
+		return nil, diagnostic.Mark(diagnostic.Selection, errors.New("no completed HTTP download in this scenario"))
 	}
 	return d, nil
 }
@@ -203,7 +204,7 @@ func checkDownloadStatus(ctx context.Context, args stepport.Arguments) error {
 		return errors.New("expected an HTTP download status between 100 and 599")
 	}
 	if d.status != want {
-		return fmt.Errorf("expected HTTP download status %d, got %d", want, d.status)
+		return diagnostic.Compare(fmt.Errorf("expected HTTP download status %d, got %d", want, d.status), "status", "exactly", int64(want), int64(d.status))
 	}
 	return nil
 }
@@ -230,7 +231,7 @@ func downloadMeasurement(ctx context.Context, args stepport.Arguments) (*downloa
 		return &d.decoded, nil
 	case "encoded":
 		if d.encoded == nil {
-			return nil, errors.New("HTTP download encoded measurements unavailable after automatic decompression")
+			return nil, diagnostic.Mark(diagnostic.Unavailable, errors.New("HTTP download encoded measurements unavailable after automatic decompression"))
 		}
 		return d.encoded, nil
 	default:
@@ -248,7 +249,7 @@ func checkDownloadSize(ctx context.Context, args stepport.Arguments) error {
 		return err
 	}
 	if got.size != want {
-		return fmt.Errorf("expected HTTP download of %d %s bytes, got %d", want, args.Values[0], got.size)
+		return diagnostic.Compare(fmt.Errorf("expected HTTP download of %d %s bytes, got %d", want, args.Values[0], got.size), "bytes", "exactly", want, got.size)
 	}
 	return nil
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
 
@@ -192,11 +193,11 @@ func (cfg config) validate() error {
 func transportError(name, operation string, err error) error {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		return fmt.Errorf("%s for %q timed out: %w", operation, name, context.DeadlineExceeded)
+		return diagnostic.Mark(diagnostic.Transport, fmt.Errorf("%s for %q timed out: %w", operation, name, context.DeadlineExceeded))
 	case errors.Is(err, context.Canceled):
 		return context.Canceled
 	default:
-		return fmt.Errorf("%s for %q failed", operation, name)
+		return diagnostic.Mark(diagnostic.Transport, fmt.Errorf("%s for %q failed", operation, name))
 	}
 }
 
@@ -207,10 +208,10 @@ func status(ctx context.Context, args stepport.Arguments) error {
 	}
 	got := ctx.Value(stateKey{}).(*state).last.status
 	if got == 0 {
-		return errors.New("no HTTP response in this scenario")
+		return diagnostic.Mark(diagnostic.Selection, errors.New("no HTTP response in this scenario"))
 	}
 	if got != want {
-		return fmt.Errorf("expected HTTP status %d, got %d", want, got)
+		return diagnostic.Compare(fmt.Errorf("expected HTTP status %d, got %d", want, got), "status", "exactly", int64(want), int64(got))
 	}
 	return nil
 }
@@ -218,7 +219,7 @@ func status(ctx context.Context, args stepport.Arguments) error {
 func responseBody(ctx context.Context) ([]byte, error) {
 	last := ctx.Value(stateKey{}).(*state).last
 	if last.status == 0 {
-		return nil, errors.New("no HTTP response in this scenario")
+		return nil, diagnostic.Mark(diagnostic.Selection, errors.New("no HTTP response in this scenario"))
 	}
 	return last.body, nil
 }
@@ -317,7 +318,7 @@ func checkCookie(ctx context.Context, args stepport.Arguments) error {
 
 func checkValue(ctx context.Context, args stepport.Arguments, kind string, values []string) error {
 	if ctx.Value(stateKey{}).(*state).last.status == 0 {
-		return errors.New("no HTTP response in this scenario")
+		return diagnostic.Mark(diagnostic.Selection, errors.New("no HTTP response in this scenario"))
 	}
 	return checkHeaderValue(ctx, args, kind, values)
 }

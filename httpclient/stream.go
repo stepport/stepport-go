@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
 
@@ -157,7 +158,11 @@ func (c client) openStream(ctx context.Context, args stepport.Arguments) error {
 		(limits.format == "sse" && media != "text/event-stream") ||
 		(limits.format == "ndjson" && media != "application/x-ndjson") {
 		stream.close()
-		return fmt.Errorf("expected HTTP 200 with %s media type, got status %d", limits.format, res.StatusCode)
+		err := fmt.Errorf("expected HTTP 200 with %s media type, got status %d", limits.format, res.StatusCode)
+		if res.StatusCode == http.StatusOK {
+			return diagnostic.Mark(diagnostic.Mismatch, err)
+		}
+		return diagnostic.Compare(err, "status", "exactly", 200, int64(res.StatusCode))
 	}
 	if s.streams == nil {
 		s.streams = map[string]*responseStream{}
@@ -186,7 +191,7 @@ func lookupStream(ctx context.Context, args stepport.Arguments, completed bool) 
 	}
 	stream := ctx.Value(stateKey{}).(*state).streams[args.Values[0]]
 	if stream == nil {
-		return nil, errors.New("unknown HTTP stream")
+		return nil, diagnostic.Mark(diagnostic.Selection, errors.New("unknown HTTP stream"))
 	}
 	if completed {
 		if !stream.finished {

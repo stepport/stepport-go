@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
 
@@ -83,11 +84,11 @@ func attemptJournal(ctx context.Context, args stepport.Arguments) (attemptSource
 	name := args.Values[0]
 	active := ctx.Value(activeKey{}).(activeMocks)
 	if active[name] == nil {
-		return nil, fmt.Errorf("HTTP mock %q is not enabled", name)
+		return nil, diagnostic.Mark(diagnostic.Reference, fmt.Errorf("HTTP mock %q is not enabled", name))
 	}
 	source, ok := active[name].(attemptSource)
 	if !ok {
-		return nil, fmt.Errorf("HTTP mock %q: attempt evidence unavailable", name)
+		return nil, diagnostic.Mark(diagnostic.Unavailable, fmt.Errorf("HTTP mock %q: attempt evidence unavailable", name))
 	}
 	return source, nil
 }
@@ -107,7 +108,7 @@ func (check attemptCheck) check(ctx context.Context, args stepport.Arguments) er
 		return fmt.Errorf("HTTP mock %q attempt %d: %w", name, n, err)
 	}
 	if n > len(calls) {
-		return fmt.Errorf("HTTP mock %q attempt %d: recorded call count is %d", name, n, len(calls))
+		return diagnostic.Mark(diagnostic.Selection, fmt.Errorf("HTTP mock %q attempt %d: recorded call count is %d", name, n, len(calls)))
 	}
 	if err := orderAttempts(calls); err != nil {
 		return fmt.Errorf("HTTP mock %q attempt %d: %w", name, n, err)
@@ -130,7 +131,7 @@ func (check attemptCheck) compare(sc *stepport.Scenario, calls []recordedAttempt
 		return a.checkParts(sc, args[0])
 	case attemptRequest:
 		if a.request.Method == "" || a.request.Headers == nil {
-			return errors.New("recorded request unavailable")
+			return diagnostic.Mark(diagnostic.Unavailable, errors.New("recorded request unavailable"))
 		}
 		if err := checkRequest(sc, a.request, args); err != nil {
 			return errors.New("recorded request did not match the fixture")
@@ -150,7 +151,7 @@ func (check attemptCheck) compare(sc *stepport.Scenario, calls []recordedAttempt
 		return nil
 	}
 	if a.fault != "" {
-		return errors.New("HTTP response unavailable for a recorded fault")
+		return diagnostic.Mark(diagnostic.Unavailable, errors.New("HTTP response unavailable for a recorded fault"))
 	}
 	switch check {
 	case attemptStatus:
@@ -159,11 +160,11 @@ func (check attemptCheck) compare(sc *stepport.Scenario, calls []recordedAttempt
 			return errors.New("expected a status from 100 to 599")
 		}
 		if a.status != want {
-			return fmt.Errorf("expected recorded status %d, got %d", want, a.status)
+			return diagnostic.Compare(fmt.Errorf("expected recorded status %d, got %d", want, a.status), "status", "exactly", int64(want), int64(a.status))
 		}
 	case attemptHeader:
 		if a.headers == nil {
-			return errors.New("recorded response headers unavailable")
+			return diagnostic.Mark(diagnostic.Unavailable, errors.New("recorded response headers unavailable"))
 		}
 		if !httpconfig.Token(args[0]) {
 			return errors.New("invalid header name")
@@ -221,7 +222,7 @@ func orderAttempts(calls []recordedAttempt) error {
 		for _, a := range calls {
 			if a.timed {
 				if a.end < latestStart {
-					return errors.New("ambiguous attempt order: conflicting evidence")
+					return diagnostic.Mark(diagnostic.Unavailable, errors.New("ambiguous attempt order: conflicting evidence"))
 				}
 				latestStart = max(latestStart, a.start)
 			}
@@ -231,10 +232,10 @@ func orderAttempts(calls []recordedAttempt) error {
 	slices.SortFunc(calls, func(a, b recordedAttempt) int { return cmp.Compare(a.start, b.start) })
 	for i, a := range calls {
 		if !a.timed {
-			return errors.New("attempt order unavailable: missing timing")
+			return diagnostic.Mark(diagnostic.Unavailable, errors.New("attempt order unavailable: missing timing"))
 		}
 		if i > 0 && calls[i-1].end >= a.start {
-			return errors.New("ambiguous attempt order: tied or overlapping intervals")
+			return diagnostic.Mark(diagnostic.Unavailable, errors.New("ambiguous attempt order: tied or overlapping intervals"))
 		}
 	}
 	return nil
@@ -251,7 +252,7 @@ func checkBefore(ctx context.Context, args stepport.Arguments) error {
 	}
 	other := ctx.Value(activeKey{}).(activeMocks)[second]
 	if other == nil {
-		return fmt.Errorf("HTTP mock %q is not enabled", second)
+		return diagnostic.Mark(diagnostic.Reference, fmt.Errorf("HTTP mock %q is not enabled", second))
 	}
 	left, right, err := source.attempts(ctx, other)
 	if err == nil {
@@ -271,13 +272,13 @@ func before(left, right []recordedAttempt) error {
 	firstStart, firstEnd := right[0].start, right[0].end
 	for _, a := range left {
 		if !a.timed {
-			return errors.New("call order unavailable: missing timing")
+			return diagnostic.Mark(diagnostic.Unavailable, errors.New("call order unavailable: missing timing"))
 		}
 		lastStart, lastEnd = max(lastStart, a.start), max(lastEnd, a.end)
 	}
 	for _, a := range right {
 		if !a.timed {
-			return errors.New("call order unavailable: missing timing")
+			return diagnostic.Mark(diagnostic.Unavailable, errors.New("call order unavailable: missing timing"))
 		}
 		firstStart, firstEnd = min(firstStart, a.start), min(firstEnd, a.end)
 	}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -77,10 +78,19 @@ func (r scenarioResult) outcome(c *junitCase) {
 
 func writeJUnit(w io.Writer, selected *selection, results []scenarioResult, runErr error) error {
 	suite := junitSuite{Name: "StepPort"}
+	// Only use the explicitly constructed CLI report, never a runner error.
+	var details *failureReport
+	errors.As(runErr, &details)
+	message := func(fallback string) string {
+		if details != nil {
+			return details.Error()
+		}
+		return fallback
+	}
 	var total time.Duration
 	if selected == nil {
 		// The selection is untrusted until the entire preflight succeeds.
-		suite.add(junitCase{Name: "validation", Error: problem("scenario validation failed")}, 0)
+		suite.add(junitCase{Name: "validation", Error: problem(message("scenario validation failed"))}, 0)
 	} else {
 		for i, source := range selected.scenarios {
 			c := junitCase{File: source.file, Line: source.line, Name: fmt.Sprintf("%s:%d", source.file, source.line)}
@@ -91,13 +101,20 @@ func writeJUnit(w io.Writer, selected *selection, results []scenarioResult, runE
 			}
 			result := results[i]
 			result.outcome(&c)
+			if details != nil {
+				if c.Error != nil {
+					c.Error = problem(details.Error())
+				} else if c.Failure != nil {
+					c.Failure = problem(details.Error())
+				}
+			}
 			total += result.elapsed
 			suite.add(c, result.elapsed)
 		}
 		// Cancellation or a runner failure can occur outside scenario hooks.
 		// Never emit a green report for a failed command or expose its raw error.
 		if runErr != nil && suite.Errors == 0 && suite.Failures == 0 {
-			suite.add(junitCase{Name: "execution", Error: problem("execution did not complete")}, 0)
+			suite.add(junitCase{Name: "execution", Error: problem(message("execution did not complete"))}, 0)
 		}
 	}
 	suite.Time = fmt.Sprintf("%.6f", total.Seconds())

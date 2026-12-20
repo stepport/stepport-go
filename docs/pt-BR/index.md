@@ -13,10 +13,12 @@ limpo ou contra um serviço externo. [Encontre um step por tarefa](steps.md)
 para verificar uma resposta, inspecionar uma nova tentativa ou detectar
 uma notificação duplicada. Leia as [notas da versão v0.5.0](release-notes.md)
 para testar os 63 novos steps HTTP ou [voltar à v0.4.0](release-notes.md#rollback).
+[Busque um step offline](steps.md#cli) por tarefa, ID ou família.
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
 [Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.
 [Execute os cenários HTTP selecionados](run.md) no seu ambiente de teste.
 [Colete relatórios JUnit XML na CI](run.md#junit) para ver os resultados individuais.
+[Diagnostique falhas](run.md#details) com medições seguras e a linha de Examples.
 
 <a id="design"></a>
 ## Execute um pagamento via HTTP

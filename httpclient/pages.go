@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/fixture"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
@@ -259,7 +260,7 @@ func readPage(client *http.Client, req *http.Request, limit int) (any, int, erro
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
-		return nil, 0, fmt.Errorf("expected status 200, got %d", res.StatusCode)
+		return nil, 0, diagnostic.Compare(fmt.Errorf("expected status 200, got %d", res.StatusCode), "status", "exactly", 200, int64(res.StatusCode))
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, int64(limit)+1))
 	if err != nil {

@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
 
 const maxSize = 1 << 20
@@ -61,7 +63,7 @@ func Open(root, name string) (*os.File, error) {
 func read(root, name string) (string, []byte, error) {
 	file, err := Open(root, name)
 	if err != nil {
-		return "", nil, err
+		return "", nil, diagnostic.Mark(diagnostic.Reference, err)
 	}
 	defer func() { _ = file.Close() }()
 	data, err := io.ReadAll(io.LimitReader(file, maxSize+1))

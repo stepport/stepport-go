@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/fixture"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
@@ -78,7 +79,7 @@ func recordedCalls(ctx context.Context, args stepport.Arguments) ([]recordedRequ
 	name := args.Values[0]
 	mock, ok := ctx.Value(activeKey{}).(activeMocks)[name]
 	if !ok {
-		return nil, fmt.Errorf("HTTP mock %q is not enabled", name)
+		return nil, diagnostic.Mark(diagnostic.Reference, fmt.Errorf("HTTP mock %q is not enabled", name))
 	}
 	calls, err := mock.calls(ctx)
 	if err != nil {
@@ -97,7 +98,7 @@ func checkCount(ctx context.Context, args stepport.Arguments, want int) error {
 		if want == 1 {
 			unit = "call"
 		}
-		return fmt.Errorf("HTTP mock %q: expected %d %s, got %d", args.Values[0], want, unit, len(calls))
+		return diagnostic.Compare(fmt.Errorf("HTTP mock %q: expected %d %s, got %d", args.Values[0], want, unit, len(calls)), "calls", "exactly", int64(want), int64(len(calls)))
 	}
 	return nil
 }
@@ -112,10 +113,10 @@ func inspectOne(check func(*stepport.Scenario, recordedRequest, []string) error)
 		}
 		name := args.Values[0]
 		if len(calls) != 1 {
-			return fmt.Errorf("HTTP mock %q: expected one request, got %d", name, len(calls))
+			return diagnostic.Mark(diagnostic.Selection, fmt.Errorf("HTTP mock %q: expected one request, got %d", name, len(calls)))
 		}
 		if calls[0].Method == "" {
-			return fmt.Errorf("HTTP mock %q: recorded request details unavailable", name)
+			return diagnostic.Mark(diagnostic.Unavailable, fmt.Errorf("HTTP mock %q: recorded request details unavailable", name))
 		}
 		sc, _ := stepport.FromContext(ctx)
 		if err := check(sc, calls[0], args.Values[1:]); err != nil {
@@ -222,7 +223,7 @@ func checkRequest(sc *stepport.Scenario, req recordedRequest, args []string) err
 
 func (req recordedRequest) fixtureValue() (map[string]any, error) {
 	if req.Headers == nil {
-		return nil, errors.New("recorded request headers unavailable")
+		return nil, diagnostic.Mark(diagnostic.Unavailable, errors.New("recorded request headers unavailable"))
 	}
 	body, err := req.bodyValue(false)
 	if err != nil {

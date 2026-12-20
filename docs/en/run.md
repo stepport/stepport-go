@@ -105,6 +105,54 @@ An invalid configuration, invalid feature or empty selection produces a
 single `validation` error before any request. A run that fails outside
 scenario hooks can add an `execution` error. Filtered scenarios are omitted.
 
+<a id="details"></a>
+## Diagnose a failure
+
+Use a CLI [built from this checkout](steps.md#cli). The published v0.5.0
+predates `--details`. Add it on the **first** run to preserve evidence
+without repeating a payment. In the [health example](#health), the command
+works with either output format.
+
+```sh
+stepport run --details --format junit
+```
+
+On exit 1, read one JSON object on stderr. With JUnit, the same JSON appears
+in the failure or error message and element text. A passing run keeps the
+usual summary or XML. Without the flag the existing outputs are unchanged.
+
+Suppose a payment expected 201 and received 503. A status assertion on
+line 4 of the Background can fail for the Examples row on line 9.
+
+```json
+{"file":"payments.feature","line":4,"examples_row":9,"step":"httpclient.status","operation":"compare response status","category":"mismatch","expected":201,"actual":503,"unit":"status","relation":"exactly","hint":"Check the selected response and the service's expected status."}
+```
+
+| Category | Next action |
+|---|---|
+| `configuration`, `validation` | Check YAML, environment overrides, paths, tags and feature syntax. |
+| `unknown_step`, `argument` | [Look up the pattern and example](steps.md#cli), including the table or Doc String. |
+| `unresolved_reference` | Run [check --strict](check.md#strict) and check aliases, fixtures and the order of captures. |
+| `transport` | Check connectivity and timeouts. A completed 503 is an HTTP response. |
+| `selection` | Verify that the named response or numbered attempt exists. |
+| `unavailable` | Check whether the provider captured timing or bytes. Missing evidence cannot prove a zero. |
+| `mismatch` | Compare the numbers in the reported unit and check the selected operation. |
+| `step`, `execution`, `cleanup`, `output` | Follow the hint. Verify cleanup and the report destination before retrying. |
+
+Status, byte counts, call counts and timing bounds can include `expected`,
+`actual`, `unit` and `relation`. Client durations use nanoseconds (`ns`).
+For `httpmock.spacingMaximum`, 36 expected and 159 actual in `ms` means
+the second start exceeded the allowed interval on the provider clock.
+[Check both attempts](steps.md#spacing) before changing the bound.
+
+Fields without evidence are omitted. The [intentional failures](../../spec/diagnostics.json)
+illustrate the limit. P25 identifies a fixture reference, P26 hides both
+amounts and P27 reports 201 and 401 without the token. Keep credentials out
+of feature paths. The CLI omits argument values, names, headers, bodies
+and nested error messages. A simultaneous cancellation, cleanup failure or
+report write failure sets `cancelled`, `cleanup_failed` or `output_failed`
+on stderr. Check for partial XML if the destination failed.
+
 <a id="contract"></a>
 ## Select scenarios and handle failures
 

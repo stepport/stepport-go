@@ -68,6 +68,51 @@ Outline separadamente.
 | 1 | Houve falha na configuração, na análise das features, na seleção ou na validação dos steps. |
 | 2 | Comando, opções ou expressão de tags inválidos. |
 
+<a id="strict"></a>
+## Detecte arquivos e referências ausentes
+
+Acrescente `--strict` a `check` quando tiver as fixtures do projeto na máquina.
+Use o binário compilado acima a partir desta cópia do repositório. Experimente
+estas [falhas intencionais](../../acceptance/features/diagnostics.feature)
+na raiz do repositório. O último comando termina de propósito com código 1.
+
+```sh
+(
+  cd acceptance
+  export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
+  export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
+  "$bin/stepport" check --tags '@P25,@P26,@P27'
+  "$bin/stepport" check --strict --tags '@P26,@P27'
+  "$bin/stepport" check --strict --tags '@P25'
+)
+```
+
+A verificação padrão aceita os três cenários. O modo estrito aceita P26 e
+P27 porque o valor incorreto e o status inesperado exigem uma resposta real.
+P25 falha em `diagnostics.feature:6` no step `httpclient.sendFile` pela
+ausência da fixture de requisição. Em um Scenario Outline, o diagnóstico
+também indica a linha de Examples. Cada linha selecionada começa com seu
+próprio Background e o estado do cenário vazio.
+
+| O que verificar | O que o modo estrito consegue confirmar |
+|---|---|
+| Destino | Existe um endpoint com o nome indicado ou o destino contém um método com uma URL HTTP ou um caminho relativo a `baseURL`. |
+| Arquivos | Caminhos literais apontam para arquivos regulares dentro de `fixtures`. A verificação também lê as definições dos mocks selecionados para localizar os arquivos de resposta. Rejeita links que saem do diretório de fixtures. |
+| Preparação | O cenário ativou o mock, nomeou e enviou a requisição ou abriu o stream antes do step que o utiliza. Uma chave do cenário deve existir antes da interpolação. |
+| Limites | Alguns exemplos são os códigos de status de 100 a 599, tentativas numeradas a partir de um, timeouts positivos e os [limites de download](http-downloads.md). |
+
+Para uma contagem imediata de chamadas ao mock, use `should not have been called`
+para zero e `should have been called once` para uma. A forma com `times`
+começa em duas. As [contagens durante uma janela](http-observations.md#windows)
+seguem regras próprias.
+
+O aviso `deferred:` em stderr indica um valor a conferir durante a execução.
+O comando não executa funções de template, não gera UUIDs e não lê respostas.
+Ele acompanha quais valores o cenário poderia ter salvo e deixa o conteúdo
+e os campos aninhados para a execução. Um aviso por si só preserva o código
+de saída 0 e o resumo normal em stdout. Adiar a verificação de um caminho
+ou nome não habilita a interpolação em posições que exigem um literal.
+
 <a id="limits"></a>
 ## Interprete o resultado
 
@@ -81,9 +126,8 @@ primeiro step inválido sem repetir o texto. Evite dados sensíveis em
 nomes de arquivos e chaves.
 
 Extensões personalizadas e steps nativos do Godog ficam fora desse catálogo.
-Use [seu próprio executor](core.md#existing) para verificá-los. A resolução de placeholders de cenário,
-a leitura de fixtures, a verificação de referências a endpoints ou mocks
-e a interpretação dos valores dos argumentos e das asserções de resposta
-ficam para a execução dos testes. Por exemplo, P25 corresponde à gramática mesmo
-com a ausência intencional da fixture de requisição. Execute a
-[suíte de pagamentos](payments.md#run) para verificar o comportamento real.
+Use [seu próprio executor](core.md#existing) para verificá-los. A verificação
+padrão dispensa as fixtures referenciadas e as validações adicionais acima.
+Mesmo no modo estrito, o comando verifica apenas parte dos argumentos
+literais. Para confirmar seletores de resposta, dados, tempos e efeitos
+colaterais, execute a [suíte de pagamentos](payments.md#run).

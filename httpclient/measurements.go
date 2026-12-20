@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
 
 func registerMeasurements(r *stepport.Registry) {
@@ -63,7 +64,7 @@ func (b bound) checkSize(ctx context.Context, args stepport.Arguments) error {
 		return err
 	}
 	if !b.accepts(int64(len(body)), want) {
-		return fmt.Errorf("expected HTTP response body of %s %d bytes, got %d", b, want, len(body))
+		return diagnostic.Compare(fmt.Errorf("expected HTTP response body of %s %d bytes, got %d", b, want, len(body)), "bytes", string(b), want, int64(len(body)))
 	}
 	return nil
 }
@@ -82,26 +83,26 @@ func (b bound) checkTime(ctx context.Context, args stepport.Arguments) error {
 		return err
 	}
 	if !b.accepts(int64(got), int64(want)) {
-		return fmt.Errorf("expected HTTP response time for %s of %s %s, got %s", phase, b, want, got)
+		return diagnostic.Compare(fmt.Errorf("expected HTTP response time for %s of %s %s, got %s", phase, b, want, got), "ns", string(b), int64(want), int64(got))
 	}
 	return nil
 }
 
 func (r response) duration(phase string) (time.Duration, error) {
 	if r.status == 0 {
-		return 0, errors.New("no HTTP response in this scenario")
+		return 0, diagnostic.Mark(diagnostic.Selection, errors.New("no HTTP response in this scenario"))
 	}
 	switch phase {
 	case "first response byte":
 		if r.firstByte == nil {
-			return 0, errors.New("HTTP first response byte time unavailable without a transport sample")
+			return 0, diagnostic.Mark(diagnostic.Unavailable, errors.New("HTTP first response byte time unavailable without a transport sample"))
 		}
 		return *r.firstByte, nil
 	case "headers":
 		return r.headersAt, nil
 	case "first body byte":
 		if r.firstBody == nil {
-			return 0, errors.New("HTTP first body byte time unavailable for an empty body")
+			return 0, diagnostic.Mark(diagnostic.Unavailable, errors.New("HTTP first body byte time unavailable for an empty body"))
 		}
 		return *r.firstBody, nil
 	case "body read":

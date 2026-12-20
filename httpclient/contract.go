@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/httpcontract"
 )
 
@@ -22,7 +23,7 @@ func (c client) checkContract(ctx context.Context, args stepport.Arguments) erro
 	}
 	last := ctx.Value(stateKey{}).(*state).last
 	if last.status == 0 {
-		return errors.New("no HTTP response in this scenario")
+		return diagnostic.Mark(diagnostic.Selection, errors.New("no HTTP response in this scenario"))
 	}
 	return httpcontract.Check(c.fixtures, args.Values[1], args.Values[0], httpcontract.Response{
 		Method: last.method, Address: last.address, Status: last.status, Header: last.header, Body: last.body,

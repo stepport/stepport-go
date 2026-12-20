@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/fixture"
 	"github.com/stepport/stepport-go/internal/redact"
 )
@@ -46,6 +47,14 @@ func (s *Scenario) Interpolate(text string) (string, error) {
 }
 
 func (s *Scenario) lookup(ref string) (any, error) {
+	value, err := s.resolveReference(ref)
+	if err != nil {
+		return nil, diagnostic.Mark(diagnostic.Reference, err)
+	}
+	return value, nil
+}
+
+func (s *Scenario) resolveReference(ref string) (any, error) {
 	if name, ok := strings.CutPrefix(ref, "env."); ok {
 		if !identifier.MatchString(name) {
 			return nil, errors.New("invalid environment reference")

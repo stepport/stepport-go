@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
 
 func (c client) registerAttempts(r *stepport.Registry) {
@@ -98,7 +99,7 @@ func lastAttempt(ctx context.Context, args stepport.Arguments) (*attempt, error)
 	}
 	a := ctx.Value(stateKey{}).(*state).attempt
 	if a == nil {
-		return nil, errors.New("no current HTTP attempt")
+		return nil, diagnostic.Mark(diagnostic.Selection, errors.New("no current HTTP attempt"))
 	}
 	return a, nil
 }
@@ -136,7 +137,7 @@ func checkAttemptElapsed(ctx context.Context, args stepport.Arguments) error {
 		return errors.New("expected a positive duration for the HTTP attempt")
 	}
 	if a.elapsed > limit {
-		return fmt.Errorf("expected HTTP attempt within %s, took %s", limit, a.elapsed)
+		return diagnostic.Compare(fmt.Errorf("expected HTTP attempt within %s, took %s", limit, a.elapsed), "ns", "at most", int64(limit), int64(a.elapsed))
 	}
 	return nil
 }

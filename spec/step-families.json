@@ -1,146 +1,204 @@
 [
   {
     "id": "send", "level": "essential",
+    "keywords": "start prepare post get body payload file inline",
+    "scope": "Use a configured endpoint or a method and URL. A completed send selects its response.",
     "steps": ["httpclient.send", "httpclient.sendFile", "httpclient.sendInline"],
     "related": ["options", "result"]
   },
   {
     "id": "options", "level": "essential",
+    "keywords": "prepare parameters credentials token authorization",
+    "scope": "Set these options before sending. They apply only to the next request.",
     "steps": ["httpclient.headers", "httpclient.removeHeader", "httpclient.query", "httpclient.cookies"],
     "related": ["send", "forms"]
   },
   {
     "id": "result", "level": "essential",
+    "keywords": "check assert response body json xpath",
+    "scope": "Send a request or select a saved response first. These checks do not repeat the request.",
     "steps": ["httpclient.status", "httpclient.header", "httpclient.field", "httpclient.body", "httpclient.empty"],
     "related": ["history", "response-size", "metadata"]
   },
   {
     "id": "values", "level": "essential",
+    "keywords": "reuse capture store variable identifier correlation",
+    "scope": "Generate a UUID or save a single field or header from the selected response for this scenario.",
     "steps": ["context.uuid", "httpclient.save", "httpclient.saveHeader"],
     "related": ["result", "capture"]
   },
   {
     "id": "history", "level": "component",
+    "keywords": "name select switch previous exchange",
+    "scope": "Name the request before sending. Selection changes the current response without another send.",
     "steps": ["httpclient.name", "httpclient.select"],
     "related": ["result", "pages", "reports", "concurrent"]
   },
   {
     "id": "mocks", "level": "component",
+    "keywords": "setup dependency wiremock stub reply",
+    "scope": "Use a dedicated provider. Activate the mock before triggering the application.",
     "steps": ["httpmock.enable", "httpmock.enableInline", "httpmock.define"],
     "related": ["count", "provider"]
   },
   {
     "id": "count", "level": "component",
+    "keywords": "immediate calls now snapshot",
+    "scope": "Read the active mock once. Counts include calls since activation and cannot rule out later duplicates.",
     "steps": ["httpmock.none", "httpmock.once", "httpmock.count"],
     "related": ["window", "arrival", "provider"]
   },
   {
     "id": "one", "level": "component",
+    "keywords": "inspect outgoing single",
+    "scope": "Exactly one call must have reached the active mock. Multiple calls fail even when identical.",
     "steps": ["httpmock.header", "httpmock.field", "httpmock.request", "httpmock.save"],
     "related": ["every", "capture", "count"]
   },
   {
     "id": "every", "level": "component",
+    "keywords": "all outgoing retry retries repeated",
+    "scope": "Require at least one call to the active mock. Check all calls so far and count them separately.",
     "steps": ["httpmock.everyHeader", "httpmock.omitHeader", "httpmock.everyRequest"],
     "related": ["one", "count", "attempts"]
   },
   {
     "id": "capture", "level": "component",
+    "keywords": "extract filter reuse save",
+    "scope": "The fixture must select exactly one request to the active mock. Each capture reads the journal again.",
     "steps": ["httpmock.saveHeaderMatching", "httpmock.saveFieldMatching"],
     "related": ["one", "values"]
   },
   {
     "id": "provider", "level": "component",
+    "keywords": "unmatched wrong route traffic silence",
+    "scope": "Observe a dedicated provider before the action. Each check reads all new traffic once, including unmatched requests.",
     "steps": ["httpmock.observe", "httpmock.silent", "httpmock.matched", "httpmock.only"],
     "related": ["count", "every"]
   },
   {
     "id": "arrival", "level": "reliability",
+    "keywords": "wait eventual deadline notification delivery silence",
+    "scope": "Count from mock activation. Arrival can pass immediately on the first call. Silence must last the full window.",
     "steps": ["httpmock.eventually", "httpmock.never"],
     "related": ["window", "count"]
   },
   {
     "id": "window", "level": "reliability",
+    "keywords": "duplicate notifications late delivery exact limit",
+    "scope": "Count from mock activation. Exact and maximum counts require the full window to pass. A minimum can pass early.",
     "steps": ["httpmock.windowExact", "httpmock.windowMinimum", "httpmock.windowMaximum"],
     "related": ["count", "arrival"]
   },
   {
     "id": "attempts", "level": "reliability",
+    "keywords": "retry retries order recorded response fault",
+    "scope": "Use the active mock's ordered calls, numbered from one. A recorded reply does not prove the caller consumed it.",
     "steps": ["httpmock.attemptRequest", "httpmock.attemptStatus", "httpmock.attemptHeader", "httpmock.attemptBody", "httpmock.attemptFault", "httpmock.before"],
     "related": ["every", "service-time", "spacing", "transport"]
   },
   {
     "id": "response-size", "level": "reliability",
+    "keywords": "measure payload length bytes",
+    "scope": "Use the selected response. Count body bytes read by the client, excluding headers and transfer framing.",
     "steps": ["httpclient.size", "httpclient.sizeMinimum", "httpclient.sizeMaximum"],
     "related": ["request-size", "downloads", "result"]
   },
   {
     "id": "request-size", "level": "reliability",
+    "keywords": "measure payload length bytes",
+    "scope": "Choose a recorded mock attempt starting at one. Missing body measurements fail even for zero bytes.",
     "steps": ["httpmock.attemptSize", "httpmock.attemptSizeMinimum", "httpmock.attemptSizeMaximum"],
     "related": ["response-size", "attempts"]
   },
   {
     "id": "total", "level": "reliability",
+    "keywords": "response time latency slow duration",
+    "scope": "Use a positive duration for the selected response. The limit includes reading the whole body.",
     "steps": ["httpclient.elapsed"],
     "related": ["phase-time", "transport"]
   },
   {
     "id": "phase-time", "level": "reliability",
+    "keywords": "response time latency slow headers first byte completion",
+    "scope": "Measure the selected response. Choose first response byte, headers, first body byte, body read or completion. A missing sample fails.",
     "steps": ["httpclient.timeMinimum", "httpclient.timeMaximum"],
     "related": ["total", "service-time"]
   },
   {
     "id": "service-time", "level": "reliability",
+    "keywords": "provider duration delay latency",
+    "scope": "Use a completed mock attempt starting at one. Compare recorded service time in whole milliseconds.",
     "steps": ["httpmock.serviceMinimum", "httpmock.serviceMaximum"],
     "related": ["spacing", "phase-time", "attempts"]
   },
   {
     "id": "spacing", "level": "reliability",
+    "keywords": "retry retries backoff interval delay",
+    "scope": "Start at attempt two. Compare consecutive starts on the same provider clock in whole milliseconds.",
     "steps": ["httpmock.spacingMinimum", "httpmock.spacingMaximum"],
     "related": ["service-time", "attempts"]
   },
   {
     "id": "transport", "level": "reliability",
+    "keywords": "timeout disconnected incomplete body cancellation failure",
+    "scope": "Use an explicit attempt to inspect a client failure. Ordinary sends fail immediately on transport errors.",
     "steps": ["httpclient.attempt", "httpclient.cancel", "httpclient.failure", "httpclient.attemptElapsed"],
     "related": ["attempts", "total"]
   },
   {
     "id": "streams", "level": "specialized",
+    "keywords": "streaming sse ndjson events trailers cancel",
+    "scope": "Opening a stream clears the ordinary response. An SSE event check or NDJSON read advances once. Field checks stay on the current record.",
     "steps": ["httpclient.openStream", "httpclient.streamHeader", "httpclient.streamEvent", "httpclient.streamRecord", "httpclient.streamField", "httpclient.streamEnd", "httpclient.streamTrailer", "httpclient.cancelStream"],
     "related": ["history", "downloads"]
   },
   {
     "id": "downloads", "level": "specialized",
+    "keywords": "binary files gzip digest compressed hash",
+    "scope": "Downloading clears the ordinary response. Inspect the last completed download. Encoded measurements can be unavailable.",
     "steps": ["httpclient.download", "httpclient.downloadBounded", "httpclient.downloadStatus", "httpclient.downloadHeader", "httpclient.downloadSize", "httpclient.downloadDigest", "httpclient.downloadUnavailable"],
     "related": ["response-size", "history"]
   },
   {
     "id": "forms", "level": "specialized",
+    "keywords": "upload multipart urlencoded files attachments",
+    "scope": "URL encoding sorts keys and keeps values in order per key. Multipart preserves part order. Check captured parts on a numbered mock attempt.",
     "steps": ["httpclient.form", "httpclient.multipart", "httpmock.attemptParts"],
     "related": ["send", "attempts"]
   },
   {
     "id": "metadata", "level": "specialized",
+    "keywords": "inspect repeated headers cookies count values",
+    "scope": "Read the selected response. Header positions start at one. Set cookies explicitly for the next request.",
     "steps": ["httpclient.headerCount", "httpclient.headerAt", "httpclient.headerDifferent", "httpclient.cookie", "httpclient.cookieAttribute"],
     "related": ["result", "values"]
   },
   {
     "id": "contract", "level": "specialized",
+    "keywords": "openapi schema validate operation",
+    "scope": "Select a buffered JSON response and provide a local OpenAPI document. Check business values separately.",
     "steps": ["httpclient.contract"],
     "related": ["result", "metadata"]
   },
   {
     "id": "pages", "level": "specialized",
+    "keywords": "cursor pagination collection list",
+    "scope": "Supply a GET target and a local fixture. Reading the pages preserves the selected response and history.",
     "steps": ["httpclient.pages"],
     "related": ["history", "reports"]
   },
   {
     "id": "reports", "level": "specialized",
+    "keywords": "asynchronous job pending poll location",
+    "scope": "Submit once and select the 202 response. Poll its same-origin Location. Success selects the terminal GET.",
     "steps": ["httpclient.poll"],
     "related": ["history", "pages"]
   },
   {
     "id": "concurrent", "level": "specialized",
+    "keywords": "parallel race simultaneous group edits",
+    "scope": "Send two to eight named requests. The last declared response is selected. Selecting by status requires exactly one match.",
     "steps": ["httpclient.concurrent", "httpclient.concurrentStatuses", "httpclient.concurrentSelect"],
     "related": ["history", "result"]
   }

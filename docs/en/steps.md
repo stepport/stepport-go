@@ -21,6 +21,50 @@ This index covers the CLI's built-in steps. Register [PostgreSQL](postgresql.md)
 - [Reliability](#reliability)
 - [Specialized HTTP](#specialized)
 
+<a id="cli"></a>
+## Search from the terminal
+
+Use a CLI built from this revision. The published v0.5.0 predates `steps`.
+For example, run `go install ./cmd/stepport` at the repository root with
+Go 1.26.12 or a newer 1.26 patch and put the Go binary directory on your
+PATH. Installation may download dependencies. Once installed, these commands
+work offline from any directory, even without a checkout or configuration.
+
+```sh
+stepport steps --help
+stepport steps
+stepport steps retry
+stepport steps response time
+stepport steps duplicate notifications
+stepport steps --family window
+stepport steps --id httpmock.windowExact
+stepport steps httpclient.headers
+```
+
+Use English words in any order. Each word must match part of an ID, family,
+keyword, pattern, purpose or [snippet prefix](snippets.md#format). Search
+ignores case and shows **all** matches in guide order. For example, compare
+retry status with [retry spacing](#spacing), or [total response time](#total)
+with [time to the first body byte](#phase-time).
+
+Use the exact, case-sensitive family name or step ID for a direct lookup.
+An ID works with or without `--id`. Copy the example after a Gherkin keyword,
+including any table or Doc String. Check the family guidance first. A step
+can depend on a configured mock, a selected response or an earlier capture.
+
+To detect a duplicate notification, activate its mock before the action.
+All three checks count calls since activation.
+
+| Question | Step | Earliest success |
+|---|---|---|
+| Has it arrived once so far? | [httpmock.once](#count) | One read now |
+| Has it arrived by the deadline? | [httpmock.eventually](#arrival) | First observed call |
+| Did it arrive exactly once throughout the window? | [httpmock.windowExact](#window) | Final read at the end of the window |
+
+The command exits with 0 for matches or help, 1 for no matches, an unknown
+ID or family, or an output error, and 2 for invalid arguments. Diagnostics
+go to standard error without repeating your query.
+
 <a id="essential"></a>
 ## Essential requests
 
