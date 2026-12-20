@@ -22,9 +22,9 @@ python3 -B scripts/run_redis.py
 ```
 
 The [runner](../../scripts/run_redis.py) verifies a clean checkout of
-[Playground 7f7536f](https://github.com/stepport/stepport-playground/tree/7f7536f3544afd59397ef571b3cc092626c22d9d)
+[Playground 0b02ccb](https://github.com/stepport/stepport-playground/tree/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5)
 and builds it locally. It starts two WireMock instances and a dedicated
-[Redis 7.4.12 primary](https://github.com/stepport/stepport-playground/blob/7f7536f3544afd59397ef571b3cc092626c22d9d/redis/Dockerfile)
+[Redis 7.4.12 primary](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/redis/Dockerfile)
 pinned by digest. Each run has fresh credentials and temporary loopback ports.
 
 Expect `TestRedisPayment` to pass. The [integration suite](../../acceptance/redis)
@@ -97,13 +97,13 @@ out of features, fixtures and logs.
    the Redis value and expiry over a second connection and inspects both
    WireMock journals for one customer lookup and one bank `POST /authorizations`
    with the original input and first trace. The
-   [service tests](https://github.com/stepport/stepport-playground/blob/7f7536f3544afd59397ef571b3cc092626c22d9d/internal/payments/redis_replay_test.go)
+   [service tests](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/internal/payments/redis_replay_test.go)
    count write attempts because an unchanged entry can hide a rejected second write.
 
 <a id="record"></a>
 ## Understand the temporary entry
 
-The [Playground fixture](https://github.com/stepport/stepport-playground/blob/7f7536f3544afd59397ef571b3cc092626c22d9d/docs/en/redis.md#configuration)
+The [Playground fixture](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/en/redis.md#configuration)
 requires Redis 7 or newer. The service uses memory by default and rejects
 enabling Redis and PostgreSQL together.
 
@@ -127,7 +127,7 @@ read must then find the entry. Edits, refunds and deletes leave it unchanged.
 <a id="lifecycle"></a>
 ## Preserve the payment guarantee
 
-The [Playground reservation](https://github.com/stepport/stepport-playground/blob/7f7536f3544afd59397ef571b3cc092626c22d9d/docs/en/index.md#lifecycle)
+The [Playground reservation](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/en/index.md#lifecycle)
 in memory decides whether the bank may be called. Redis exposes the
 original ID for a limited time. Expiry or loss of the entry never releases
 the reservation. On the same instance an identical replay still returns

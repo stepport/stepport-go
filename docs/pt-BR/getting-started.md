@@ -96,7 +96,7 @@ valida os steps selecionados sem carregar as fixtures.
 ## Execute contra um serviço de teste
 
 Use um serviço de teste em execução com o mesmo contrato de saúde.
-Para experimentar o [Playground](https://github.com/stepport/stepport-playground/blob/7f7536f3544afd59397ef571b3cc092626c22d9d/docs/pt-BR/index.md#run), inicie o Compose dele em outro
+Para experimentar o [Playground](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/pt-BR/index.md#run), inicie o Compose dele em outro
 terminal e mantenha os serviços ativos. O executor de pagamentos usa
 portas temporárias e encerra os serviços após os testes. No módulo
 consumidor, use a URL base sem `/health`. A CLI e o teste Go enviam uma
@@ -142,7 +142,7 @@ instale a extensão na mesma revisão da biblioteca. Confira a
 [compatibilidade](index.md#compatibility) e mantenha as
 [instruções de reversão para a v0.3.0](release-notes.md#rollback) junto à configuração de CI.
 
-Esta revisão testa o [Playground 7f7536f](https://github.com/stepport/stepport-playground/tree/7f7536f3544afd59397ef571b3cc092626c22d9d)
+Esta revisão testa o [Playground 0b02ccb](https://github.com/stepport/stepport-playground/tree/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5)
 com WireMock 3.13.2-3. O Playground tem versionamento independente.
-Consulte as [verificações da imagem](https://github.com/stepport/stepport-playground/blob/7f7536f3544afd59397ef571b3cc092626c22d9d/docs/pt-BR/release.md#build)
-e o [procedimento de reversão](https://github.com/stepport/stepport-playground/blob/7f7536f3544afd59397ef571b3cc092626c22d9d/docs/pt-BR/release.md#rollback).
+Consulte as [verificações da imagem](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/pt-BR/release.md#build)
+e o [procedimento de reversão](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/pt-BR/release.md#rollback).

@@ -2,7 +2,7 @@
 # Test interrupted requests and safe payment replay
 
 Use the [payment runner](payments.md#run) with the pinned Playground.
-For the [interrupted receipt profiles](https://github.com/stepport/stepport-playground/blob/7f7536f3544afd59397ef571b3cc092626c22d9d/docs/en/index.md#interruptions),
+For the [interrupted receipt profiles](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/en/index.md#interruptions),
 connect directly over HTTP/1.1. A proxy can buffer the body or turn a
 disconnect into a complete HTTP error response.
 
