@@ -14,7 +14,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAYGROUND = "https://github.com/stepport/stepport-playground.git"
-REVISION = "1a2e83a4f1da294cd74027f77a407de7bd1b829d"
+REVISION = "28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e"
 
 
 def checkout(directory, source):

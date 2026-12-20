@@ -20,6 +20,10 @@ Feature: Handle dependency failures without repeating a charge
     And every request to HTTP mock "customer-recovers" should omit header "Authorization"
     And every request to HTTP mock "customer-recovers" should match "requests/customer-lookup.yaml"
     And the HTTP mock "customer-recovers" attempt 1 should have recorded status 503
+    And the HTTP mock "customer-recovers" attempt 1 service time should be at least "50ms"
+    And the HTTP mock "customer-recovers" attempt 1 service time should be at most "2s"
+    And the HTTP mock "customer-recovers" attempt 2 should start at least "50ms" after the previous attempt started
+    And the HTTP mock "customer-recovers" attempt 2 should start at most "2s" after the previous attempt started
     And the HTTP mock "customer-recovers" attempt 2 request should match "requests/customer-lookup.yaml"
     And the HTTP mock "customer-recovers" attempt 2 should have recorded status 200
     And the HTTP mock "customer-recovers" attempt 2 should have recorded header "Content-Type" equal to "application/json"
@@ -54,6 +58,7 @@ Feature: Handle dependency failures without repeating a charge
     When I send an HTTP request to "create-payment" using "requests/payment.json"
     Then the HTTP response status should be 504
     And the HTTP response field "$.code" should equal "BANK_TIMEOUT"
+    And the HTTP response time should be within "1500ms"
     And the HTTP mock "slow-bank" should have been called once
 
   @P13

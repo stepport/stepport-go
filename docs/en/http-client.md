@@ -71,6 +71,8 @@ Response time includes redirects and reading the body. The limit is inclusive.
 `httpclient.History(ctx)` returns a copy of the completed exchanges in order,
 with name, method, endpoint name, status and elapsed time. It omits direct
 URLs, headers and bodies. Only named responses are retained after later sends.
+Use [HTTP measurements](http-measurements.md#client) to check the selected
+body size, delivery milestones and read duration.
 
 Header and cookie comparisons require exactly one value for the given name.
 An empty body means zero bytes. Responses are limited to 1 MiB. Choose the

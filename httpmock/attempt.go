@@ -61,6 +61,13 @@ const (
 	attemptBody
 	attemptRequest
 	attemptFault
+	attemptSize
+	attemptSizeMinimum
+	attemptSizeMaximum
+	serviceMinimum
+	serviceMaximum
+	spacingMinimum
+	spacingMaximum
 )
 
 func attemptJournal(ctx context.Context, args stepport.Arguments) (attemptSource, error) {
@@ -100,14 +107,20 @@ func (check attemptCheck) check(ctx context.Context, args stepport.Arguments) er
 		return fmt.Errorf("HTTP mock %q attempt %d: %w", name, n, err)
 	}
 	sc, _ := stepport.FromContext(ctx)
-	if err := check.compare(sc, calls[n-1], args.Values[2:]); err != nil {
+	if err := check.compare(sc, calls, n-1, args.Values[2:]); err != nil {
 		return fmt.Errorf("HTTP mock %q attempt %d: %w", name, n, err)
 	}
 	return nil
 }
 
-func (check attemptCheck) compare(sc *stepport.Scenario, a recordedAttempt, args []string) error {
-	if check == attemptRequest {
+func (check attemptCheck) compare(sc *stepport.Scenario, calls []recordedAttempt, index int, args []string) error {
+	a := calls[index]
+	switch check {
+	case attemptSize, attemptSizeMinimum, attemptSizeMaximum:
+		return check.requestSize(a, args[0])
+	case serviceMinimum, serviceMaximum, spacingMinimum, spacingMaximum:
+		return check.providerTime(calls, index, args[0])
+	case attemptRequest:
 		if a.request.Method == "" || a.request.Headers == nil {
 			return errors.New("recorded request unavailable")
 		}

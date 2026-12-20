@@ -68,6 +68,10 @@ func checkProbe(t *testing.T, observed observation, bank string, call event) {
 		t.Error("expected the new bank mock to serve the request")
 	}
 	r := call.Request
+	// Count the original ASCII text independently of the Base64 capture.
+	if n := len(r.Body); n != 67 {
+		t.Errorf("expected 67 bytes in the probe, got %d", n)
+	}
 	if observed.customer == "" || r.Method != "POST" {
 		t.Error("unexpected probe method or missing customer")
 	}

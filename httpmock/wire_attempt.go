@@ -31,7 +31,7 @@ func (s wireStub) attempt(e wireEvent) (recordedAttempt, error) {
 	if a.position != 0 {
 		a.length = len(s.ids)
 	}
-	a.start, a.end, a.timed = e.interval()
+	a.readWireMeasurements(e)
 	size, known := s.sizes[mapping]
 	a.responseErr = a.readWireResponse(e.Response, size, known)
 	return a, nil
@@ -58,18 +58,31 @@ func (s wireStub) sequencePosition(e wireEvent, index int) int {
 	return position
 }
 
-func (e wireEvent) interval() (int64, int64, bool) {
-	var request struct{ LoggedDate *int64 }
-	var timing struct{ TotalTime *int64 }
-	if json.Unmarshal(e.Request, &request) != nil || request.LoggedDate == nil ||
-		json.Unmarshal(e.Timing, &timing) != nil || timing.TotalTime == nil {
-		return 0, 0, false
+func (a *recordedAttempt) readWireMeasurements(e wireEvent) {
+	// Strict decoding rejects duplicate evidence. An explicit empty Base64
+	// string is a valid capture. The text fallback used for fixture matching
+	// cannot establish byte counts, and gzip can change the declared length.
+	value, err := fixture.Decode(e.Request)
+	request, ok := value.(map[string]any)
+	if err != nil || !ok {
+		return
 	}
-	start, elapsed := *request.LoggedDate, *timing.TotalTime
-	if start < 0 || elapsed < 0 || elapsed > math.MaxInt64-start {
-		return 0, 0, false
+	encoded, present := request["bodyAsBase64"].(string)
+	a.requestBytesKnown = present && encoded == base64.StdEncoding.EncodeToString(a.request.Body)
+
+	value, err = fixture.Decode(e.Timing)
+	timing, ok := value.(map[string]any)
+	if err != nil || !ok {
+		return
 	}
-	return start, start + elapsed, true
+	date, _ := request["loggedDate"].(json.Number)
+	total, _ := timing["totalTime"].(json.Number)
+	start, startErr := date.Int64()
+	elapsed, elapsedErr := total.Int64()
+	if startErr != nil || elapsedErr != nil || start < 0 || elapsed < 0 || elapsed > math.MaxInt64-start {
+		return
+	}
+	a.start, a.end, a.timed = start, start+elapsed, true
 }
 
 func (a *recordedAttempt) readWireResponse(raw json.RawMessage, size int, known bool) error {

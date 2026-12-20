@@ -34,7 +34,7 @@ httpmock:
       provider: customer
       request: {method: GET, path: "/customers/${customerId}"}
       responses:
-        - {status: 503}
+        - {status: 503, delay: 100ms}
         - {status: 200, json: {id: "${customerId}"}}
     customer-unavailable:
       provider: customer

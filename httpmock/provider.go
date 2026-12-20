@@ -52,14 +52,15 @@ type recordedRequest struct {
 // Evidence for one provider event. Missing response evidence must never
 // make a request disappear or change its ordinal.
 type recordedAttempt struct {
-	request          recordedRequest
-	start, end       int64
-	timed            bool
-	position, length int
-	status           int
-	headers          http.Header
-	body             []byte
-	bodyErr          error
-	fault            string
-	responseErr      error
+	request           recordedRequest
+	requestBytesKnown bool
+	start, end        int64
+	timed             bool
+	position, length  int
+	status            int
+	headers           http.Header
+	body              []byte
+	bodyErr           error
+	fault             string
+	responseErr       error
 }
