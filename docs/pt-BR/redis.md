@@ -7,7 +7,7 @@ devem identificar o pagamento original. O registro no Redis deve manter o
 instante de expiração original e o banco deve receber uma única requisição.
 
 O step do P31 na [extensão Go somente para leitura](../../redis) funciona com a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
-e a [v0.6.0](release-notes.md). A CLI, a [suíte HTTP](payments.md#run)
+e a [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0). A CLI, a [suíte HTTP](payments.md#run)
 e a [suíte do PostgreSQL](postgresql.md#run) funcionam sem Redis.
 
 <a id="run"></a>
@@ -43,10 +43,13 @@ valor e a expiração absoluta. Cinco controles trocam o ID, alteram a contagem,
 estendem o prazo em 1 ms, usam uma lista e negam a leitura. Repita o comando
 para uma nova execução. As duas suítes exigem cada teste previsto exatamente uma vez.
 
+A suíte de relatórios também cobre o [P84](#wait) e três esperas que devem
+estourar o prazo por ID desatualizado, contagem recalculada e relatório ausente.
+
 <a id="records"></a>
 ## Verifique um registro pelo nome
 
-Use este checkout para os [cenários de relatórios](../../acceptance/redis/features/reports.feature)
+Use a [candidata à v0.7.0](getting-started.md#consumer) para os [cenários de relatórios](../../acceptance/redis/features/reports.feature)
 e `NewRecords`. A versão v0.6.0 oferece apenas o P31. Para um relatório
 retido, registre uma única vez o leitor restrito com o mesmo ID de execução
 do [serviço](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/docs/pt-BR/persistence.md#reports).

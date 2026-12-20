@@ -1,15 +1,18 @@
 # StepPort Go
 
 StepPort Go runs Gherkin component tests with Godog.
-[StepPort Go v0.6.0](docs/en/release-notes.md) helps you find a step, check
-your feature offline and diagnose a failure on the first run. It adds
-six HTTP steps and keeps the 93 from v0.5.0.
+The [v0.7.0 candidate](docs/en/release-notes.md) adds ten optional steps
+for Redis and PostgreSQL. Check what a service stored, wait for a change
+and use a verified field in the next HTTP request. The 99 built-in steps
+still work without a storage driver.
 
 [Try the HTTP lesson](docs/en/learn-http.md) · [Faça o exercício de HTTP](docs/pt-BR/learn-http.md)
 
-[Find an HTTP step by task](docs/en/steps.md) · [Escolha um step HTTP por tarefa](docs/pt-BR/steps.md)
+[Find a step by task](docs/en/steps.md) · [Escolha um step por tarefa](docs/pt-BR/steps.md)
 
-## Try v0.6.0 without Docker
+[Try storage checks](docs/en/persistence-adoption.md) · [Experimente as verificações de persistência](docs/pt-BR/persistence-adoption.md)
+
+## Try the v0.7.0 candidate without Docker
 
 In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and
 `STEPPORT_` overrides unset. Run `go test -count=1 -v ./examples/http` to try
@@ -17,12 +20,12 @@ both Go integrations against temporary local servers.
 
 To install in a clean module, follow the [PowerShell guide](docs/en/getting-started.md#consumer)
 or use the POSIX commands below with Git and tar.
-Use the [v0.6.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.6.0)
-for the example, CLI and library. If your clone lacks the tag, run
-`git fetch origin tag v0.6.0` first.
+Use [commit 6fec443](https://github.com/stepport/stepport-go/commit/6fec44300d143cf4b041418f2c3e78543673fa43)
+for the example, CLI and library. To stay on the published [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0),
+set `revision=v0.6.0` instead and skip the new storage commands.
 
 ```sh
-revision=v0.6.0
+revision=6fec44300d143cf4b041418f2c3e78543673fa43
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -49,7 +52,7 @@ your service and [collect JUnit XML](docs/en/run.md#junit). Try
 
 ## Find a step and check a feature
 
-With v0.6.0 installed, try these commands in the same module.
+After installation, try these commands in the same module.
 They run without a service.
 
 ```sh
@@ -63,6 +66,23 @@ Use [guided VS Code snippets](docs/en/snippets.md) to start a scenario.
 request. Add [`--details`](docs/en/run.md#details) to the first `run`
 to get a JSON diagnostic without repeating a payment.
 
+## Check Redis and PostgreSQL
+
+With the candidate CLI, explore all 12 storage forms offline. Two cover
+the original payment replay checks. The other ten cover named records,
+complete query results, bounded waits and captures.
+
+```sh
+"$consumer/bin/stepport" steps --catalogue redis --id redis.waitMatch
+"$consumer/bin/stepport" steps --catalogue postgresql --id postgresql.rows
+"$consumer/bin/stepport" snippets --catalogue redis,postgresql --guided > "$consumer/storage.code-snippets"
+```
+
+[Check ten scenarios without services](docs/en/release-notes.md#preview).
+The CLI reports which checks need a live reader. Execute storage steps in
+a Go suite with [Redis](docs/en/redis.md#records) or
+[PostgreSQL](docs/en/postgresql.md#rows) registered.
+
 ## Explore the 99 built-in steps
 
 [Count zero, one or many calls](docs/en/http-observations.md#counts),
@@ -70,8 +90,7 @@ to get a JSON diagnostic without repeating a payment.
 [capture a download header](docs/en/http-captures.md#headers) or
 [inspect the same SSE event more than once](docs/en/http-streams.md#current).
 
-[Check all six additions in five scenarios](docs/en/release-notes.md#preview)
-or [compare ways to write the same test](docs/en/http-decisions.md).
+[Compare ways to write the same test](docs/en/http-decisions.md).
 
 - Inspect [mock traffic, retries and call order](docs/en/http-observations.md).
 - Measure [body bytes and response times](docs/en/http-measurements.md).
@@ -82,8 +101,7 @@ or [compare ways to write the same test](docs/en/http-decisions.md).
   follow [pages](docs/en/http-pages.md), [poll reports](docs/en/http-reports.md)
   and send [concurrent requests](docs/en/http-concurrency.md).
 
-Go suites can also register [PostgreSQL](docs/en/postgresql.md#read) and
-[Redis](docs/en/redis.md#register) assertions. See the [upgrade guide](docs/en/release-notes.md#compatibility)
-and [rollback to v0.5.0](docs/en/release-notes.md#rollback).
+See the [upgrade guide](docs/en/release-notes.md#compatibility) and
+[rollback to v0.6.0](docs/en/release-notes.md#rollback).
 
 [English](docs/en/index.md) · [Português brasileiro](docs/pt-BR/index.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)

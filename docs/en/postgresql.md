@@ -7,7 +7,7 @@ database must contain one creation row for the customer and the bank must
 have received one authorisation request.
 
 The P30 step in the [Go extension](../../postgresql) works with [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
-and [v0.6.0](release-notes.md). The CLI and the [HTTP suite](payments.md#run)
+and [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0). The CLI and the [HTTP suite](payments.md#run)
 run without a database.
 
 <a id="run"></a>
@@ -44,10 +44,13 @@ lookups and two bank calls. A second connection verifies the original IDs,
 amounts, currency and decisions independently. P83 uses a controlled
 projection. The payment schema and integer cents stay unchanged.
 
+`TestPostgreSQLWait` covers [P85](#wait), delayed visibility, timeout
+and cancellation. The harness verifies that waiting never repeats the POST.
+
 <a id="rows"></a>
 ## Compare a complete result
 
-Use `NewResults` from this checkout. For one row on v0.6.0, keep
+Use `NewResults` from the [v0.7.0 candidate](getting-started.md#consumer). For one row on v0.6.0, keep
 [the existing registration](#read). If the question is simply how many
 payments exist, a registered `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
 returns one `BigInt` row even for zero. Use the complete result to detect

@@ -46,8 +46,10 @@ biblioteca a seguir. A CLI só precisa de um serviço ativo para a [execução](
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-Use a [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0)
-para o exemplo, a CLI, a biblioteca e as extensões opcionais de armazenamento.
+A [candidata à v0.7.0](release-notes.md) usa o [commit 6fec443](https://github.com/stepport/stepport-go/commit/6fec44300d143cf4b041418f2c3e78543673fa43)
+para o exemplo, a CLI, a biblioteca e as extensões opcionais.
+Para usar a [v0.6.0 publicada](https://github.com/stepport/stepport-go/releases/tag/v0.6.0), defina
+`revision` como `v0.6.0` abaixo e pule os novos comandos de persistência.
 Se o clone ainda não tiver a tag, execute `git fetch origin tag v0.6.0` primeiro.
 
 Comece na raiz de um clone completo. Use o mesmo terminal até o fim para
@@ -60,7 +62,7 @@ desativa os workspaces do Go neste terminal e usa um módulo novo sem
 
 ```sh
 repo=$PWD
-revision=v0.6.0
+revision=6fec44300d143cf4b041418f2c3e78543673fa43
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -81,7 +83,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = 'v0.6.0'
+$revision = '6fec44300d143cf4b041418f2c3e78543673fa43'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -107,7 +109,8 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar `v0.6.0`.
+Ambas devem indicar a mesma pseudoversão do Go com final `-6fec44300d14`
+para a candidata ou `v0.6.0` para a versão publicada.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -155,8 +158,10 @@ if (New-Item -ItemType Directory -Path .vscode -ErrorAction Stop) {
 Espere `Checked 1 scenario, 3 steps.` e um [arquivo JSON para o VS Code](snippets.md)
 no diretório `.vscode/` do novo módulo. Em um workspace existente, revise
 qualquer arquivo com o mesmo nome antes de substituí-lo.
-Os dois comandos dispensam requisições. A [verificação offline](check.md#limits)
-valida os steps selecionados sem carregar as fixtures.
+Os dois comandos dispensam requisições. A [verificação HTTP padrão](check.md#limits)
+ignora o conteúdo das fixtures. Use `check --strict` para inspecionar as fixtures
+HTTP. Os [steps de persistência selecionados](check.md#storage) verificam
+suas fixtures nos dois modos.
 
 <a id="service"></a>
 ## Execute contra um serviço de teste
@@ -204,17 +209,17 @@ A seguir, [crie e consulte um pagamento](learn-http.md#payment) usando
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-A v0.6.0 mantém os 93 steps nativos da v0.5.0 e acrescenta seis,
-totalizando 99. Use a CLI para [verificar cinco cenários](release-notes.md#preview)
-que usam os novos steps sem iniciar serviços.
-Confira se os padrões dos seus steps entram em conflito em uma
-[suíte Go](core.md#existing). A CLI só reconhece os steps nativos.
+A candidata à v0.7.0 mantém os 99 steps integrados. O exemplo HTTP e a CLI
+dispensam drivers de persistência. Use a CLI da candidata para
+[verificar dez cenários de persistência](release-notes.md#preview) offline.
+A opção `--catalogue` está disponível em `steps`, `snippets` e `check`.
+Use `run` apenas para os steps integrados.
 
-O exemplo HTTP e a CLI dispensam os drivers de armazenamento. Se precisar
-do [PostgreSQL](postgresql.md#read) ou do [Redis](redis.md#register),
-instale a extensão na mesma revisão da biblioteca. Confira o
-[guia de atualização](release-notes.md#compatibility) e guarde os
-[comandos de reversão para a v0.5.0](release-notes.md#rollback) junto
+Para executar cenários de persistência, instale a extensão de
+[PostgreSQL](postgresql.md#read) ou [Redis](redis.md#register) na mesma
+revisão da biblioteca e registre o leitor em uma [suíte Go](core.md#existing).
+Confira o [guia de atualização](release-notes.md#compatibility) e guarde os
+[comandos de reversão para a v0.6.0](release-notes.md#rollback) junto
 à configuração de CI.
 
 Esta revisão testa o [Playground 9d4d583](https://github.com/stepport/stepport-playground/tree/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c)
