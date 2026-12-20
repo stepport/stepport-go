@@ -1,62 +1,94 @@
 <a id="overview"></a>
-# StepPort Go v0.4.0 release notes (draft)
+# StepPort Go v0.5.0 release notes (draft)
 
-The v0.4.0 candidate adds a read-only Redis assertion for Go suites.
-[Install the CLI and library](getting-started.md#consumer) from
-[commit 860eb27](https://github.com/stepport/stepport-go/commit/860eb27d08a4df6ab7fd5d1a4670a44168af1691)
-to try it before tagging. [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
-remains the published version. See [#62](https://github.com/stepport/stepport-go/issues/62)
+The candidate adds **63 HTTP steps**, bringing the [built-in catalogue](../../spec/steps.json)
+from 30 to 93. A payment test can now prove that retries preserved the
+request, a stream delivered data before it closed or competing writes
+produced a single winner.
+
+[Install the CLI and library](getting-started.md#consumer) at
+[commit 3e33180](https://github.com/stepport/stepport-go/commit/3e3318070b2ef6448b3e03dd85fe6321c6cb75df). The published
+version remains [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0). See [#97](https://github.com/stepport/stepport-go/issues/97)
 for the candidate checks.
 
 <a id="changes"></a>
-## What changed since v0.3.0
+## What changed since v0.4.0
 
-- [Register `redis.New`](redis.md#register) with a scoped reader account on
-  an isolated Redis 7 or newer primary. Use a trusted test network because
-  the connection uses no TLS. Keep credentials out of features and fixtures.
-- The [new step](../../spec/redis.json) checks the payment ID and the
-  original 60-second expiry. It compares absolute deadlines using Redis time.
-  Each read has a one-second budget, honours earlier caller deadlines and
-  runs once. [Diagnostics](redis.md#read) omit keys, values and credentials.
-- [P31](redis.md#run) sends the same payment twice and checks both HTTP
-  responses, the Redis entry after each request and one bank call. The
-  [Playground](redis.md#lifecycle) keeps the reservation in memory even
-  after the entry expires. A restart or a different instance can allow
-  another charge.
+| Phase | New steps | What you can verify |
+|---|---:|---|
+| Mock reliability | 18 | Detect unexpected [provider traffic](http-observations.md), pair requests with replies, check call order and catch late duplicates. |
+| HTTP measurements | 12 | Measure [body bytes and delivery times](http-measurements.md). Distinguish slow headers from a slow body, then check provider service time and retry spacing. Body bytes exclude headers and transfer framing. |
+| Transport resilience | 4 | Distinguish [timeouts, cancellation, disconnects and incomplete bodies](http-resilience.md). Check safe replay and [64 KiB payload boundaries](http-boundaries.md). |
+| Streams and files | 18 | Read [SSE, NDJSON and CSV](http-streams.md) incrementally. Check trailers, [ranges, gzip sizes and SHA-256](http-downloads.md), then inspect [forms and multipart uploads](http-forms.md). |
+| HTTP semantics and concurrency | 11 | Check [cookies, ETags, content negotiation and response contracts](http-semantics.md), follow [cursor pages](http-pages.md), [poll a 202](http-reports.md) without resubmitting and [race two edits](http-concurrency.md). |
 
-<a id="compatibility"></a>
-## Upgrade from v0.3.0
+<a id="preview"></a>
+## Check five scenarios without Docker
 
-Use the latest Go 1.26 patch. Existing HTTP and PostgreSQL suites need no
-changes. The existing Go API, Godog v0.16.0, YAML settings, fixture formats
-and matching rules remain compatible.
-
-The module adds Redigo v1.9.3 for the optional Redis reader. The CLI and
-HTTP example link neither storage driver. The CLI keeps its
-[30 built-in steps](../../spec/steps.json). Each storage step requires
-explicit registration in Go.
-
-The payment suites pin [Playground 4996047](https://github.com/stepport/stepport-playground/tree/49960471c1823abc3d259c123b8510d42845a622)
-and WireMock 3.13.2-3. Run the [HTTP suite](payments.md#run) without a
-database, [P30](postgresql.md#run) with PostgreSQL 17.12 and P31 with
-Redis 7.4.12 in separate stacks.
-
-<a id="rollback"></a>
-## Return to v0.3.0
-
-Remove Redis imports, registrations and steps. Restore your v0.3.0 tests,
-module files and CI settings. In the [quickstart module](getting-started.md#consumer),
-select the published version and rerun the HTTP tests.
+After the [candidate quickstart](getting-started.md#consumer), return to
+the repository root in the same shell. Keep `consumer` set. This checks
+one feature scenario per phase against the installed CLI.
 
 ```sh
-revision=v0.3.0
-go get "github.com/stepport/stepport-go@$revision"
-go mod tidy
-GOBIN="$PWD/bin" go install "github.com/stepport/stepport-go/cmd/stepport@$revision"
-go version -m "$PWD/bin/stepport"
-go list -m github.com/stepport/stepport-go
-go test -count=1 ./...
+(
+  cd acceptance
+  export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
+  export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
+  "$consumer/bin/stepport" check --tags '@P04,@P34,@P44,@P49,@P77'
+)
 ```
 
-The binary's `mod` line and `go list -m` should both show `v0.3.0`.
-Rolling back the client leaves data in external services intact.
+Expect `Checked 5 scenarios, 75 steps.` The [offline check](check.md)
+reads configuration and matches steps. To exercise the HTTP behaviour,
+run the [75 HTTP scenarios](payments.md#run) with [Playground 32356f1](https://github.com/stepport/stepport-playground/tree/32356f1fb97abb5fa043a48d43616f5cdcfe7830)
+and WireMock 3.13.2-3. [P30](postgresql.md#run) and [P31](redis.md#run)
+use separate PostgreSQL and Redis stacks, bringing the total to 77.
+
+<a id="compatibility"></a>
+## Upgrade from v0.4.0
+
+1. Use the latest Go 1.26 patch. Update the CLI and library together. The
+   module dependencies, Godog v0.16.0, existing step patterns, YAML settings
+   and fixture formats are unchanged. Both storage extensions remain opt-in
+   for Go suites. The new [Scenario.MatchFixtureCandidates](assertions.md#extensions)
+   method returns the zero-based indices of all matching values in input order.
+2. Regenerate [VS Code snippets](snippets.md) and run existing Godog suites
+   to detect conflicts with [custom steps](core.md#existing). Run `stepport check`
+   on features that use only built-in steps.
+3. Keep a dedicated, complete [WireMock journal](http-observations.md#scope).
+   Duplicate event IDs, events from other mappings and missing headers during request
+   comparison can now fail checks. Administrative errors omit mapping IDs.
+   Review test doubles and any assertions on error text.
+4. Use an explicit [attempt](http-resilience.md#attempts) to inspect a transport
+   failure. Ordinary sends still fail on transport errors. Streams, page reads,
+   report polling and concurrent groups use fresh HTTP/1.x connections with
+   redirects and implicit retries disabled. Groups contain 2–8 requests within
+   one scenario. The suite remains sequential.
+5. Enable [response validation](http-semantics.md) only where needed. It
+   checks a subset of OpenAPI 3.1.0 and JSON Schema 2020-12 for selected
+   JSON responses. Schema references must stay within the local document.
+
+<a id="rollback"></a>
+## Return to v0.4.0
+
+Restore your previous features, custom steps, module files and CI settings.
+Remove uses of the new method and HTTP steps. Keep both optional extensions
+if needed. In the quickstart shell, reinstall the published library and CLI.
+
+```sh
+cd "$consumer"
+revision=v0.4.0
+go get "github.com/stepport/stepport-go@$revision"
+go mod tidy
+go mod verify
+GOBIN="$consumer/bin" go install "github.com/stepport/stepport-go/cmd/stepport@$revision"
+go version -m "$consumer/bin/stepport"
+go list -m github.com/stepport/stepport-go
+go test -count=1 ./...
+EXAMPLE_URL=http://127.0.0.1:9090 "$consumer/bin/stepport" check
+"$consumer/bin/stepport" snippets > "$consumer/stepport.code-snippets"
+```
+
+Both the binary's `mod` line and `go list -m` should show `v0.4.0`.
+Expect both Go tests to pass and `Checked 1 scenario, 3 steps.`
+Rolling back StepPort leaves external service data intact.

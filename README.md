@@ -1,19 +1,20 @@
 # StepPort Go
 
-StepPort Go runs Gherkin component tests with Godog.
-The [v0.4.0 candidate](docs/en/release-notes.md) adds a read-only
-[Redis assertion](docs/en/redis.md) for Go suites. Use it to check that
-replaying a payment preserves the payment ID and the original key expiry.
+StepPort Go runs Gherkin component tests with Godog. The
+[v0.5.0 candidate](docs/en/release-notes.md) adds 63 HTTP steps. Check
+which calls reached a provider, when the first body byte arrived or
+whether two simultaneous payment requests led to a single charge.
 
 ## Try the candidate without Docker
 
-Start in a full clone of this repository with Git, tar, the latest Go 1.26
-patch and no `STEPPORT_` overrides. This example installs the CLI and library
-at the same commit. To use the [published v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0)
-for the HTTP example, set `revision=v0.3.0` in the first line.
+Start in a full clone with Git, tar, the latest Go 1.26 patch and no
+`STEPPORT_` overrides. The commands use the [same commit](https://github.com/stepport/stepport-go/commit/3e3318070b2ef6448b3e03dd85fe6321c6cb75df)
+for the examples, CLI and library. To try the [published v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0)
+instead, set `revision=v0.4.0` on the first line. Fetch the tag first
+with `git fetch origin tag v0.4.0` if your clone lacks it.
 
 ```sh
-revision=860eb27d08a4df6ab7fd5d1a4670a44168af1691
+revision=3e3318070b2ef6448b3e03dd85fe6321c6cb75df
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -35,18 +36,21 @@ The CLI exits with 0 on success, 1 on failure or an empty selection, and
 
 Follow the [quickstart](docs/en/getting-started.md#service) to run against
 your service and [collect JUnit XML](docs/en/run.md#junit). Try
-[payments](docs/en/payments.md) for a WireMock example. The CLI at the revision
-above has 30 built-in steps. This checkout adds 18 [HTTP mock observations](docs/en/http-observations.md),
-12 [HTTP measurements](docs/en/http-measurements.md) and four [transport failure steps](docs/en/http-resilience.md).
-The 93 built-in steps now include eight for [live streams](docs/en/http-streams.md),
-seven for [binary downloads](docs/en/http-downloads.md) and three for
-[forms and captured parts](docs/en/http-forms.md).
-Check [headers, cookies and response contracts](docs/en/http-semantics.md),
-follow [cursor pages](docs/en/http-pages.md), [poll a 202 response](docs/en/http-reports.md)
-and [run overlapping requests](docs/en/http-concurrency.md).
-See the [payment size limits](docs/en/http-boundaries.md) for byte-exact cases.
-Go suites can register the [PostgreSQL](docs/en/postgresql.md#read)
-and [Redis](docs/en/redis.md#register) assertions separately.
-See [how to return to v0.3.0](docs/en/release-notes.md#rollback).
+[payments](docs/en/payments.md) for a WireMock example.
+
+## Explore the 93 built-in steps
+
+- Inspect [mock traffic, retries and call order](docs/en/http-observations.md).
+- Measure [body bytes and response times](docs/en/http-measurements.md).
+- Exercise [transport failures](docs/en/http-resilience.md) and [payload limits](docs/en/http-boundaries.md).
+- Read [streams](docs/en/http-streams.md), verify [downloads](docs/en/http-downloads.md)
+  and inspect [form uploads](docs/en/http-forms.md).
+- Check [headers, cookies and response contracts](docs/en/http-semantics.md),
+  follow [pages](docs/en/http-pages.md), [poll reports](docs/en/http-reports.md)
+  and send [concurrent requests](docs/en/http-concurrency.md).
+
+Go suites can also register [PostgreSQL](docs/en/postgresql.md#read) and
+[Redis](docs/en/redis.md#register) assertions. See the [upgrade guide](docs/en/release-notes.md#compatibility)
+and [rollback to v0.4.0](docs/en/release-notes.md#rollback).
 
 [English](docs/en/index.md) · [Português brasileiro](docs/pt-BR/index.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)
