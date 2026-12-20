@@ -22,7 +22,8 @@ def run(directory):
 def run_profile(directory, *, reports):
     if reports:
         overlay, prefix, suite = "compose.redis-reports.yaml", "PLAYGROUND_REPORT_REDIS_", "TestRedisReports"
-        cases = ("P78", "P79", "P80", "P81", "wrongID", "wrongCount", "changedExpiry", "wrongType", "denied")
+        cases = ("P78", "P79", "P80", "P81", "P84", "waitWrongID", "waitRecomputed", "waitMissing",
+                 "wrongID", "wrongCount", "changedExpiry", "wrongType", "denied")
     else:
         overlay, prefix, suite = "compose.redis.yaml", "PLAYGROUND_REDIS_", "TestRedisPayment"
         cases = ("P31", "missing", "mismatch", "persistent", "changedExpiry", "lost")

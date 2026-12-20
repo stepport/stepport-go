@@ -5,8 +5,8 @@ Mesmo um pagamento bem-sucedido pode deixar duas linhas de criação ou renovar
 uma chave que deveria expirar. Neste checkout, use [P30](postgresql.md#replay),
 [P31](redis.md#replay) e o [cache de relatórios em P78–P81](redis.md#records).
 Verifique [históricos mistos e valores tipados em P82–P83](postgresql.md#rows).
-As esperas e capturas de dados persistidos continuam como
-**propostas** do [ciclo 1](https://github.com/stepport/stepport-go/issues/129).
+Aguarde [um relatório em cache no P84](redis.md#wait) ou [um resultado completo no P85](postgresql.md#wait)
+e use um ID verificado em outra requisição HTTP. Esses steps exigem este checkout.
 
 <a id="compatibility"></a>
 ## Preserve as suítes existentes
@@ -25,7 +25,7 @@ simultânea dos perfis PostgreSQL e Redis.
 Preserve `postgresql.New(readerURL, queries...)`, `redis.New(cfg)`, os
 tipos e a ordem dos campos de `postgresql.Query` e `redis.Config` (inclusive
 para literais posicionais), IDs, formatos dos argumentos, fixtures e categorias
-de erro. Cada verificação atual faz uma só leitura com prazo de um segundo.
+de erro. Cada verificação imediata faz uma só leitura com prazo de um segundo.
 Prevalece qualquer prazo mais curto de quem fez a chamada. Descarte dados
 parciais em caso de falha ou cancelamento. Mantenha separado o
 [prazo para fechar a conexão do PostgreSQL](postgresql.md#verification).
@@ -114,6 +114,25 @@ as primeiras linhas correspondem ao esperado.
    falha original e qualquer falha de limpeza. Remova apenas os recursos
    da execução.
 
+Acrescente `within "3s"` à verificação de um registro nomeado ou resultado
+completo. Use uma duração positiva do Go. A primeira leitura é imediata.
+Cada tentativa usa até um segundo e compartilha o prazo restante entre
+conexão, leitura, comparação e encerramento. Prevalece o prazo mais curto
+do chamador. Só uma leitura completa com divergência pendente permite nova
+tentativa após `assertions.wait.interval` (50 ms por padrão). Fixtures
+inválidas e erros de operação ou limpeza interrompem a verificação. Ao
+esgotar o prazo, confira tempo decorrido, tentativas e a última divergência
+segura disponível. Para provar mudanças transitórias, mantenha um histórico
+ou conte as gravações de forma independente.
+
+Cada extensão mantém sua última leitura verificada até o início da próxima
+leitura dessa extensão, mesmo se ela falhar, ou até o fim do cenário. A
+captura seleciona exatamente um nó por [JSONPath](assertions.md) e o copia
+com `Scenario.Set`. Seleções vazias ou múltiplas falham. Um nulo salvo
+continua presente. A captura mantém a seleção HTTP atual. Os
+[exemplos portáveis](../../spec/storage-captures.json) exercitam os formatos
+dos dois leitores, precisão, texto literal e invalidação.
+
 <a id="verification"></a>
 ## Verifique os exemplos offline
 
@@ -123,6 +142,7 @@ dispensam Docker, credenciais de banco de dados e serviços em execução.
 ```sh
 go test -count=1 -run '^Test(PersistenceReview|PostgreSQLContract|RedisContract)$' .
 go test -count=1 ./acceptance/postgresql ./acceptance/redis
+go test -count=1 ./internal/storage ./postgresql ./redis
 ```
 
 Os [casos para revisão](../../spec/persistence-review.json) estão separados

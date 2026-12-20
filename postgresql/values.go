@@ -85,33 +85,46 @@ func (kind Type) expectedCell(value any, nullable bool) (string, bool) {
 	return "", false
 }
 
-// Read PostgreSQL text directly. The driver's decoded JSON could already
-// have lost precision, duplicate keys or the distinction between nulls.
-func (kind Type) actualCell(raw []byte, nullable bool) (string, bool) {
+// Decode once to both a comparison key and a value owned by the snapshot.
+// Never retain pgx's row buffers or replace a precise wire number with its
+// normalized comparison key. A wrapped JSON null remains distinct from SQL NULL.
+func (kind Type) actualCell(raw []byte, nullable bool) (string, any, bool) {
 	if raw == nil {
-		return kind.expectedCell(nil, nullable)
+		return "", nil, nullable && kind.resultOID() != 0
 	}
+	var value any
 	switch kind {
-	case BigInt:
-		key, ok := kind.expectedCell(json.Number(raw), false)
-		return key, ok && key == string(raw)
+	case BigInt, Numeric:
+		value = json.Number(raw)
 	case Boolean:
-		return strconv.FormatBool(string(raw) == "t"), string(raw) == "t" || string(raw) == "f"
+		if string(raw) != "t" && string(raw) != "f" {
+			return "", nil, false
+		}
+		value = string(raw) == "t"
 	case TimestampTZ:
 		// The reader requests ISO dates and UTC, e.g. 2026-01-02 03:04:05.6+00.
 		s, ok := strings.CutSuffix(string(raw), "+00")
 		if !ok || len(s) < 19 || s[10] != ' ' {
-			return "", false
+			return "", nil, false
 		}
-		return instantKey(s[:10] + "T" + s[11:] + "Z")
+		value = s[:10] + "T" + s[11:] + "Z"
 	case JSON, JSONB:
 		v, err := fixture.Decode(raw)
 		if err != nil {
-			return "", false
+			return "", nil, false
 		}
-		return jsonKey(v)
+		value = map[string]any{"json": v}
+	default:
+		value = string(raw)
 	}
-	return kind.expectedCell(string(raw), false)
+	key, ok := kind.expectedCell(value, false)
+	switch kind {
+	case BigInt:
+		ok = ok && key == string(raw)
+	case UUID, TimestampTZ:
+		value = key
+	}
+	return key, value, ok
 }
 
 // time.Parse alone accepts a comma, a one-digit hour, sub-microsecond

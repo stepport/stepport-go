@@ -72,10 +72,11 @@ def run(directory):
                    BANK_URL="http://" + address("bank"), POSTGRES_READER_URL=reader, POSTGRES_ADMIN_URL=admin)
         result = execute(
             ["go", "test", "-count=1", "-race", "-json", "-tags=acceptance", "-timeout=60s",
-             "-run", "^TestPostgreSQL(Payment|History)$", "./acceptance/postgresql"],
+             "-run", "^TestPostgreSQL(Payment|History|Wait)$", "./acceptance/postgresql"],
             ROOT, env, 180,
         )
         suites = {
+            "TestPostgreSQLWait": ("P85", "delayed", "timeout", "cancelled"),
             "TestPostgreSQLPayment": ("P30", "missing", "duplicate", "mismatch"),
             "TestPostgreSQLHistory": ("P82", "P83", "missing", "extra", "swapped", "altered",
                                       "lostMultiplicity", "null", "wrongType", "emptyType", "denied", "interrupted"),

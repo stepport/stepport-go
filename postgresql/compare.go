@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stepport/stepport-go"
 )
 
 // Resolve columns once, even for an empty SELECT. Compare cells in name order
@@ -41,7 +42,7 @@ func rowKey(values []string) string {
 	return string(key)
 }
 
-func (d projection) compareRows(ctx context.Context, rows pgx.Rows, want expectedResult) (err error) {
+func (d projection) compareRows(ctx context.Context, rows pgx.Rows, want expectedResult, snapshot []any) (err error) {
 	defer func() {
 		rows.Close()
 		// A late error always invalidates the sample, including an otherwise
@@ -70,32 +71,43 @@ func (d projection) compareRows(ctx context.Context, rows pgx.Rows, want expecte
 			return errors.New("invalid columns")
 		}
 		cells := make([]string, len(positions))
+		var row map[string]any
+		if count <= len(snapshot) {
+			row = make(map[string]any, len(positions))
+			snapshot[count-1] = row
+		}
 		for j, index := range positions {
 			name := d.names[j]
 			remaining -= len(raw[index])
 			if remaining < 0 {
 				return errors.New("byte limit")
 			}
-			value, ok := d.Columns[name].actualCell(raw[index], slices.Contains(d.Nullable, name))
+			key, value, ok := d.Columns[name].actualCell(raw[index], slices.Contains(d.Nullable, name))
 			if !ok {
 				return fmt.Errorf("invalid value at row %d column %s", count, name)
 			}
-			if want.ordered && count <= len(want.rows) && mismatch == nil && value != want.rows[count-1][j] {
+			if row != nil {
+				row[name] = value
+			}
+			if want.ordered && count <= len(want.rows) && mismatch == nil && key != want.rows[count-1][j] {
 				mismatch = fmt.Errorf("mismatch at row %d column %s", count, name)
 			}
-			cells[j] = value
+			cells[j] = key
 		}
 		if !want.ordered {
 			counts[rowKey(cells)]++
 		}
 	}
+	// Only differences in complete, well-typed results are retryable.
+	// A stream error replaces the difference, and a joined cleanup failure
+	// is never a direct Pending result.
 	switch {
 	case count < len(want.rows):
-		return errors.New("missing rows")
+		return stepport.Pending(errors.New("missing rows"))
 	case count > len(want.rows):
-		return errors.New("extra rows")
+		return stepport.Pending(errors.New("extra rows"))
 	case want.ordered:
-		return mismatch
+		return stepport.Pending(mismatch)
 	}
 	for i, row := range want.rows {
 		if ctx.Err() != nil {
@@ -104,7 +116,7 @@ func (d projection) compareRows(ctx context.Context, rows pgx.Rows, want expecte
 		key := rowKey(row)
 		counts[key]--
 		if counts[key] < 0 {
-			return fmt.Errorf("mismatch at row %d", i+1)
+			return stepport.Pending(fmt.Errorf("mismatch at row %d", i+1))
 		}
 	}
 	return nil

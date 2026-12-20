@@ -251,6 +251,41 @@ func (c *replayCase) verifyEntry(ctx context.Context, state *stepport.Scenario) 
 	return nil
 }
 
+type dependencyCall struct {
+	Method, URL, Body string
+	Headers           map[string]json.RawMessage
+}
+
+// Inspect all calls, including unmatched requests, before the suite cleans up.
+func dependencyCalls(ctx context.Context, service string) ([]dependencyCall, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, os.Getenv(service)+"/__admin/requests", nil)
+	if err != nil {
+		return nil, errors.New("invalid journal endpoint")
+	}
+	client := http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, errors.New("cannot inspect journal")
+	}
+	defer func() { _ = res.Body.Close() }()
+	var journal struct {
+		Requests               []struct{ Request dependencyCall }
+		Meta                   struct{ Total *int }
+		RequestJournalDisabled *bool
+	}
+	decoder := json.NewDecoder(io.LimitReader(res.Body, 1<<20))
+	if res.StatusCode != 200 || decoder.Decode(&journal) != nil || decoder.Decode(new(any)) != io.EOF ||
+		journal.RequestJournalDisabled == nil || *journal.RequestJournalDisabled ||
+		journal.Requests == nil || journal.Meta.Total == nil || *journal.Meta.Total != len(journal.Requests) {
+		return nil, errors.New("incomplete request journal")
+	}
+	calls := make([]dependencyCall, len(journal.Requests))
+	for i, entry := range journal.Requests {
+		calls[i] = entry.Request
+	}
+	return calls, nil
+}
+
 func verifyCalls(ctx context.Context) error {
 	state, _ := stepport.FromContext(ctx)
 	customer := scenarioString(state, "customerId")
@@ -260,26 +295,11 @@ func verifyCalls(ctx context.Context) error {
 		return errors.New("expected distinct traces")
 	}
 	for _, service := range []string{"CUSTOMER_URL", "BANK_URL"} {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, os.Getenv(service)+"/__admin/requests", nil)
-		if err != nil {
-			return errors.New("invalid journal endpoint")
-		}
-		client := http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-		res, err := client.Do(req)
-		if err != nil {
-			return errors.New("cannot inspect journal")
-		}
-		type call struct {
-			Method, URL, Body string
-			Headers           map[string]json.RawMessage
-		}
-		var journal struct{ Requests []struct{ Request call } }
-		err = json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&journal)
-		_ = res.Body.Close()
-		if res.StatusCode != 200 || err != nil || len(journal.Requests) != 1 {
+		calls, err := dependencyCalls(ctx, service)
+		if err != nil || len(calls) != 1 {
 			return errors.New("expected exactly one request per dependency")
 		}
-		request := journal.Requests[0].Request
+		request := calls[0]
 		var trace string
 		for name, raw := range request.Headers {
 			if strings.EqualFold(name, "Authorization") {

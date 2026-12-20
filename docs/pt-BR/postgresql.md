@@ -158,6 +158,42 @@ Ultrapassar o limite de linhas ou bytes faz a asserção falhar sem aceitar um
 resultado truncado. Execute os [casos de linhas](../../spec/postgresql-rows.json)
 e [casos de valores](../../spec/postgresql-values.json) com `go test ./postgresql`.
 
+<a id="wait"></a>
+## Aguarde as linhas e reutilize o ID do pagamento
+
+No [P85](../../acceptance/postgresql/features/wait.feature), envie um pagamento.
+Uma conexão separada confere a criação já confirmada logo após o 201.
+Mantenha o ID original como `paymentId` em [first.json](../../acceptance/fixtures/postgresql/first.json).
+A [consulta registrada](../../acceptance/postgresql/catalogue_test.go) usa
+ordem determinística. Só linhas ausentes, extras ou diferentes permitem
+outro SELECT completo dentro do [prazo único](persistence.md#observations).
+
+```gherkin
+    And the PostgreSQL query "paymentHistory" should return rows using "postgresql/first.json" within "3s"
+    And I save the PostgreSQL result "paymentHistory" field "$[0].id" as "storedPaymentId"
+```
+
+O [endpoint de GET](../../acceptance/postgresql/stepport.yaml) usa
+`/payments/${storedPaymentId}`. Compare a resposta com ID, valor, moeda,
+cliente e decisão originais. O executor também confere um POST, um GET,
+uma consulta ao cliente e uma autorização.
+
+Capture a partir de `postgresql.rows` ou `postgresql.wait`. A raiz é o
+array observado. Use posições a partir de zero para linhas ordenadas.
+Sem ordem, só um resultado com uma linha permite captura. Resultados
+vazios e a verificação legada de uma linha não deixam dados para captura.
+BigInt e Numeric preservam os dígitos exatos como `json.Number`. Booleanos
+continuam booleanos. Texto, UUID, data ISO e instante UTC são strings.
+SQL NULL vira um nulo armazenado. Uma coluna JSON mantém o objeto
+`{"json": ...}`, o que distingue JSON null de SQL NULL. Selecione o
+valor interno pelo membro `.json`. Um membro ausente faz a seleção falhar.
+
+Para testar visibilidade tardia, o teste isolado mantém uma inserção em
+uma transação. Só o administrador lê os contadores de varreduras e confirma
+após duas leituras, mantém a linha invisível até o prazo ou cancela a chamada.
+Esses controles não executam ações HTTP. A aplicação continua confirmando
+antes do 201. Execute a suíte duas vezes para testar novos clientes e reversões.
+
 <a id="read"></a>
 ## Registre uma consulta de uma linha
 
@@ -286,12 +322,12 @@ outra cobrança.
 <a id="verification"></a>
 ## Interprete os resultados
 
-Cada asserção abre uma conexão nova e executa uma consulta em uma transação
+Cada asserção imediata abre uma conexão nova e executa uma consulta em uma transação
 somente de leitura. O prazo de um segundo cobre conexão, execução e leitura.
 Prevalecem prazos mais curtos de quem fez a chamada. O cancelamento impede
 ou interrompe a leitura. A extensão descarta resultados parciais, fecha o
-conjunto de resultados e libera a conexão. Ela não consulta em loop nem
-repete a tentativa.
+conjunto de resultados e libera a conexão. Só [esperas explícitas](#wait)
+repetem uma consulta completa.
 
 | Resultado | Significado |
 |---|---|
@@ -302,7 +338,7 @@ repete a tentativa.
 | `timeout`, `cancelled` | Prazo esgotado ou cancelamento por quem fez a chamada |
 
 Os diagnósticos omitem SQL, credenciais, erros brutos, parâmetros e conteúdo
-das linhas. O encerramento da conexão tem seu próprio prazo de um segundo.
+das linhas. Nas verificações imediatas, o encerramento tem prazo próprio de um segundo.
 Falhas de limpeza acompanham a falha original. Verifique os
 [casos portáveis](../../spec/postgresql.json) e a extensão sem banco de dados.
 

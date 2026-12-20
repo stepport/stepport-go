@@ -15,6 +15,7 @@ expiry in Redis after each request. Its [offline examples](redis.md#verification
 require no Redis server. [P78–P81](redis.md#records) verify the report cache
 in a separate Redis project.
 [P82 and P83](postgresql.md#rows) check the full history and a typed projection.
+[P84](redis.md#wait) and [P85](postgresql.md#wait) reuse verified IDs over HTTP.
 
 <a id="run"></a>
 ## Run the HTTP acceptance tests
@@ -181,6 +182,8 @@ Enable notification delivery only for P14, P15, P39 and P42.
 | [PostgreSQL results](../../acceptance/postgresql/features/history.feature) | P82 mixed history, P83 exact values, nulls and duplicate rows | [Independent history check](https://github.com/stepport/stepport-playground/issues/58) |
 | [Redis](../../acceptance/redis/features/payment.feature) | P31 replay with the original payment ID, unchanged expiry and one bank call | [Optional temporary record](https://github.com/stepport/stepport-playground/issues/25) |
 | [Reports in Redis](../../acceptance/redis/features/reports.feature) | P78–P81 submission count, release, failure and unchanged expiry | [Optional report cache](https://github.com/stepport/stepport-playground/issues/56) |
+| [Redis wait](../../acceptance/redis/features/reports.feature) | P84 wait for the submitted count and capture the report ID | [Independent timing checks](https://github.com/stepport/stepport-playground/issues/59) |
+| [PostgreSQL wait](../../acceptance/postgresql/features/wait.feature) | P85 check the creation, capture the ID and fetch the payment | [Commit before 201](postgresql.md#storage) |
 
 A decline creates a payment record, so P02 expects 201 with `DECLINED`.
 P03 creates nothing. Retry a customer GET once on 503. Do not replay a

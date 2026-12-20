@@ -5,8 +5,8 @@ A successful payment can still leave two creation rows or renew a key
 that should expire. Use [P30](postgresql.md#replay), [P31](redis.md#replay)
 and the [report cache in P78–P81](redis.md#records) in this checkout.
 Check [mixed histories and typed values in P82–P83](postgresql.md#rows).
-Storage waits and captures remain **proposals** for
-[cycle 1](https://github.com/stepport/stepport-go/issues/129).
+Wait for [a cached report in P84](redis.md#wait) or [a complete result in P85](postgresql.md#wait)
+and use a verified ID in a later HTTP request. These forms require this checkout.
 
 <a id="compatibility"></a>
 ## Keep existing suites working
@@ -105,6 +105,24 @@ overflow and late stream errors even after a matching prefix.
    every path with bounded cleanup. Preserve the original failure and any
    cleanup failure. Remove only resources owned by the run.
 
+Append `within "3s"` to a named record or complete result assertion.
+Use a positive Go duration. The first read starts immediately. Each attempt
+has at most one second and shares the remaining deadline for connection,
+reading, comparison and cleanup. Earlier caller deadlines win. Only a
+complete pending difference permits another attempt after
+`assertions.wait.interval` (50 ms by default). Invalid fixtures and
+operational or cleanup errors stop the check. The timeout reports elapsed
+time, attempts and the last safe difference if available. To prove a
+transient change, use a retained history or count writes independently.
+
+Each extension keeps its latest verified snapshot until its next read
+starts, even if that read fails, or the scenario ends. A capture selects
+exactly one node by [JSONPath](assertions.md) and copies it with
+`Scenario.Set`. Missing and multiple selections fail. A stored null
+remains present. Captures leave the selected HTTP exchange unchanged.
+The [portable examples](../../spec/storage-captures.json) exercise both
+readers' snapshot shapes, precision, literal text and invalidation.
+
 <a id="verification"></a>
 ## Verify the examples offline
 
@@ -114,6 +132,7 @@ database credentials or running service are required.
 ```sh
 go test -count=1 -run '^Test(PersistenceReview|PostgreSQLContract|RedisContract)$' .
 go test -count=1 ./acceptance/postgresql ./acceptance/redis
+go test -count=1 ./internal/storage ./postgresql ./redis
 ```
 
 The [review cases](../../spec/persistence-review.json) are separate from

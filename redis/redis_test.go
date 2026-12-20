@@ -52,11 +52,25 @@ func runFeature(t *testing.T, open connect, feature string) (int, error) {
 
 func runExtension(t *testing.T, ext stepport.Extension, feature string) (int, error) {
 	t.Helper()
-	s := stepport.New()
+	status, _, err := runScenario(t, t.Context(), ext, feature, nil)
+	return status, err
+}
+
+func runScenario(t *testing.T, parent context.Context, ext stepport.Extension, feature string, probe func(context.Context), opts ...stepport.Option) (int, context.Context, error) {
+	t.Helper()
+	s := stepport.New(opts...)
 	s.Use(ext)
 	var failure error
+	var last context.Context
 	runner := godog.TestSuite{
 		ScenarioInitializer: func(sc *godog.ScenarioContext) {
+			// Observe the snapshot before the suite's cleanup clears it.
+			if probe != nil {
+				sc.After(func(ctx context.Context, _ *godog.Scenario, _ error) (context.Context, error) {
+					probe(context.WithoutCancel(ctx))
+					return ctx, nil
+				})
+			}
 			s.Register(sc)
 			sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 				state, _ := stepport.FromContext(ctx)
@@ -72,16 +86,17 @@ func runExtension(t *testing.T, ext stepport.Extension, feature string) (int, er
 			})
 			sc.After(func(ctx context.Context, _ *godog.Scenario, err error) (context.Context, error) {
 				failure = errors.Join(failure, err)
+				last = ctx
 				return ctx, nil
 			})
 		},
 		Options: &godog.Options{
-			Strict: true, Output: io.Discard, Format: "progress", Concurrency: 1,
+			Strict: true, Output: io.Discard, Format: "progress", Concurrency: 1, DefaultContext: parent,
 			FeatureContents: []godog.Feature{{Name: "redis.feature", Contents: []byte("Feature: Check replay\n" + feature)}},
 		},
 	}
 	status := runner.Run()
-	return status, failure
+	return status, last, failure
 }
 
 func TestRejectBeforeConnecting(t *testing.T) {

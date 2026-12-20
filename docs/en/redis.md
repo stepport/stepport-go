@@ -94,11 +94,12 @@ And the Redis record "reportResult" for "reportId" should match "redis/report.js
   scenario must have exactly the original absolute expiry. Remaining time
   decreases naturally. Failed checks never establish or replace a deadline.
 
-Each check uses one connection and one second or the earlier caller deadline.
+Each read uses one connection and one second or the earlier caller deadline.
 Inside `MULTI` / `EXEC`, read `GETRANGE key 0 MaxBytes`, `PEXPIRETIME` and
 `TIME`. The inclusive end detects one excess byte. The default limit is
 64 KiB, the maximum 1 MiB. Only an empty range with expiry −2 and a valid
-clock proves absence at that instant. There are no retries, scans or writes.
+clock proves absence at that instant. Only [explicit waits](#wait) repeat a
+read. All checks exclude scans and writes.
 
 For `unavailable`, check the primary, scope, permissions and complete reply.
 For `clockReversed`, Redis time precedes the reference sample or a previous
@@ -109,6 +110,53 @@ representation and limit. For `mismatch`, inspect the fixture and expected
 inputs. For `invalidTTL`, check the clock samples and units. A
 `changedExpiry` after a GET suggests the deadline moved. Compare the
 [portable cases](../../spec/redis-records.json) without logging keys or values.
+
+<a id="wait"></a>
+## Wait for the submitted report and reuse its ID
+
+Run [P84](../../acceptance/redis/features/reports.feature) with the same
+`NewRecords` registration. Submit a held report with two payments. Save the
+ID from the 202 as `reportId`. Confirm absence while the worker is held.
+
+```gherkin
+    And the Redis record "reportResult" for "reportId" should be absent within "3s"
+```
+
+Add the third payment. Check absence again immediately. Release once and
+wait for the original count of two and original ID. The fixture uses the
+submission ID and an independent count. The 204 remains selected.
+
+```gherkin
+    When I send an HTTP request to "PUT /reports/${reportId}"
+    Then the HTTP response status should be 204
+    And the Redis record "reportResult" for "reportId" should match "redis/report.json" within "3s"
+    And I save the Redis record "reportResult" for "reportId" field "$.id" as "cachedReportId"
+    And the HTTP response status should be 204
+```
+
+The cache can become visible before the worker publishes its final HTTP
+status. P84 polls the original Location separately, then uses the captured
+ID to retrieve the same report. The last check verifies presence and expiry.
+
+```gherkin
+    When I send an HTTP request to "GET /reports/${cachedReportId}"
+    Then the HTTP response status should be 200
+    And the HTTP response body should match "redis/report.json"
+    And the Redis record "reportResult" for "reportId" should be present within "3s"
+```
+
+Wait for absence while a valid value is present, for presence while a key
+is missing, or for a match while missing or different. A malformed value,
+wrong type, invalid expiry or lost connection stops the wait. The normal
+TTL rules still apply. Only successful checks update the expiry history.
+Capture after presence or a match, with the same name, binding and resolved
+key. Use `$` for an entire text value or [select one node](persistence.md#observations)
+in JSON. An absence leaves nothing to capture.
+
+The runner uses separate fixture keys to simulate a stale ID, a recomputed
+count of three and a missing result. Each wait must time out without a
+capture. Even on failure, the harness checks one submission, one release,
+three payments and three calls to each dependency.
 
 <a id="register"></a>
 ## Register the assertion in Go

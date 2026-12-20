@@ -14,6 +14,7 @@ import (
 	"github.com/gomodule/redigo/redis"
 	"github.com/google/uuid"
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/storage"
 )
 
 // Config registers one payment record on an isolated Redis 7+ primary.
@@ -80,6 +81,7 @@ func (e extension) Register(r *stepport.Registry) error {
 }
 
 func (e extension) check(ctx context.Context, args stepport.Arguments) error {
+	storage.Clear(ctx, "redis")
 	if args.Values[0] != e.cfg.Name {
 		return errors.New("unregistered Redis record")
 	}

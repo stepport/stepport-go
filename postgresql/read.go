@@ -21,10 +21,10 @@ type connection interface {
 type connect func(context.Context) (connection, error)
 
 func (q Query) read(ctx context.Context, open connect, args []any, want map[string]any) error {
-	return q.readQuery(ctx, open, args, func(ctx context.Context, rows pgx.Rows) error { return q.compare(ctx, rows, want) })
+	return q.readQuery(ctx, open, args, false, func(ctx context.Context, rows pgx.Rows) error { return q.compare(ctx, rows, want) })
 }
 
-func (q Query) readQuery(ctx context.Context, open connect, args []any, compare func(context.Context, pgx.Rows) error) (err error) {
+func (q Query) readQuery(ctx context.Context, open connect, args []any, waiting bool, compare func(context.Context, pgx.Rows) error) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, readBudget)
 	defer cancel()
 	if ctx.Err() != nil {
@@ -35,8 +35,14 @@ func (q Query) readQuery(ctx context.Context, open connect, args []any, compare 
 		return readFailure(ctx, err)
 	}
 	defer func() {
-		cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), readBudget)
-		defer stop()
+		// Preserve independent cleanup for immediate assertions. A bounded
+		// wait includes Close in the same cancellable attempt as the SELECT.
+		cleanup := ctx
+		if !waiting {
+			var stop context.CancelFunc
+			cleanup, stop = context.WithTimeout(context.WithoutCancel(ctx), readBudget)
+			defer stop()
+		}
 		if conn.Close(cleanup) != nil || cleanup.Err() != nil {
 			err = errors.Join(err, errors.New("connection cleanup failed"))
 		}

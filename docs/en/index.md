@@ -87,8 +87,8 @@ python3 scripts/check_docs.py --base origin/main
 The scenario check parses Gherkin, expands backgrounds and verifies step
 matching. Go tests require every registered example in a success scenario
 and check P25 and P27 locally. Run the [HTTP suite](payments.md#run) for
-P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30, P82 and P83 and the
-[Redis suite](redis.md#run) for P31 and P78–P81.
+P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30, P82, P83 and P85 and the
+[Redis suite](redis.md#run) for P31, P78–P81 and P84.
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning
 before submitting a pull request.

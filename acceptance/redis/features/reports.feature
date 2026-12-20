@@ -93,3 +93,32 @@ Feature: Cache a completed report of the payments live at submission
     And the Redis record "reportResult" for "reportId" should match "redis/report.json"
     And the HTTP mock "get-customer" should have been called 2 times
     And the HTTP mock "authorize-payment" should have been called 2 times
+
+  @P84
+  Scenario: Wait for the submitted count and retrieve the report using the verified cache ID
+    Given I name the next HTTP request "submission"
+    When I send an HTTP request to "POST /reports?mode=hold"
+    Then the HTTP response status should be 202
+    And the HTTP response field "$.status" should equal "PENDING"
+    And I save the HTTP response field "$.id" as "reportId"
+    And the HTTP response header "Location" should equal "/reports/${reportId}"
+    And the Redis record "reportResult" for "reportId" should be absent within "3s"
+    When I send an HTTP request to "create-payment" using "requests/payment.json"
+    Then the HTTP response status should be 201
+    And the HTTP response body should match "responses/payment-created.json"
+    And I save the HTTP response field "$.id" as "thirdPayment"
+    And the Redis record "reportResult" for "reportId" should be absent
+    When I send an HTTP request to "PUT /reports/${reportId}"
+    Then the HTTP response status should be 204
+    And the Redis record "reportResult" for "reportId" should match "redis/report.json" within "3s"
+    And I save the Redis record "reportResult" for "reportId" field "$.id" as "cachedReportId"
+    And the HTTP response status should be 204
+    When I select the HTTP response for "submission"
+    And I poll the HTTP Location until "$.status" changes from "PENDING" to "COMPLETED" within "3s"
+    Then the HTTP response body should match "redis/report.json"
+    When I send an HTTP request to "GET /reports/${cachedReportId}"
+    Then the HTTP response status should be 200
+    And the HTTP response body should match "redis/report.json"
+    And the Redis record "reportResult" for "reportId" should be present within "3s"
+    And the HTTP mock "get-customer" should have been called 3 times
+    And the HTTP mock "authorize-payment" should have been called 3 times

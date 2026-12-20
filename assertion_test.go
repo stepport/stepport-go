@@ -197,6 +197,65 @@ func TestMatchFixtureCandidates(t *testing.T) {
 	}
 }
 
+func TestPrepareFixture(t *testing.T) {
+	sc := newScenario(time.Now, nil)
+	sc.fixtures = t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(sc.fixtures, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("code.yaml", "code: '${token()}'")
+	write("bad.json", `"#{unknown}"`)
+	write("label.txt", "ready")
+	write("items.json", "["+strings.Repeat("null,", 199)+"null]")
+	sc.assertions.Fixtures = map[string]MatchOptions{
+		"code.yaml":  {AllowExtraFields: true},
+		"items.json": {UnorderedArrays: true},
+	}
+	var renders int
+	sc.functions = map[string]func(*Scenario) (any, error){
+		"token": func(*Scenario) (any, error) {
+			renders++
+			return "#{ignore}", nil
+		},
+	}
+	for _, file := range []string{"missing.txt", "missing.json", "bad.json", "bad.xml"} {
+		if test, err := sc.PrepareFixture(file); err == nil || test != nil {
+			t.Errorf("%s: invalid expectation accepted", file)
+		}
+	}
+	for _, tc := range []struct {
+		file                     string
+		mismatch, match, invalid any
+	}{
+		{"code.yaml", map[string]any{"code": "other"}, map[string]any{"code": "#{ignore}", "extra": true}, make(chan int)},
+		{"label.txt", "other", "ready", []byte("ready")},
+		{"items.json", []any{}, make([]any, 200), math.Inf(1)},
+	} {
+		test, err := sc.PrepareFixture(tc.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(tc.file, "changed")
+		for range 2 {
+			if ok, err := test(tc.mismatch); ok || err != nil {
+				t.Fatalf("%s: mismatch returned %v, %v", tc.file, ok, err)
+			}
+			if ok, err := test(tc.match); !ok || err != nil {
+				t.Fatalf("%s: match returned %v, %v", tc.file, ok, err)
+			}
+			if ok, err := test(tc.invalid); ok || err == nil {
+				t.Fatalf("%s: invalid data treated as an ordinary difference", tc.file)
+			}
+		}
+	}
+	if renders != 1 {
+		t.Errorf("expected one render, got %d", renders)
+	}
+}
+
 func TestAssertionValidation(t *testing.T) {
 	for _, tc := range []struct{ yaml, want string }{
 		{"a.json: {numberTolerance: '-1'}", "nonnegative"},

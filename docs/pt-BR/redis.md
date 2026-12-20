@@ -101,12 +101,12 @@ And the Redis record "reportResult" for "reportId" should match "redis/report.js
   deve manter a mesma expiração absoluta. O tempo restante diminui naturalmente.
   Verificações malsucedidas nunca definem nem substituem o prazo.
 
-Cada verificação usa uma conexão e tem um segundo ou o prazo menor do chamador.
+Cada leitura usa uma conexão e tem um segundo ou o prazo menor do chamador.
 Dentro de `MULTI` / `EXEC`, leia `GETRANGE key 0 MaxBytes`, `PEXPIRETIME` e
 `TIME`. O fim inclusivo detecta um byte excedente. O limite padrão é de
 64 KiB e o máximo é de 1 MiB. Só um intervalo vazio com expiração −2 e
-relógio válido comprova a ausência naquele instante. Não há novas tentativas,
-varreduras nem gravações.
+relógio válido comprova a ausência naquele instante. Só [esperas explícitas](#wait)
+repetem uma leitura. Todas as verificações excluem varreduras e gravações.
 
 Em caso de `clockReversed`, a hora do Redis é anterior à referência ou a uma
 leitura bem-sucedida. Confira se as amostras usam o mesmo primário e se o
@@ -117,6 +117,56 @@ confira a representação e o limite. Para `mismatch`, revise a fixture e as
 entradas esperadas. Para `invalidTTL`, confira as amostras de tempo e as
 unidades. Um `changedExpiry` após um GET indica mudança do prazo. Consulte
 os [casos portáveis](../../spec/redis-records.json) sem expor chaves ou valores.
+
+<a id="wait"></a>
+## Aguarde o relatório solicitado e reutilize o ID
+
+Execute o [P84](../../acceptance/redis/features/reports.feature) com o mesmo
+registro de `NewRecords`. Solicite um relatório retido com dois pagamentos.
+Salve o ID da resposta 202 como `reportId`. Confirme a ausência enquanto a
+tarefa aguarda a liberação.
+
+```gherkin
+    And the Redis record "reportResult" for "reportId" should be absent within "3s"
+```
+
+Adicione o terceiro pagamento. Confira a ausência de novo, imediatamente.
+Libere a tarefa uma vez e espere a contagem original de dois e o ID original.
+A fixture usa o ID do envio e uma contagem independente. A resposta 204
+continua selecionada.
+
+```gherkin
+    When I send an HTTP request to "PUT /reports/${reportId}"
+    Then the HTTP response status should be 204
+    And the Redis record "reportResult" for "reportId" should match "redis/report.json" within "3s"
+    And I save the Redis record "reportResult" for "reportId" field "$.id" as "cachedReportId"
+    And the HTTP response status should be 204
+```
+
+O cache pode ficar visível antes de a tarefa publicar o estado HTTP final.
+O P84 consulta o Location original separadamente e usa o ID capturado para
+buscar o mesmo relatório. A última verificação confere presença e expiração.
+
+```gherkin
+    When I send an HTTP request to "GET /reports/${cachedReportId}"
+    Then the HTTP response status should be 200
+    And the HTTP response body should match "redis/report.json"
+    And the Redis record "reportResult" for "reportId" should be present within "3s"
+```
+
+A espera por ausência continua enquanto houver um valor válido, a de presença
+enquanto faltar a chave e a de conteúdo enquanto o valor faltar ou divergir.
+Dados malformados, tipo incorreto, expiração inválida ou perda de conexão
+interrompem a espera. As regras de TTL continuam valendo. Só verificações
+bem-sucedidas atualizam o histórico de expiração. Capture após verificar a
+presença ou o conteúdo, com o mesmo nome, vínculo e chave resolvida. Use
+`$` para o texto completo ou [selecione um nó](persistence.md#observations)
+no JSON. Após confirmar ausência, não há valor para capturar.
+
+O executor usa chaves separadas de teste para simular ID desatualizado,
+contagem recalculada de três e resultado ausente. Cada espera deve esgotar
+o prazo sem capturar. Mesmo em caso de falha, o teste confere um envio,
+uma liberação, três pagamentos e três chamadas a cada dependência.
 
 <a id="register"></a>
 ## Registre a asserção em Go

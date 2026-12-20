@@ -125,13 +125,13 @@ func TestRecordVectors(t *testing.T) {
 			e := NewRecords(exampleReader(), d).(namedRecords)
 			e.open = func(context.Context) (redis.Conn, error) { return c, nil }
 			called := false
-			err := e.verify(ctx, d, key, tc.Absent, func(actual any) error {
+			err := e.verify(ctx, d, key, requirement{absent: tc.Absent, save: func(actual any) error {
 				called = true
 				if tc.Value == "null" && actual != nil || tc.Value == "" && actual != "" {
 					t.Fatal("lost null or empty text")
 				}
 				return nil
-			})
+			}})
 			got := "pass"
 			if err != nil {
 				got = err.Error()
@@ -189,7 +189,6 @@ func TestRecordFailuresNeverEstablishExpiry(t *testing.T) {
 	history := make(samples)
 	ctx := context.WithValue(t.Context(), samplesKey{}, history)
 	good := transaction([]byte("{}"), 170001, 50001)
-	ok := func(any) error { return nil }
 	for _, tc := range []struct {
 		conn   *testConn
 		want   string
@@ -208,11 +207,11 @@ func TestRecordFailuresNeverEstablishExpiry(t *testing.T) {
 		{&testConn{response: transaction([]byte("{}"), 170001, 49948)}, "clockReversed", false},
 	} {
 		e.open = func(context.Context) (redis.Conn, error) { return tc.conn, nil }
-		compare := ok
+		goal := requirement{absent: tc.absent}
 		if tc.want == "mismatch" {
-			compare = func(any) error { return errors.New("mismatch") }
+			goal.match = func(any) (bool, error) { return false, nil }
 		}
-		err := e.verify(ctx, d, "private", tc.absent, compare)
+		err := e.verify(ctx, d, "private", goal)
 		if err == nil || err.Error() != tc.want || tc.conn.closed != 1 || len(history) != 0 {
 			t.Fatalf("want %s with no baseline, got %v", tc.want, err)
 		}
@@ -222,7 +221,7 @@ func TestRecordFailuresNeverEstablishExpiry(t *testing.T) {
 		e.open = func(context.Context) (redis.Conn, error) {
 			return &testConn{response: transaction([]byte("{}"), 170002+int64(i), 50005)}, nil
 		}
-		if err := e.verify(ctx, d, "private", false, ok); err != nil {
+		if err := e.verify(ctx, d, "private", requirement{}); err != nil {
 			t.Fatal(err)
 		}
 	}
