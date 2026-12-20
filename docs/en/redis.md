@@ -21,9 +21,9 @@ python3 -B scripts/run_redis.py
 ```
 
 The [runner](../../scripts/run_redis.py) verifies a clean checkout of
-[Playground f12d9f4](https://github.com/stepport/stepport-playground/tree/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b)
+[Playground 9d4d583](https://github.com/stepport/stepport-playground/tree/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c)
 and builds it locally. It starts two WireMock instances and a dedicated
-[Redis 7.4.12 primary](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/redis/Dockerfile)
+[Redis 7.4.12 primary](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/redis/Dockerfile)
 pinned by digest. Each run has fresh credentials and temporary loopback ports.
 
 Expect `TestRedisPayment` to pass. The [integration suite](../../acceptance/redis)
@@ -46,7 +46,7 @@ for a fresh run. Both suites require every expected test exactly once.
 Use this checkout for the [report scenarios](../../acceptance/redis/features/reports.feature)
 and `NewRecords`. The released v0.6.0 supports P31 only. For a held report,
 register the scoped reader once with the same run ID as the
-[service](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/docs/en/persistence.md#reports).
+[service](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/docs/en/persistence.md#reports).
 Use synthetic data and an isolated network. The reader uses plain TCP.
 
 ```go
@@ -173,13 +173,13 @@ out of features, fixtures and logs.
    the Redis value and expiry over a second connection and inspects both
    WireMock journals for one customer lookup and one bank `POST /authorizations`
    with the original input and first trace. The
-   [service tests](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/internal/payments/redis_replay_test.go)
+   [service tests](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/internal/payments/redis_replay_test.go)
    count write attempts because an unchanged entry can hide a rejected second write.
 
 <a id="record"></a>
 ## Understand the temporary entry
 
-The [Playground fixture](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/docs/en/redis.md#configuration)
+The [Playground fixture](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/docs/en/redis.md#configuration)
 requires Redis 7 or newer. The service uses memory by default and rejects
 enabling Redis and PostgreSQL together.
 
@@ -203,7 +203,7 @@ read must then find the entry. Edits, refunds and deletes leave it unchanged.
 <a id="lifecycle"></a>
 ## Preserve the payment guarantee
 
-The [Playground reservation](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/docs/en/index.md#lifecycle)
+The [Playground reservation](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/docs/en/index.md#lifecycle)
 in memory decides whether the bank may be called. Redis exposes the
 original ID for a limited time. Expiry or loss of the entry never releases
 the reservation. On the same instance an identical replay still returns
