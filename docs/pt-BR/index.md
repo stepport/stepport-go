@@ -43,6 +43,7 @@ Use a [extensão opcional do PostgreSQL](postgresql.md) em uma suíte Go para
 confirmar que a criação e a repetição deixam uma só linha de pagamento.
 Use a [extensão opcional do Redis](redis.md) para verificar se a repetição
 preserva o ID do pagamento e o instante de expiração original.
+Confira a [proposta de contrato de persistência](persistence.md#overview) e seus exemplos offline.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade

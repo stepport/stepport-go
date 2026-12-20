@@ -1,0 +1,100 @@
+{
+  "status": "proposal",
+  "report": {
+    "runId": "22222222-2222-4222-8222-222222222222",
+    "reportId": "K7TW2CQJ5LGWIXU333NJFWUZCI",
+    "key": "playground:22222222-2222-4222-8222-222222222222:reports:K7TW2CQJ5LGWIXU333NJFWUZCI",
+    "beforeReleaseMs": 1700000000000,
+    "ttlMs": 120000,
+    "submittedCount": 2,
+    "reads": [
+      {
+        "name": "held", "scenario": "A", "expectAbsent": true,
+        "missing": true, "nowMs": 1699999999900, "expiresAtMs": -2, "outcome": "match"
+      },
+      {
+        "name": "released after another payment", "scenario": "A",
+        "value": {"id": "K7TW2CQJ5LGWIXU333NJFWUZCI", "count": 2, "status": "COMPLETED"},
+        "nowMs": 1700000000100, "expiresAtMs": 1700000120075, "outcome": "match"
+      },
+      {
+        "name": "same absolute deadline after a GET", "scenario": "A",
+        "value": {"status": "COMPLETED", "count": 2, "id": "K7TW2CQJ5LGWIXU333NJFWUZCI"},
+        "nowMs": 1700000000500, "expiresAtMs": 1700000120075, "outcome": "match"
+      },
+      {
+        "name": "recomputed count", "scenario": "A",
+        "value": {"id": "K7TW2CQJ5LGWIXU333NJFWUZCI", "status": "COMPLETED", "count": 3},
+        "nowMs": 1700000000600, "expiresAtMs": 1700000120075, "outcome": "mismatch"
+      },
+      {
+        "name": "renewed by one millisecond", "scenario": "A",
+        "value": {"id": "K7TW2CQJ5LGWIXU333NJFWUZCI", "status": "COMPLETED", "count": 2},
+        "nowMs": 1700000000700, "expiresAtMs": 1700000120076, "outcome": "changedExpiry"
+      },
+      {
+        "name": "no inherited deadline in another scenario", "scenario": "B",
+        "value": {"id": "K7TW2CQJ5LGWIXU333NJFWUZCI", "status": "COMPLETED", "count": 2},
+        "nowMs": 1700000000700, "expiresAtMs": 1700000120076, "outcome": "match"
+      },
+      {
+        "name": "failed job", "scenario": "C", "expectAbsent": true,
+        "missing": true, "nowMs": 1700000000100, "expiresAtMs": -2, "outcome": "match"
+      },
+      {
+        "name": "denied is not absent", "scenario": "D", "expectAbsent": true,
+        "error": "denied", "outcome": "unavailable"
+      },
+      {
+        "name": "missing after completion", "scenario": "E",
+        "missing": true, "nowMs": 1700000000100, "expiresAtMs": -2, "outcome": "missing"
+      },
+      {
+        "name": "incomplete reply with expiry marker only", "scenario": "F", "expectAbsent": true,
+        "nowMs": 1700000000100, "expiresAtMs": -2, "outcome": "unavailable"
+      },
+      {
+        "name": "key present despite expected absence", "scenario": "G", "expectAbsent": true,
+        "value": {"id": "K7TW2CQJ5LGWIXU333NJFWUZCI", "status": "COMPLETED", "count": 2},
+        "nowMs": 1700000000700, "expiresAtMs": 1700000120075, "outcome": "mismatch"
+      }
+    ]
+  },
+  "history": {
+    "customerId": "11111111-1111-4111-8111-111111111111",
+    "rows": {
+      "A": {"id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"},
+      "B": {"id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 9999, "currency": "BRL", "status": "DECLINED"},
+      "wrong": {"id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "customerId": "11111111-1111-4111-8111-111111111111", "amount": 9999, "currency": "BRL", "status": "AUTHORIZED"}
+    },
+    "reads": [
+      {"name": "invalid amount", "expected": [], "actual": [], "outcome": "match"},
+      {"name": "first creation", "expected": ["A"], "actual": ["A"], "outcome": "match"},
+      {"name": "decline also stored", "expected": ["A","B"], "actual": ["A","B"], "outcome": "match"},
+      {"name": "unordered replay", "expected": ["A","B"], "actual": ["B","A"], "unordered": true, "outcome": "match"},
+      {"name": "unexpected order", "expected": ["A","B"], "actual": ["B","A"], "outcome": "mismatch"},
+      {"name": "same count wrong status", "expected": ["A","B"], "actual": ["A","wrong"], "outcome": "mismatch"},
+      {"name": "duplicate replaces decline", "expected": ["A","B"], "actual": ["A","A"], "unordered": true, "outcome": "mismatch"},
+      {"name": "extra after conflict", "expected": ["A","B"], "actual": ["A","B","B"], "outcome": "mismatch"},
+      {"name": "truncated after match", "expected": ["A"], "actual": ["A"], "error": "stream", "outcome": "unavailable"},
+      {"name": "denied empty query", "expected": [], "error": "denied", "outcome": "unavailable"}
+    ]
+  },
+  "waits": [
+    {
+      "name": "report visible within budget", "mode": "eventually", "durationMs": 50, "intervalMs": 20,
+      "reads": [{"atMs": 0, "result": "pending", "detail": "no result yet"}, {"atMs": 20, "result": "ok"}],
+      "outcome": "success", "elapsedMs": 20
+    },
+    {
+      "name": "denied on second observation", "mode": "eventually", "durationMs": 50, "intervalMs": 20,
+      "reads": [{"atMs": 0, "result": "pending"}, {"atMs": 20, "result": "failed", "detail": "history unavailable"}],
+      "outcome": "failure", "elapsedMs": 20, "contains": "history unavailable"
+    },
+    {
+      "name": "deadline redacts a credential", "mode": "eventually", "durationMs": 30, "intervalMs": 20,
+      "reads": [{"atMs": 0, "result": "pending"}, {"atMs": 20, "result": "pending", "detail": "report pending. Authorization: Bearer synthetic-token"}],
+      "outcome": "timeout", "elapsedMs": 30, "contains": "report pending", "forbiddenInOutput": ["synthetic-token"]
+    }
+  ]
+}
