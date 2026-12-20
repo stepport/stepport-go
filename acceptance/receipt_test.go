@@ -46,9 +46,9 @@ func TestReceiptProfiles(t *testing.T) {
 				t.Fatalf("unexpected status %d or length %d", resp.StatusCode, resp.ContentLength)
 			}
 			var first [2]byte
-			n, err := io.ReadFull(resp.Body, first[:])
+			n, err := io.ReadFull(resp.Body, first[:min(len(first), len(profile.body))])
 			prefix := time.Since(start)
-			if err != nil && !(err == io.EOF && profile.body == "") {
+			if err != nil {
 				t.Fatal(err)
 			}
 			rest, err := io.ReadAll(io.LimitReader(resp.Body, 6))
