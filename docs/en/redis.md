@@ -46,7 +46,7 @@ out for a stale ID, a recomputed count and a missing report.
 <a id="records"></a>
 ## Check a named record
 
-Use the [v0.7.0 candidate](getting-started.md#consumer) for the [report scenarios](../../acceptance/redis/features/reports.feature)
+Use [v0.7.0](getting-started.md#consumer) for the [report scenarios](../../acceptance/redis/features/reports.feature)
 and `NewRecords`. The released v0.6.0 supports P31 only. For a held report,
 register the scoped reader once with the same run ID as the
 [service](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/docs/en/persistence.md#reports).

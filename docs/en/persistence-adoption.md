@@ -11,11 +11,11 @@ reproducible tests. It includes no survey or user interview data.
 ## Choose what to enable
 
 Keep your v0.6.0 feature files, module files, CLI and editor settings together
-as a rollback point. The [v0.7.0 candidate](release-notes.md) adds the new checks and `--catalogue`.
+as a rollback point. [StepPort Go v0.7.0](release-notes.md) adds the new checks and `--catalogue`.
 Use the same revision for the CLI and library. The default 99 built-in
 patterns still work without either storage driver.
 
-In another Go module, use the candidate's `revision` from the
+In another Go module, set `revision` to `v0.7.0` as in the
 [quickstart](getting-started.md#consumer). Install the CLI with
 `go install "github.com/stepport/stepport-go/cmd/stepport@$revision"`.
 When you choose a reader, use that same revision in the

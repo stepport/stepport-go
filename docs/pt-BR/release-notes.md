@@ -1,15 +1,15 @@
 <a id="overview"></a>
-# Notas da versão v0.7.0 do StepPort Go (rascunho)
+# Notas da versão v0.7.0 do StepPort Go
 
 Um pagamento e sua repetição podem retornar 201 e ainda assim gerar dois
 registros de criação. Um relatório pode ter o ID correto e a contagem errada.
-A candidata à v0.7.0 acrescenta **dez steps opcionais** para verificar o que
+A v0.7.0 acrescenta **dez steps opcionais** para verificar o que
 o serviço armazenou e reutilizar dados verificados em requisições HTTP.
 Os 99 steps integrados e as duas verificações de repetição continuam disponíveis.
 
-[Instale a candidata](getting-started.md#consumer) pelo [commit 6fec443](https://github.com/stepport/stepport-go/commit/6fec44300d143cf4b041418f2c3e78543673fa43).
-A última versão publicada é a [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0).
-Acompanhe as verificações na [issue #149](https://github.com/stepport/stepport-go/issues/149).
+[Instale a CLI e a biblioteca](getting-started.md#consumer) pela
+[tag v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0).
+Confira as verificações na [issue #149](https://github.com/stepport/stepport-go/issues/149).
 
 <a id="changes"></a>
 ## O que mudou desde a v0.6.0
@@ -53,7 +53,7 @@ não descartam uma gravação transitória entre leituras.
 
 Após seguir o [guia inicial em shell POSIX](getting-started.md#consumer),
 volte à raiz do repositório no mesmo terminal. Mantenha `consumer` com o
-caminho do módulo temporário e `revision` com o commit da candidata.
+caminho do módulo temporário e `revision` com o valor `v0.7.0`.
 Comece sem sobrescritas `STEPPORT_`. Os endereços locais atendem à
 configuração HTTP. Nenhuma requisição é enviada.
 

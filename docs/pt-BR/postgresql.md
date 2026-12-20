@@ -53,7 +53,7 @@ excedido e cancelamento. A suíte confirma que a espera não repete o POST.
 <a id="rows"></a>
 ## Compare um resultado completo
 
-Use `NewResults` da [candidata à v0.7.0](getting-started.md#consumer). Para uma linha na v0.6.0, mantenha
+Use `NewResults` da [v0.7.0](getting-started.md#consumer). Para uma linha na v0.6.0, mantenha
 [o registro existente](#read). Se bastar contar pagamentos, a consulta
 registrada `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
 retorna uma linha com um `BigInt` mesmo quando a contagem é zero. Compare

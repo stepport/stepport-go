@@ -6,7 +6,7 @@ that should expire. Use [P30](postgresql.md#replay), [P31](redis.md#replay)
 and the [report cache in P78–P81](redis.md#records) in this checkout.
 Check [mixed histories and typed values in P82–P83](postgresql.md#rows).
 Wait for [a cached report in P84](redis.md#wait) or [a complete result in P85](postgresql.md#wait)
-and use a verified ID in a later HTTP request. Use the [v0.7.0 candidate](getting-started.md#consumer) for the new forms.
+and use a verified ID in a later HTTP request. Use [v0.7.0](getting-started.md#consumer) for the new forms.
 Use the [adoption guide](persistence-adoption.md) to check the examples offline
 and run them with the registered readers.
 

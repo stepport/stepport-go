@@ -1,14 +1,14 @@
 <a id="overview"></a>
-# StepPort Go v0.7.0 release notes (draft)
+# StepPort Go v0.7.0 release notes
 
 A payment can return 201 twice and still leave two creation rows. A report
-can show the right ID and the wrong count. The v0.7.0 candidate adds **ten
+can show the right ID and the wrong count. StepPort Go v0.7.0 adds **ten
 optional steps** to check what the service stored and reuse verified data
 in HTTP requests. The 99 built-in steps and two existing replay checks remain.
 
-[Install the candidate](getting-started.md#consumer) from [commit 6fec443](https://github.com/stepport/stepport-go/commit/6fec44300d143cf4b041418f2c3e78543673fa43).
-The latest published version is [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0).
-Follow [#149](https://github.com/stepport/stepport-go/issues/149) for release checks.
+[Install the CLI and library](getting-started.md#consumer) from the
+[v0.7.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.7.0).
+See [#149](https://github.com/stepport/stepport-go/issues/149) for the release checks.
 
 <a id="changes"></a>
 ## What changed since v0.6.0
@@ -50,7 +50,7 @@ cannot rule out a transient write between reads.
 
 After the [POSIX quickstart](getting-started.md#consumer), return to the
 repository root in the same shell. Keep `consumer` and `revision` set to the
-temporary module and candidate commit. Start without `STEPPORT_` overrides.
+temporary module and `v0.7.0`, respectively. Start without `STEPPORT_` overrides.
 The loopback settings satisfy the HTTP configuration. No requests are sent.
 
 ```sh

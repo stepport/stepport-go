@@ -12,12 +12,12 @@ com usuários.
 ## Escolha o que ativar
 
 Guarde uma cópia das features, dos arquivos do módulo, da CLI e da configuração
-do editor da v0.6.0 para poder voltar a essa versão. A [candidata à v0.7.0](release-notes.md)
+do editor da v0.6.0 para poder voltar a essa versão. A [v0.7.0](release-notes.md)
 inclui as novas verificações e a opção `--catalogue`. Use a mesma revisão
 para CLI e biblioteca. Os 99 padrões integrados continuam funcionando
 sem os drivers de persistência.
 
-Em outro módulo Go, use o valor de `revision` da candidata no
+Em outro módulo Go, defina `revision` como `v0.7.0`, como no
 [guia inicial](getting-started.md#consumer). Instale a CLI com
 `go install "github.com/stepport/stepport-go/cmd/stepport@$revision"`.
 Ao escolher um leitor, use a mesma revisão nos comandos de instalação do
