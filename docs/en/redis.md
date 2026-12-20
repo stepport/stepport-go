@@ -1,16 +1,16 @@
 <a id="overview"></a>
-# Verify payment replay in Redis
+# Verify payment replay and report records in Redis
 
 [P31](../../acceptance/redis/features/payment.feature) sends the same keyed
 payment twice. Both responses must identify the original payment. The Redis
 entry must keep its original expiry and the bank must receive one request.
 
-The [read-only Go extension](../../redis) works with [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+The P31 step in the [read-only Go extension](../../redis) works with [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
 and [v0.6.0](release-notes.md). The CLI, [HTTP suite](payments.md#run)
 and [PostgreSQL suite](postgresql.md#run) run independently of Redis.
 
 <a id="run"></a>
-## Run P31 in isolation
+## Run the isolated Redis profiles
 
 Use Go 1.26, Python 3.12, Git and Docker Compose v2 with `--wait`. From the
 repository root, run the following command. To fetch the same revision from
@@ -21,9 +21,9 @@ python3 -B scripts/run_redis.py
 ```
 
 The [runner](../../scripts/run_redis.py) verifies a clean checkout of
-[Playground 32356f1](https://github.com/stepport/stepport-playground/tree/32356f1fb97abb5fa043a48d43616f5cdcfe7830)
+[Playground 9d4d583](https://github.com/stepport/stepport-playground/tree/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c)
 and builds it locally. It starts two WireMock instances and a dedicated
-[Redis 7.4.12 primary](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/redis/Dockerfile)
+[Redis 7.4.12 primary](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/redis/Dockerfile)
 pinned by digest. Each run has fresh credentials and temporary loopback ports.
 
 Expect `TestRedisPayment` to pass. The [integration suite](../../acceptance/redis)
@@ -33,11 +33,88 @@ loss of a previously observed entry. A separate fixture account prepares
 the test data. The suite checks that an unrelated entry survives scenario
 cleanup. The runner removes its project even after a failure or partial startup.
 
+The runner then starts a separate project for `TestRedisReports`.
+P78–P81 check the snapshot of two payments, release after a third payment,
+a failed job and repeated GETs. An independent connection checks the value
+and absolute expiry. Five controls substitute the ID, change the count,
+extend the deadline by 1 ms, use a list and deny a read. Repeat the command
+for a fresh run. Both suites require every expected test exactly once.
+
+<a id="records"></a>
+## Check a named record
+
+Use this checkout for the [report scenarios](../../acceptance/redis/features/reports.feature)
+and `NewRecords`. The released v0.6.0 supports P31 only. For a held report,
+register the scoped reader once with the same run ID as the
+[service](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/docs/en/persistence.md#reports).
+Use synthetic data and an isolated network. The reader uses plain TCP.
+
+```go
+suite.Use(redis.NewRecords(redis.Reader{
+    Addr: addr, Username: "report_reader", Password: readerPassword,
+    MaxBytes: 4096,
+}, redis.Record{
+    Name: "reportResult", Prefix: "playground:" + runID + ":reports:",
+    Bindings: []string{"reportId"}, Format: redis.JSON, TTL: 120 * time.Second,
+}))
+```
+
+Pass additional `redis.Record` arguments for other names. Set `Reader.Replay`
+to a pointer to the original `redis.Config` to include P31 in the same suite.
+See the [inventory test](../../redis/consumer_test.go) for a different reader,
+a custom key and two persistent strings.
+
+Save the opaque ID from the 202 as `reportId`. Choose the assertion for each
+moment. Use the first line just before releasing a held report. Use the other
+two after polling its HTTP status to completion. A match includes presence.
+
+```gherkin
+And the Redis record "reportResult" for "reportId" should be absent
+And the Redis record "reportResult" for "reportId" should be present
+And the Redis record "reportResult" for "reportId" should match "redis/report.json"
+```
+
+- **Key**. Prefixes contain one or more colon-terminated segments, up to
+  256 bytes in total. Names and allowed variable names are case-sensitive
+  identifiers. Bind a string of 1–128 ASCII letters, digits, dots, underscores
+  or hyphens. The default key appends it to the prefix. A pure `Key` function
+  can instead return a full key under the prefix with one such suffix. Unknown
+  names, disallowed bindings and scope violations fail before connecting.
+- **Content**. Use `redis.Text` with a UTF-8 `.txt` or `.text` fixture for
+  exact equality including whitespace. Use `redis.JSON` with a JSON or YAML
+  fixture for [structural comparison](assertions.md), including matchers and
+  literal placeholder results. Empty text and JSON `null` are present values.
+  Presence checks validate the representation. Collections are unsupported.
+- **Time**. Zero TTL requires a persistent string. For a positive whole number
+  of milliseconds, confirm absence immediately before creation or supply a
+  Redis `TIME` sample in `Record.BeforeCreate` before submitting an automatic
+  job. The first successful presence or match requires a future deadline in
+  `[before + TTL, now + TTL]`, inclusive. A later absence can narrow the
+  initial window. Each later successful read of that record and key in the
+  scenario must have exactly the original absolute expiry. Remaining time
+  decreases naturally. Failed checks never establish or replace a deadline.
+
+Each check uses one connection and one second or the earlier caller deadline.
+Inside `MULTI` / `EXEC`, read `GETRANGE key 0 MaxBytes`, `PEXPIRETIME` and
+`TIME`. The inclusive end detects one excess byte. The default limit is
+64 KiB, the maximum 1 MiB. Only an empty range with expiry −2 and a valid
+clock proves absence at that instant. There are no retries, scans or writes.
+
+For `unavailable`, check the primary, scope, permissions and complete reply.
+For `clockReversed`, Redis time precedes the reference sample or a previous
+successful read. Check that both use the same primary and that the host
+clock is stable. Even a 1 ms reversal invalidates the observation.
+For `wrongType`, `tooLarge`, `invalidText` or `invalidJSON`, check the stored
+representation and limit. For `mismatch`, inspect the fixture and expected
+inputs. For `invalidTTL`, check the clock samples and units. A
+`changedExpiry` after a GET suggests the deadline moved. Compare the
+[portable cases](../../spec/redis-records.json) without logging keys or values.
+
 <a id="register"></a>
 ## Register the assertion in Go
 
 In the [quickstart module](getting-started.md#consumer), keep `revision` set
-to the same commit or tag as the library. These commands check step matching against P31
+to the same commit or tag as the library. These commands check the registered forms
 without connecting to Redis.
 
 ```sh
@@ -96,13 +173,13 @@ out of features, fixtures and logs.
    the Redis value and expiry over a second connection and inspects both
    WireMock journals for one customer lookup and one bank `POST /authorizations`
    with the original input and first trace. The
-   [service tests](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/internal/payments/redis_replay_test.go)
+   [service tests](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/internal/payments/redis_replay_test.go)
    count write attempts because an unchanged entry can hide a rejected second write.
 
 <a id="record"></a>
 ## Understand the temporary entry
 
-The [Playground fixture](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/docs/en/redis.md#configuration)
+The [Playground fixture](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/docs/en/redis.md#configuration)
 requires Redis 7 or newer. The service uses memory by default and rejects
 enabling Redis and PostgreSQL together.
 
@@ -126,7 +203,7 @@ read must then find the entry. Edits, refunds and deletes leave it unchanged.
 <a id="lifecycle"></a>
 ## Preserve the payment guarantee
 
-The [Playground reservation](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/docs/en/index.md#lifecycle)
+The [Playground reservation](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/docs/en/index.md#lifecycle)
 in memory decides whether the bank may be called. Redis exposes the
 original ID for a limited time. Expiry or loss of the entry never releases
 the reservation. On the same instance an identical replay still returns

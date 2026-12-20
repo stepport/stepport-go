@@ -43,11 +43,12 @@ fresh stacks passed without changes. The cause remains undetermined.
 
 The [independent Playground checks](https://github.com/stepport/stepport-playground/issues/50)
 verified the same service revision, including rejection of missing retries
-and switched correlations. Only documentation and standalone checks differ
-from the [regular pin](../../scripts/run_payment.py) `32356f1`.
+and switched correlations. Only documentation and standalone checks differed
+from the regular pin at that time (`32356f1`).
 The [Go workflow on DX 04](https://github.com/stepport/stepport-go/actions/runs/50634952388)
-also exercised that regular pin. Run these suites separately on that pin.
-P30 (PostgreSQL) and P31 (Redis) are outside the HTTP comparison.
+also exercised that revision. Run these suites separately on the
+[current pin](../../scripts/run_payment.py), which includes report caching.
+PostgreSQL and Redis scenarios are outside the HTTP comparison.
 
 ```sh
 python3 -B scripts/run_payment.py

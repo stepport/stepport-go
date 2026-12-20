@@ -1,4 +1,4 @@
-// Package redis checks a temporary payment ID and its absolute expiry on a Redis primary.
+// Package redis checks scoped string records and their expiry on a Redis primary.
 package redis
 
 import (
@@ -57,12 +57,15 @@ type record struct {
 	expiry int64
 }
 
+func validAddress(addr string) bool {
+	host, port, err := net.SplitHostPort(addr)
+	number, portErr := strconv.ParseUint(port, 10, 16)
+	return err == nil && portErr == nil && number != 0 && (hostname.MatchString(host) || net.ParseIP(host) != nil)
+}
+
 func (e extension) Register(r *stepport.Registry) error {
 	cfg := e.cfg
-	host, port, err := net.SplitHostPort(cfg.Addr)
-	number, portErr := strconv.ParseUint(port, 10, 16)
-	if err != nil || portErr != nil || number == 0 || (!hostname.MatchString(host) && net.ParseIP(host) == nil) ||
-		cfg.Password == "" || !identifier.MatchString(cfg.Name) || !validUUID(cfg.RunID) || cfg.BeforeCreate.UnixMilli() <= 0 {
+	if !validAddress(cfg.Addr) || cfg.Password == "" || !identifier.MatchString(cfg.Name) || !validUUID(cfg.RunID) || cfg.BeforeCreate.UnixMilli() <= 0 {
 		return errors.New("invalid Redis reader configuration")
 	}
 	r.Before(func(ctx context.Context) (context.Context, error) {

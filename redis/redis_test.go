@@ -47,8 +47,13 @@ func TestRegistration(t *testing.T) {
 
 func runFeature(t *testing.T, open connect, feature string) (int, error) {
 	t.Helper()
+	return runExtension(t, extension{config(), open}, feature)
+}
+
+func runExtension(t *testing.T, ext stepport.Extension, feature string) (int, error) {
+	t.Helper()
 	s := stepport.New()
-	s.Use(extension{config(), open})
+	s.Use(ext)
 	var failure error
 	runner := godog.TestSuite{
 		ScenarioInitializer: func(sc *godog.ScenarioContext) {

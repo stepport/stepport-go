@@ -45,10 +45,11 @@ permanece indeterminada.
 As [verificações independentes do Playground](https://github.com/stepport/stepport-playground/issues/50)
 validaram a mesma revisão do serviço e rejeitaram históricos com tentativas
 ausentes ou correlações trocadas. Apenas a documentação e as verificações
-independentes diferem da [revisão habitual](../../scripts/run_payment.py) `32356f1`.
+independentes diferiam da revisão habitual na época (`32356f1`).
 O [workflow Go da DX 04](https://github.com/stepport/stepport-go/actions/runs/50634952388)
-também verificou essa revisão habitual. Execute as suítes a seguir separadamente
-nessa revisão. P30 (PostgreSQL) e P31 (Redis) ficam fora da comparação HTTP.
+também verificou essa revisão. Execute as suítes a seguir separadamente na
+[revisão atual](../../scripts/run_payment.py), que inclui o cache de relatórios.
+Os cenários de PostgreSQL e Redis ficam fora da comparação HTTP.
 
 ```sh
 python3 -B scripts/run_payment.py

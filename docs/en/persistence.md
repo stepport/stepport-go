@@ -2,10 +2,10 @@
 # Review the persistence contract
 
 A successful payment can still leave two creation rows or renew a key
-that should expire. Use [P30](postgresql.md#replay) and [P31](redis.md#replay)
-today. The report cache, mixed history, storage waits and captures below
-are **proposals** for [cycle 1](https://github.com/stepport/stepport-go/issues/129).
-They add no executable steps, configuration keys or public Go API.
+that should expire. Use [P30](postgresql.md#replay), [P31](redis.md#replay)
+and the [report cache in P78–P81](redis.md#records) in this checkout.
+Mixed histories, storage waits and captures remain **proposals** for
+[cycle 1](https://github.com/stepport/stepport-go/issues/129).
 
 <a id="compatibility"></a>
 ## Keep existing suites working
@@ -28,7 +28,7 @@ earlier caller deadline. Discard partial data on cancellation or failure.
 Keep the [PostgreSQL close deadline](postgresql.md#verification) separate.
 
 <a id="registration"></a>
-## Propose a reusable registration
+## Register named checks
 
 Register each optional extension once per Go suite. A single registration
 owns several distinct, case-sensitive names. Validate definitions offline.
@@ -48,7 +48,7 @@ different meanings. Reject malformed JSON and wrong types. Compare exact
 numbers without converting them to floating point.
 
 <a id="examples"></a>
-## Compare the proposed service examples
+## Compare the service examples
 
 Coordinate these observations with the [independent Playground checks](https://github.com/stepport/stepport-playground/issues/55).
 The application owns all mutations. Determine expected content from the
@@ -62,7 +62,7 @@ inputs and the original HTTP identities, independently of the reader.
 | Submit 1250 BRL cents with A, then 9999 with B for the same customer | Read one creation, then two distinct IDs. Both return 201. Expect `AUTHORIZED` and `DECLINED`, respectively. | Two approvals or a repeated first row have the correct count and the wrong content. |
 | Repeat A with 1250, then reuse A with 9999 | Expect the original 201 and then 409. Keep exactly the same two rows, two lookups and two bank calls in total. | Filtering by returned IDs or limiting the result can hide another creation. |
 
-For the proposed report profile, register a positive lifetime in whole
+For the report profile, register a positive lifetime in whole
 seconds, for example 120. The worker confirms one atomic write with expiry
 before publishing success. Measure Redis time just before release and in
 the first coherent read of value, expiry and server time. The absolute
@@ -122,5 +122,5 @@ matching expiry marker (−2) and server time in the same reply. An omitted
 value alone proves nothing. History arrays refer to complete rows by label.
 An empty array is a successful empty result. The [offline test](../../persistence_contract_test.go)
 checks the examples with the core comparisons, selector and controlled
-clock. Only the separate [P30](postgresql.md#run) and [P31](redis.md#run)
+clock. Only the separate [PostgreSQL](postgresql.md#run) and [Redis](redis.md#run)
 runners verify the existing readers against live stores.

@@ -17,47 +17,66 @@ const lifetimeMS = 60_000
 type connect func(context.Context) (redis.Conn, error)
 
 func read(ctx context.Context, open connect, key, expected string, before, first int64) (expiry int64, err error) {
+	err = observe(ctx, open, key, 0, func(reply any) error {
+		var comparison error
+		expiry, comparison = compare(reply, expected, before, first)
+		return comparison
+	})
+	return expiry, err
+}
+
+// observe owns one connection and one deadline. Only the original replay
+// reader uses GET. For named strings the inclusive end reads one extra
+// byte, so even an exact match on a truncated prefix cannot succeed.
+func observe(ctx context.Context, open connect, key string, limit int, check func(any) error) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	if ctx.Err() != nil {
-		return 0, failure(ctx, ctx.Err())
+		return failure(ctx, ctx.Err())
 	}
 	conn, err := open(ctx)
 	if err != nil {
-		return 0, failure(ctx, err)
+		return failure(ctx, err)
 	}
 	defer func() {
 		// Redigo closes on transport failures and returns the original
 		// failure from Close. Only report a separate cleanup failure once.
 		closed := conn.Err() != nil
-		if conn.Close() != nil && !closed {
+		closeErr := conn.Close()
+		if err == nil && ctx.Err() != nil {
+			err = failure(ctx, ctx.Err())
+		}
+		if closeErr != nil && !closed {
 			err = errors.Join(err, errors.New("connection cleanup failed"))
 		}
 	}()
 	if ctx.Err() != nil {
-		return 0, failure(ctx, ctx.Err())
+		return failure(ctx, ctx.Err())
 	}
 
 	// Buffer the fixed transaction, then flush and read every response under
 	// the same deadline. Never accept a partial reply or retry a failed read.
 	for _, cmd := range []string{"MULTI", "GET", "PEXPIRETIME", "TIME", "EXEC"} {
 		var args []any
-		if cmd == "GET" || cmd == "PEXPIRETIME" {
+		switch {
+		case cmd == "GET" && limit > 0:
+			cmd, args = "GETRANGE", []any{key, 0, limit}
+		case cmd == "GET" || cmd == "PEXPIRETIME":
 			args = []any{key}
 		}
 		if err := conn.Send(cmd, args...); err != nil {
-			return 0, failure(ctx, err)
+			return failure(ctx, err)
 		}
 	}
 	replies, err := redis.Values(redis.DoContext(conn, ctx, ""))
 	if err != nil || ctx.Err() != nil {
-		return 0, failure(ctx, err)
+		return failure(ctx, err)
 	}
 	if len(replies) != 5 || replies[0] != "OK" || replies[1] != "QUEUED" ||
 		replies[2] != "QUEUED" || replies[3] != "QUEUED" {
-		return 0, errors.New("unavailable")
+		return errors.New("unavailable")
 	}
-	return compare(replies[4], expected, before, first)
+	return check(replies[4])
 }
 
 func failure(ctx context.Context, err error) error {

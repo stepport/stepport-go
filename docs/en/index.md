@@ -43,7 +43,8 @@ Use the [optional PostgreSQL extension](postgresql.md) in a Go suite to
 verify that creation and replay leave one payment row.
 Use the [optional Redis extension](redis.md) to verify that replay preserves
 the payment ID and the original expiry.
-Review the [proposed storage contract](persistence.md#overview) and its offline examples.
+Check [report snapshots](redis.md#records) by name and review the
+[storage contract](persistence.md#overview) with its offline examples.
 
 <a id="compatibility"></a>
 ## Check compatibility
@@ -86,7 +87,7 @@ The scenario check parses Gherkin, expands backgrounds and verifies step
 matching. Go tests require every registered example in a success scenario
 and check P25 and P27 locally. Run the [HTTP suite](payments.md#run) for
 P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30 and the
-[Redis suite](redis.md#run) for P31.
+[Redis suite](redis.md#run) for P31 and P78–P81.
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning
 before submitting a pull request.

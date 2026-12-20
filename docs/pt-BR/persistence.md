@@ -2,11 +2,10 @@
 # Revise o contrato de persistência
 
 Mesmo um pagamento bem-sucedido pode deixar duas linhas de criação ou renovar
-uma chave que deveria expirar. Use hoje [P30](postgresql.md#replay) e
-[P31](redis.md#replay). O cache de relatórios, o histórico com decisões
-distintas, as esperas e as capturas de dados persistidos abaixo são
+uma chave que deveria expirar. Neste checkout, use [P30](postgresql.md#replay),
+[P31](redis.md#replay) e o [cache de relatórios em P78–P81](redis.md#records).
+O histórico com decisões distintas, as esperas e as capturas de dados persistidos continuam como
 **propostas** do [ciclo 1](https://github.com/stepport/stepport-go/issues/129).
-Elas não acrescentam steps executáveis, chaves de configuração nem API Go pública.
 
 <a id="compatibility"></a>
 ## Preserve as suítes existentes
@@ -31,7 +30,7 @@ parciais em caso de falha ou cancelamento. Mantenha separado o
 [prazo para fechar a conexão do PostgreSQL](postgresql.md#verification).
 
 <a id="registration"></a>
-## Proposta de registro reutilizável
+## Registre verificações por nome
 
 Registre cada extensão opcional uma vez por suíte Go. Um registro pode
 conter vários nomes distintos, sensíveis a maiúsculas e minúsculas. Valide
@@ -52,7 +51,7 @@ null em JSON, NULL em SQL e campo ausente. Rejeite JSON malformado e tipos
 incorretos. Compare números exatos sem convertê-los para ponto flutuante.
 
 <a id="examples"></a>
-## Compare os exemplos propostos para o serviço
+## Compare os exemplos do serviço
 
 Coordene estas observações com as [verificações independentes do Playground](https://github.com/stepport/stepport-playground/issues/55).
 A aplicação realiza todas as alterações. Determine o conteúdo esperado a
@@ -67,7 +66,7 @@ do leitor.
 | Envie 1250 centavos em BRL com A e depois 9999 com B para o mesmo cliente | Confira uma criação e depois dois IDs distintos. Ambas retornam 201. Espere `AUTHORIZED` e `DECLINED`, respectivamente. | Duas autorizações ou a primeira linha repetida teriam a contagem certa e o conteúdo errado. |
 | Repita A com 1250 e depois reutilize A com 9999 | Espere o 201 original e depois 409. Mantenha exatamente as mesmas duas linhas, duas consultas ao cliente e duas chamadas ao banco no total. | Filtrar pelos IDs retornados ou limitar o resultado pode ocultar outra criação. |
 
-Para o perfil de relatórios proposto, registre uma validade positiva em
+Para o perfil de relatórios, registre uma validade positiva em
 segundos inteiros, por exemplo 120. A tarefa confirma uma gravação atômica
 com expiração antes de publicar o sucesso. Meça a hora do Redis logo antes
 da liberação e na primeira leitura coerente de valor, expiração e hora do
@@ -134,5 +133,5 @@ Os arrays de histórico indicam linhas completas por rótulo.
 Um array vazio representa uma consulta bem-sucedida sem linhas.
 O [teste offline](../../persistence_contract_test.go) verifica os exemplos
 com as comparações do core, o seletor e um relógio controlado. Apenas os
-executores separados de [P30](postgresql.md#run) e [P31](redis.md#run)
+executores separados de [PostgreSQL](postgresql.md#run) e [Redis](redis.md#run)
 verificam os leitores atuais com bancos de dados em execução.

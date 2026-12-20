@@ -97,4 +97,7 @@ jobs:
           go-version: '1.26.x'
           check-latest: true
       - run: python3 -B -m unittest discover -s scripts -p 'test_run_redis.py'
-      - run: python3 -B scripts/run_redis.py
+      - name: Verify both Redis profiles twice on fresh stacks
+        run: |
+          python3 -B scripts/run_redis.py
+          python3 -B scripts/run_redis.py
