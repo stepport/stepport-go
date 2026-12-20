@@ -37,7 +37,8 @@ type config struct {
 }
 
 type client struct {
-	cfg config
+	fixtures string
+	cfg      config
 }
 
 type stateKey struct{}
@@ -45,8 +46,10 @@ type stateKey struct{}
 type state struct {
 	pending requestOptions
 	history
-	last    response
-	attempt *attempt
+	last     response
+	attempt  *attempt
+	streams  map[string]*responseStream
+	download *download
 }
 
 type response struct {
@@ -65,7 +68,7 @@ func (extension) Register(r *stepport.Registry) error {
 	if err := cfg.validate(); err != nil {
 		return err
 	}
-	c := client{cfg: cfg}
+	c := client{cfg: cfg, fixtures: r.Fixtures()}
 	r.Before(func(ctx context.Context) (context.Context, error) {
 		return context.WithValue(ctx, stateKey{}, &state{}), nil
 	})
@@ -102,6 +105,9 @@ func (extension) Register(r *stepport.Registry) error {
 		Usage: "Check total time through reading the selected response.", Example: `the HTTP response time should be within "5s"`,
 	}, checkElapsed)
 	c.registerAttempts(r)
+	c.registerStreams(r)
+	c.registerDownloads(r)
+	c.registerForms(r)
 	registerMeasurements(r)
 	r.Step(stepport.Step{
 		ID: "httpclient.header", Pattern: "the HTTP response header {string} should equal {string}",
@@ -305,6 +311,10 @@ func checkValue(ctx context.Context, args stepport.Arguments, kind string, value
 	if ctx.Value(stateKey{}).(*state).last.status == 0 {
 		return errors.New("no HTTP response in this scenario")
 	}
+	return checkHeaderValue(ctx, args, kind, values)
+}
+
+func checkHeaderValue(ctx context.Context, args stepport.Arguments, kind string, values []string) error {
 	if len(values) != 1 {
 		return fmt.Errorf("HTTP response %s %q: expected one value, got %d", kind, args.Values[0], len(values))
 	}

@@ -84,6 +84,15 @@ func snippetBody(step stepport.Step) ([]string, error) {
 	}
 	const header = "  | name | value |"
 	switch step.ID {
+	case "httpclient.openStream":
+		return append(body, header, row("format", "sse"), row("total", "5s"), row("first", "2s"), row("idle", "3s"), row("bytes", "2048"), row("recordBytes", "256"), row("records", "3")), nil
+	case "httpclient.form":
+		return append(body, header, row("tag", "café + 10%"), row("tag", "a&b=c")), nil
+	case "httpclient.multipart":
+		part := func(name, media, value, file string) string {
+			return "  | " + slot(name) + " | " + slot(media) + " | " + slot(value) + " | " + slot(file) + " |"
+		}
+		return append(body, "  | name | type | value | file |", part("note", "text/plain", "first", ""), part("note", "text/plain", "café", ""), part("file", "application/octet-stream", "", "uploads/sample.bin"), part("file", "application/octet-stream", "", "uploads/empty.bin")), nil
 	case "httpclient.headers":
 		return append(body, header, row("X-Channel", "mobile")), nil
 	case "httpclient.cookies":

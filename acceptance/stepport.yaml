@@ -1,6 +1,7 @@
 fixtures: fixtures
 assertions:
   fixtures:
+    requests/form.yaml: {allowExtraFields: true}
     requests/bank-probe.yaml: {allowExtraFields: true}
     requests/customer-lookup.yaml: {allowExtraFields: true}
 httpclient:

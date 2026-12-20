@@ -1,0 +1,3 @@
+method: POST
+path: "/form/${customerId}"
+body: "tag=caf%C3%A9+%2B+10%25&tag=a%26b%3Dc"

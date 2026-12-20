@@ -55,6 +55,8 @@ JSON and YAML body files produce JSON. XML and text keep their own formats.
 An explicit Content-Type overrides the default. Use `delay: 250ms` for a
 delay in whole milliseconds. For a connection failure, use
 `fault: connectionReset` or `fault: emptyResponse` with only an optional delay.
+Inspect [multipart parts](http-forms.md#capture) by attempt to compare
+repeated files and fields independently of the MIME boundary.
 Use [dribble](http-resilience.md#dribble) for bounded delivery in parts.
 
 To supply just the response in a JSON or YAML Doc String, configure only the

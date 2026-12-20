@@ -113,6 +113,7 @@ func TestAttemptSteps(t *testing.T) {
 		{"upper bound", two + "request body should be at most 4 bytes", captured, "at most 4 bytes, got 5 bytes"},
 		{"size overflow", one + "request body should be 9223372036854775808 bytes", captured, "nonnegative"},
 		{"missing capture", one + "request body should be 0 bytes", reversed, "bytes unavailable"},
+		{"text cannot prove multipart bytes", one + `multipart parts should match "lookup.yaml"`, reversed, "bytes unavailable"},
 		{"in-flight service", one + `service time should be at least "1ms"`, fullJournal(pending), "timing unavailable"},
 		{"interrupted service", one + `service time should be at most "3ms"`, fullJournal(fault), "timing unavailable"},
 		{"service time", one + `service time should be at least "2ms"`, reversed, ""},

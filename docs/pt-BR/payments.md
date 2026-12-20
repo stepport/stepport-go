@@ -9,7 +9,7 @@ A [resposta](../../acceptance/fixtures/responses/payment-created.json)
 verifica cliente, valor e decisão e aceita um UUID gerado.
 A última asserção conta as chamadas ao banco independentemente da resposta.
 O [teste de integração P30](postgresql.md#run) combina P01 e P08 para detectar
-linhas duplicadas no PostgreSQL. P01–P29 e P32–P48 dispensam banco de dados.
+linhas duplicadas no PostgreSQL. P01–P29 e P32–P62 dispensam banco de dados.
 O [teste de integração P31](redis.md#run) verifica o ID do pagamento e o
 instante de expiração no Redis após cada requisição. Os
 [exemplos offline](redis.md#verification) dispensam um servidor Redis.
@@ -19,7 +19,7 @@ instante de expiração no Redis após cada requisição. Os
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/de2c1cb077ee5003a60b4820e36baf698fe439ac),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Para P14, P15, P39 e P42, adiciona uma terceira instância
 e recria o Playground com notificações ativadas. Usa portas locais temporárias
@@ -76,7 +76,7 @@ go test -count=1 -race -v -tags=acceptance -skip '^TestNotifications$' ./accepta
 ```
 
 O [teste](../../acceptance/authorization_test.go) executa P01 duas vezes e cobre
-P02–P13, P16–P24, P26, P28, P32–P38, P40–P41 e P44–P48. Requisições GET independentes verificam
+P02–P13, P16–P24, P26, P28, P32–P38, P40–P41, P44–P48 e P60. Requisições GET independentes verificam
 decisões persistidas, atualizações, estornos, exclusões e ausência de duplicatas.
 Os registros dos dois mocks permitem conferir cliente, valor, ID de correlação
 e contagem de chamadas. Cenários de transporte devem manter ambos os registros
@@ -126,7 +126,7 @@ Consulte o [guia de mocks](http-mock.md) para roteamento, inspeção e isolament
 ## Verifique as notificações
 
 Para serviços externos, termine primeiro a execução acima. Inicie o Playground
-com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/de2c1cb077ee5003a60b4820e36baf698fe439ac/docs/pt-BR/index.md#notifications).
+com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/pt-BR/index.md#notifications).
 Mantenha as demais variáveis de ambiente e atualize as portas que mudaram.
 Execute apenas os [testes de notificação](../../acceptance/notifications_test.go)
 com [notifications.yaml](../../acceptance/notifications.yaml).
@@ -171,6 +171,10 @@ de mocks isolados. Ative o envio de notificações só em P14, P15, P39 e P42.
 | [Recibos](../../acceptance/features/transport.feature) | P33 contar bytes em respostas nomeadas e vazias, P34 distinguir atrasos nos headers e no corpo, P35 verificar uma resposta em duas partes | [Perfis de entrega](https://github.com/stepport/stepport-playground/issues/29) |
 | [Resiliência de transporte](http-resilience.md) | P36–P39 repetição e estorno, P40–P43 falhas e respostas em partes do banco, P44–P48 falhas de transporte e recuperação | [Recibos interrompidos](https://github.com/stepport/stepport-playground/issues/30) |
 | [Limites de tamanho](http-boundaries.md) | Nove casos de JSON e XML gerados com 64 KiB, um byte acima e um abaixo | Ambiente básico com verificação independente dos bytes |
+| [Eventos ao vivo](http-streams.md#sse) | P49–P50 leem o estado pendente antes da liberação e retomam uma vez sem outra autorização | [Progresso por escopo](https://github.com/stepport/stepport-playground/issues/31) |
+| [Exportações](http-streams.md#ndjson) | P51–P54 verificam ordem dos registros, cancelamento, CSV e resultado vazio | [Exportações com liberação controlada](https://github.com/stepport/stepport-playground/issues/32) |
+| [Recibos binários](http-downloads.md) | P55–P59 verificam intervalos, tamanhos e resumos com gzip, cancelamento e recuperação | [Variantes do recibo](https://github.com/stepport/stepport-playground/issues/33) |
+| [Formulários](http-forms.md) | P60 compara os metadados do upload. P61–P62 verificam os corpos brutos de formulários multipart e codificados para URL em chamadas diretas ao mock do banco | [Anexos de pagamentos](https://github.com/stepport/stepport-playground/issues/34) |
 | [Diagnósticos](../../acceptance/features/diagnostics.feature) | P25 falhar antes do envio, P26 localizar divergência, P27 ocultar token | P25 e P27 usam um servidor local. P26 usa a [criação de pagamento](https://github.com/stepport/stepport-playground/issues/4). |
 | [Mocks](../../acceptance/features/mocks.feature) | P29 selecionar uma entre duas requisições e extrair o canal e o valor | Chamadas diretas ao WireMock do banco |
 | [PostgreSQL](../../acceptance/postgresql/features/payment.feature) | P30 autorizar e repetir com uma única linha gravada e uma chamada ao banco | [Registro de criação opcional](https://github.com/stepport/stepport-playground/issues/21) |

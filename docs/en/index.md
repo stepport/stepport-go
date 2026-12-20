@@ -26,6 +26,8 @@ See the [grammar](design.md) and [notification examples](http-mock.md#waiting)
 for asynchronous checks.
 Measure [body sizes, delivery times and retry spacing](http-measurements.md).
 Test [transport failures and replay](http-resilience.md) and [64 KiB limits](http-boundaries.md).
+Read [live streams](http-streams.md), verify [binary downloads](http-downloads.md)
+and inspect [forms and uploads](http-forms.md).
 Use the [optional PostgreSQL extension](postgresql.md) in a Go suite to
 verify that creation and replay leave one payment row.
 Use the [optional Redis extension](redis.md) to verify that replay preserves
@@ -61,7 +63,7 @@ python3 scripts/check_docs.py --base origin/main
 The scenario check parses Gherkin, expands backgrounds and verifies step
 matching. Go tests require every registered example in a success scenario
 and check P25 and P27 locally. Run the [HTTP suite](payments.md#run) for
-P01–P29 and P32–P48, the [PostgreSQL suite](postgresql.md#run) for P30 and the
+P01–P29 and P32–P62, the [PostgreSQL suite](postgresql.md#run) for P30 and the
 [Redis suite](redis.md#run) for P31.
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning

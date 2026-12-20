@@ -25,33 +25,43 @@ func Load(root, name string, lookup Lookup) (string, any, error) {
 	return format, v, nil
 }
 
-func read(root, name string) (string, []byte, error) {
+// Open confines a streaming read to a regular file in the fixture tree.
+// The caller owns the file and must bound reads and close it.
+func Open(root, name string) (*os.File, error) {
 	if root == "" {
-		return "", nil, errors.New("configure a fixtures directory before using files")
+		return nil, errors.New("configure a fixtures directory before using files")
 	}
 	if !filepath.IsLocal(name) || strings.Contains(name, `\`) || strings.Contains(name, ":") {
-		return "", nil, fmt.Errorf("fixture %q must be relative to the fixture directory", name)
+		return nil, fmt.Errorf("fixture %q must be relative to the fixture directory", name)
 	}
 	for dir := range strings.SplitSeq(name, "/") {
 		if dir == ".." {
-			return "", nil, fmt.Errorf("fixture %q contains a parent path", name)
+			return nil, fmt.Errorf("fixture %q contains a parent path", name)
 		}
 	}
 	tree, err := os.OpenRoot(root)
 	if err != nil {
-		return "", nil, fmt.Errorf("open fixture %q: %w", name, err)
+		return nil, fmt.Errorf("open fixture %q: %w", name, err)
 	}
 	defer func() { _ = tree.Close() }()
 	info, err := tree.Stat(name)
 	if err != nil {
-		return "", nil, fmt.Errorf("open fixture %q: %w", name, err)
+		return nil, fmt.Errorf("open fixture %q: %w", name, err)
 	}
 	if !info.Mode().IsRegular() {
-		return "", nil, fmt.Errorf("fixture %q must be a regular file", name)
+		return nil, fmt.Errorf("fixture %q must be a regular file", name)
 	}
 	file, err := tree.Open(name)
 	if err != nil {
-		return "", nil, fmt.Errorf("open fixture %q: %w", name, err)
+		return nil, fmt.Errorf("open fixture %q: %w", name, err)
+	}
+	return file, nil
+}
+
+func read(root, name string) (string, []byte, error) {
+	file, err := Open(root, name)
+	if err != nil {
+		return "", nil, err
 	}
 	defer func() { _ = file.Close() }()
 	data, err := io.ReadAll(io.LimitReader(file, maxSize+1))

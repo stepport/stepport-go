@@ -26,6 +26,8 @@ para comparar respostas e salvar campos. Consulte a [gramática](design.md) e
 os [exemplos de notificações](http-mock.md#waiting) para verificações assíncronas.
 Meça [bytes, tempos de entrega e intervalos entre tentativas](http-measurements.md).
 Teste [falhas de transporte e repetição](http-resilience.md) e os [limites de 64 KiB](http-boundaries.md).
+Leia [streams ao vivo](http-streams.md), verifique [downloads binários](http-downloads.md)
+e confira [formulários e uploads](http-forms.md).
 Use a [extensão opcional do PostgreSQL](postgresql.md) em uma suíte Go para
 confirmar que a criação e a repetição deixam uma só linha de pagamento.
 Use a [extensão opcional do Redis](redis.md) para verificar se a repetição
@@ -62,7 +64,7 @@ python3 scripts/check_docs.py --base origin/main
 A verificação dos cenários analisa o Gherkin, expande os passos de preparação
 e verifica a correspondência dos steps. Os testes Go exigem que cada exemplo
 registrado apareça em um cenário de sucesso e verificam P25 e P27 localmente.
-Execute a [suíte HTTP](payments.md#run) para P01–P29 e P32–P48, a
+Execute a [suíte HTTP](payments.md#run) para P01–P29 e P32–P62, a
 [suíte do PostgreSQL](postgresql.md#run) para P30 e a
 [suíte do Redis](redis.md#run) para P31.
 Consulte o [guia de contribuição](../../CONTRIBUTING.md) para executar o

@@ -123,6 +123,8 @@ const (
 	withBody
 	attemptWithTimeout
 	cancelAfterPrefix
+	multipartForm
+	urlForm
 )
 
 func (c client) sendEmpty(ctx context.Context, args stepport.Arguments) error {
@@ -142,29 +144,34 @@ func (c client) execute(ctx context.Context, args stepport.Arguments, mode sendM
 	if err != nil {
 		return err
 	}
-	var body []byte
+	var body io.Reader
 	var mediaType string
-	if mode == withBody {
-		body, mediaType, err = requestBody(sc, args)
+	switch mode {
+	case withBody:
+		data, contentType, err := requestBody(sc, args)
 		if err != nil {
 			return err
 		}
-	} else if args.DocString != nil || args.Table != nil {
-		return errors.New("unexpected argument for a bodyless HTTP request")
+		body, mediaType = bytes.NewReader(data), contentType
+	case multipartForm, urlForm:
+		payload, err := c.formBody(ctx, args, mode)
+		if err != nil {
+			return err
+		}
+		defer payload.close()
+		body, mediaType = payload.body, payload.mediaType
+		// An explicit override would invalidate the generated boundary.
+		// Suppress any configured default before its template is evaluated.
+		if err := options.header("Content-Type", mediaType); err != nil {
+			return errors.New("the form encoder sets Content-Type")
+		}
+	default:
+		if args.DocString != nil || args.Table != nil {
+			return errors.New("unexpected argument for a bodyless HTTP request")
+		}
 	}
-	req, err := http.NewRequestWithContext(ctx, t.method, t.address, bytes.NewReader(body))
-	if err != nil || req.URL.Hostname() == "" || req.URL.User != nil ||
-		(req.URL.Scheme != "http" && req.URL.Scheme != "https") || strings.ContainsAny(t.address, "#\r\n") {
-		return errors.New("invalid HTTP(S) target or method")
-	}
-	if mode == withBody {
-		req.Header.Set("Content-Type", mediaType)
-	}
-	var defaults map[string]string
-	if base, err := url.Parse(c.cfg.BaseURL); err == nil && sameOrigin(base, req.URL) {
-		defaults = c.cfg.Headers
-	}
-	if err := options.apply(sc, req, defaults); err != nil {
+	req, err := c.newRequest(ctx, sc, t, options, body, mediaType)
+	if err != nil {
 		return err
 	}
 	trial, err := t.prepareAttempt(mode, args)
@@ -206,6 +213,25 @@ func (c client) execute(ctx context.Context, args stepport.Arguments, mode sendM
 		s.record(name, t.method, t.endpoint, result)
 	}
 	return nil
+}
+
+func (c client) newRequest(ctx context.Context, sc *stepport.Scenario, t target, options requestOptions, body io.Reader, mediaType string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, t.method, t.address, body)
+	if err != nil || req.URL.Hostname() == "" || req.URL.User != nil ||
+		(req.URL.Scheme != "http" && req.URL.Scheme != "https") || strings.ContainsAny(t.address, "#\r\n") {
+		return nil, errors.New("invalid HTTP(S) target or method")
+	}
+	if mediaType != "" {
+		req.Header.Set("Content-Type", mediaType)
+	}
+	var defaults map[string]string
+	if base, err := url.Parse(c.cfg.BaseURL); err == nil && sameOrigin(base, req.URL) {
+		defaults = c.cfg.Headers
+	}
+	if err := options.apply(sc, req, defaults); err != nil {
+		return nil, err
+	}
+	return req, nil
 }
 
 func exchange(client *http.Client, req *http.Request, label string, trial *attempt) (response, error) {

@@ -1,0 +1,28 @@
+{
+  "parts": [
+    {
+      "name": "note",
+      "size": 5,
+      "sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e",
+      "type": "text/plain"
+    },
+    {
+      "name": "note",
+      "size": 5,
+      "sha256": "850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e",
+      "type": "text/plain"
+    },
+    {
+      "name": "file",
+      "size": 10,
+      "sha256": "5f2f6c17a3d66f8685df3896431f6f29661467e8c27d4bd85c8c58ce6ff5ad99",
+      "type": "application/octet-stream"
+    },
+    {
+      "name": "file",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "type": "application/octet-stream"
+    }
+  ]
+}
