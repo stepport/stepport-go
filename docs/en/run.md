@@ -38,7 +38,7 @@ Keep sensitive data out of file names and configuration keys.
 <a id="payment"></a>
 ## Authorise a payment
 
-Start a fresh [Playground stack](https://github.com/stepport/stepport-playground/blob/ead77bfecbd926bf6bfc29add453f4da9bbb95a8/docs/en/index.md#run)
+Start a fresh [Playground stack](https://github.com/stepport/stepport-playground/blob/de2c1cb077ee5003a60b4820e36baf698fe439ac/docs/en/index.md#run)
 in another terminal with the default ports, synthetic token and notifications
 disabled. Keep it running. From the StepPort Go root, use the same binary
 and a shell without inherited `STEPPORT_` overrides. These overrides take
