@@ -1,17 +1,17 @@
 <a id="overview"></a>
-# Verifique a repetição de um pagamento no Redis
+# Verifique a repetição de pagamentos e os registros de relatórios no Redis
 
 O [P31](../../acceptance/redis/features/payment.feature) envia o mesmo
 pagamento duas vezes com a mesma chave de idempotência. As duas respostas
 devem identificar o pagamento original. O registro no Redis deve manter o
 instante de expiração original e o banco deve receber uma única requisição.
 
-A [extensão Go somente para leitura](../../redis) funciona com a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+O step do P31 na [extensão Go somente para leitura](../../redis) funciona com a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
 e a [v0.6.0](release-notes.md). A CLI, a [suíte HTTP](payments.md#run)
 e a [suíte do PostgreSQL](postgresql.md#run) funcionam sem Redis.
 
 <a id="run"></a>
-## Execute o P31 isoladamente
+## Execute os perfis isolados do Redis
 
 Use Go 1.26, Python 3.12, Git e Docker Compose v2 com `--wait`. Execute o
 comando abaixo na raiz do repositório. Para obter a mesma revisão de um
@@ -22,9 +22,9 @@ python3 -B scripts/run_redis.py
 ```
 
 O [executor](../../scripts/run_redis.py) verifica uma cópia limpa do
-[Playground 32356f1](https://github.com/stepport/stepport-playground/tree/32356f1fb97abb5fa043a48d43616f5cdcfe7830)
+[Playground f12d9f4](https://github.com/stepport/stepport-playground/tree/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b)
 e compila o serviço localmente. Ele inicia duas instâncias do WireMock e um
-[primário Redis 7.4.12](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/redis/Dockerfile)
+[primário Redis 7.4.12](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/redis/Dockerfile)
 dedicado com imagem fixada pelo digest. Cada execução usa credenciais novas
 e portas locais temporárias.
 
@@ -36,12 +36,91 @@ O teste prepara os dados com uma conta separada e confere se um registro
 alheio ao cenário permanece intacto após a limpeza. O executor remove seu
 projeto mesmo em caso de falha ou inicialização parcial.
 
+Em seguida, o executor inicia outro projeto para `TestRedisReports`.
+P78–P81 verificam a contagem de dois pagamentos, a liberação após um terceiro,
+uma tarefa com falha e GETs repetidos. Uma conexão independente verifica o
+valor e a expiração absoluta. Cinco controles trocam o ID, alteram a contagem,
+estendem o prazo em 1 ms, usam uma lista e negam a leitura. Repita o comando
+para uma nova execução. As duas suítes exigem cada teste previsto exatamente uma vez.
+
+<a id="records"></a>
+## Verifique um registro pelo nome
+
+Use este checkout para os [cenários de relatórios](../../acceptance/redis/features/reports.feature)
+e `NewRecords`. A versão v0.6.0 oferece apenas o P31. Para um relatório
+retido, registre uma única vez o leitor restrito com o mesmo ID de execução
+do [serviço](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/docs/pt-BR/persistence.md#reports).
+Use dados sintéticos e uma rede isolada. O leitor usa TCP sem TLS.
+
+```go
+suite.Use(redis.NewRecords(redis.Reader{
+    Addr: addr, Username: "report_reader", Password: readerPassword,
+    MaxBytes: 4096,
+}, redis.Record{
+    Name: "reportResult", Prefix: "playground:" + runID + ":reports:",
+    Bindings: []string{"reportId"}, Format: redis.JSON, TTL: 120 * time.Second,
+}))
+```
+
+Passe outros argumentos `redis.Record` para registrar mais nomes. Para incluir
+o P31 na mesma suíte, forneça em `Reader.Replay` um ponteiro para a
+`redis.Config` original. O [teste de estoque](../../redis/consumer_test.go)
+usa outro leitor, uma chave personalizada e duas strings persistentes.
+
+Salve o ID opaco da resposta 202 em `reportId`. Escolha a asserção adequada
+para cada momento. Use a primeira linha logo antes de liberar o relatório
+retido. Use as outras duas após confirmar a conclusão por HTTP. A comparação
+com a fixture já verifica a presença.
+
+```gherkin
+And the Redis record "reportResult" for "reportId" should be absent
+And the Redis record "reportResult" for "reportId" should be present
+And the Redis record "reportResult" for "reportId" should match "redis/report.json"
+```
+
+- **Chave**. O prefixo contém um ou mais segmentos terminados em dois-pontos,
+  com até 256 bytes no total. Nomes de registros e de variáveis permitidas
+  são identificadores sensíveis a maiúsculas. Use uma string de 1 a 128 letras
+  ASCII, dígitos, pontos, sublinhados ou hífens. Por padrão, o leitor anexa
+  esse valor ao prefixo. Uma função pura `Key` pode retornar a chave completa
+  com o mesmo prefixo e um único sufixo nesse formato. Nomes desconhecidos,
+  vínculos inválidos e chaves fora do escopo falham antes da conexão.
+- **Conteúdo**. Use `redis.Text` com uma fixture UTF-8 `.txt` ou `.text` para
+  igualdade exata, inclusive espaços. Use `redis.JSON` com uma fixture JSON
+  ou YAML para [comparação estrutural](assertions.md), incluindo matchers e
+  resultados literais de placeholders. Texto vazio e `null` em JSON são
+  valores presentes. A verificação de presença valida a representação.
+  Coleções Redis não têm suporte.
+- **Tempo**. TTL zero exige uma string persistente. Para um número positivo
+  de milissegundos inteiros, confirme a ausência logo antes da criação ou
+  forneça em `Record.BeforeCreate` uma amostra de `TIME` do Redis anterior
+  ao envio automático. A primeira verificação bem-sucedida de presença ou
+  conteúdo exige uma expiração futura no intervalo fechado
+  `[before + TTL, now + TTL]`. Uma nova ausência pode estreitar a janela
+  inicial. Cada leitura posterior desse registro e dessa chave no cenário
+  deve manter a mesma expiração absoluta. O tempo restante diminui naturalmente.
+  Verificações malsucedidas nunca definem nem substituem o prazo.
+
+Cada verificação usa uma conexão e tem um segundo ou o prazo menor do chamador.
+Dentro de `MULTI` / `EXEC`, leia `GETRANGE key 0 MaxBytes`, `PEXPIRETIME` e
+`TIME`. O fim inclusivo detecta um byte excedente. O limite padrão é de
+64 KiB e o máximo é de 1 MiB. Só um intervalo vazio com expiração −2 e
+relógio válido comprova a ausência naquele instante. Não há novas tentativas,
+varreduras nem gravações.
+
+Em caso de `unavailable`, verifique o primário, o escopo, as permissões e a
+resposta completa. Para `wrongType`, `tooLarge`, `invalidText` ou `invalidJSON`,
+confira a representação e o limite. Para `mismatch`, revise a fixture e as
+entradas esperadas. Para `invalidTTL`, confira as amostras de tempo e as
+unidades. Um `changedExpiry` após um GET indica mudança do prazo. Consulte
+os [casos portáveis](../../spec/redis-records.json) sem expor chaves ou valores.
+
 <a id="register"></a>
 ## Registre a asserção em Go
 
 No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
 com o mesmo commit ou tag da biblioteca. Os comandos verificam a correspondência dos
-steps do P31 sem conexão com o Redis.
+steps registrados sem conexão com o Redis.
 
 ```sh
 go get "github.com/stepport/stepport-go/redis@$revision"
@@ -103,14 +182,14 @@ credenciais fora de features, fixtures e logs.
    os dois históricos do WireMock para verificar se houve uma única consulta
    ao cliente e um único `POST /authorizations` ao banco com os dados
    originais e o primeiro ID de correlação. Os
-   [testes do serviço](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/internal/payments/redis_replay_test.go)
+   [testes do serviço](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/internal/payments/redis_replay_test.go)
    contam as tentativas de gravação porque um registro inalterado pode ocultar
    uma segunda tentativa rejeitada.
 
 <a id="record"></a>
 ## Entenda o registro temporário
 
-A [fixture do Playground](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/docs/pt-BR/redis.md#configuration)
+A [fixture do Playground](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/docs/pt-BR/redis.md#configuration)
 exige Redis 7 ou posterior. Por padrão, o serviço usa a memória e rejeita
 a ativação simultânea do Redis e do PostgreSQL.
 
@@ -136,7 +215,7 @@ encontrar o registro. Alterações, estornos e exclusões mantêm o registro int
 <a id="lifecycle"></a>
 ## Preserve a garantia de idempotência do pagamento
 
-A [reserva do Playground](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/docs/pt-BR/index.md#lifecycle)
+A [reserva do Playground](https://github.com/stepport/stepport-playground/blob/f12d9f4f491fa23d996a65f67bf8d41ee70eb90b/docs/pt-BR/index.md#lifecycle)
 em memória determina se o serviço pode chamar o banco. O Redis expõe o ID
 original por tempo limitado. A expiração ou perda do registro nunca libera
 a reserva. Na mesma instância, repetir uma requisição idêntica ainda devolve

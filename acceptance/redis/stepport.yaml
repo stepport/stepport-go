@@ -4,6 +4,7 @@ httpclient:
   timeout: 5s
   headers:
     Authorization: "Bearer ${env.PLAYGROUND_TOKEN}"
+    X-Correlation-ID: "${uuid()}"
   endpoints:
     create-payment: {method: POST, path: /payments}
 httpmock:

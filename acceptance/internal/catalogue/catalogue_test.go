@@ -23,9 +23,15 @@ func TestSelectedProviders(t *testing.T) {
 	pg := postgresql.New("postgres://reader:synthetic@localhost/payments", postgresql.Query{
 		Name: "example", SQL: "SELECT 1::bigint AS n", Columns: map[string]postgresql.Type{"n": postgresql.BigInt},
 	})
-	cache := redis.New(redis.Config{
+	replay := redis.Config{
 		Name: "example", Addr: "127.0.0.1:6379", Password: "synthetic",
 		RunID: "22222222-2222-4222-8222-222222222222", BeforeCreate: time.Unix(1700000000, 0),
+	}
+	cache := redis.NewRecords(redis.Reader{
+		Addr: replay.Addr, Username: "report_reader", Password: "synthetic", Replay: &replay,
+	}, redis.Record{
+		Name: "reportResult", Prefix: "playground:" + replay.RunID + ":reports:",
+		Bindings: []string{"reportId"}, Format: redis.JSON, TTL: 120 * time.Second,
 	})
 	for _, selected := range [][]stepport.Extension{nil, {pg}, {cache}, {cache, pg}} {
 		s := stepport.New()

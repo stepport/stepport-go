@@ -43,7 +43,8 @@ Use a [extensão opcional do PostgreSQL](postgresql.md) em uma suíte Go para
 confirmar que a criação e a repetição deixam uma só linha de pagamento.
 Use a [extensão opcional do Redis](redis.md) para verificar se a repetição
 preserva o ID do pagamento e o instante de expiração original.
-Confira a [proposta de contrato de persistência](persistence.md#overview) e seus exemplos offline.
+Verifique [relatórios](redis.md#records) pelo nome do registro e confira o
+[contrato de persistência](persistence.md#overview) com seus exemplos offline.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade
@@ -88,7 +89,7 @@ e verifica a correspondência dos steps. Os testes Go exigem que cada exemplo
 registrado apareça em um cenário de sucesso e verificam P25 e P27 localmente.
 Execute a [suíte HTTP](payments.md#run) para P01–P29 e P32–P77, a
 [suíte do PostgreSQL](postgresql.md#run) para P30 e a
-[suíte do Redis](redis.md#run) para P31.
+[suíte do Redis](redis.md#run) para P31 e P78–P81.
 Consulte o [guia de contribuição](../../CONTRIBUTING.md) para executar o
 lint, a verificação de vulnerabilidades e o fuzzing. Confira se as traduções
 têm o mesmo sentido antes de enviar um pull request.

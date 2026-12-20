@@ -33,12 +33,7 @@ func TestRedisPayment(t *testing.T) {
 		Password: os.Getenv("REDIS_READER_PASSWORD"),
 	}
 	fixturePassword := os.Getenv("REDIS_FIXTURE_PASSWORD")
-	addr, err := netip.ParseAddrPort(cfg.Addr)
-	id, idErr := uuid.Parse(cfg.RunID)
-	if err != nil || addr.Addr().String() != "127.0.0.1" || addr.Port() == 0 || idErr != nil ||
-		id.String() != cfg.RunID || cfg.Password == "" || fixturePassword == "" || cfg.Password == fixturePassword {
-		t.Fatal("run scripts/run_redis.py with an isolated Redis primary and separate roles")
-	}
+	checkCredentials(t, cfg.Addr, cfg.RunID, cfg.Password, fixturePassword)
 
 	// Keep both verification connections independent of the extension. The
 	// fixture account belongs only to the disposable Compose project.
@@ -68,6 +63,16 @@ func TestRedisPayment(t *testing.T) {
 	}
 }
 
+func checkCredentials(t *testing.T, address, runID, readerPassword, fixturePassword string) {
+	t.Helper()
+	addr, err := netip.ParseAddrPort(address)
+	id, idErr := uuid.Parse(runID)
+	if err != nil || addr.Addr().String() != "127.0.0.1" || addr.Port() == 0 || idErr != nil ||
+		id.String() != runID || readerPassword == "" || fixturePassword == "" || readerPassword == fixturePassword {
+		t.Fatal("run scripts/run_redis.py with an isolated Redis primary and separate roles")
+	}
+}
+
 func connect(t *testing.T, addr, user, password string) redigo.Conn {
 	t.Helper()
 	conn, err := redigo.DialContext(t.Context(), "tcp", addr,
@@ -90,7 +95,11 @@ func recordKey(run, key string) string {
 }
 
 func redisTime(ctx context.Context, reader redigo.Conn) (int64, error) {
-	parts, err := redigo.Int64s(redigo.DoContext(reader, ctx, "TIME"))
+	return serverMillis(redigo.DoContext(reader, ctx, "TIME"))
+}
+
+func serverMillis(reply any, err error) (int64, error) {
+	parts, err := redigo.Int64s(reply, err)
 	if err != nil || len(parts) != 2 || parts[0] <= 0 || parts[1] < 0 || parts[1] >= 1_000_000 {
 		return 0, errors.New("cannot sample Redis time")
 	}

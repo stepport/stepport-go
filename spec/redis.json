@@ -4,7 +4,30 @@
     "pattern": "the Redis record {string} for {string} should keep payment {string} and its expiry",
     "example": "the Redis record \"paymentReplay\" for \"key\" should keep payment \"paymentId\" and its expiry"
   },
+  "additionalSteps": [
+    {
+      "id": "redis.absent",
+      "pattern": "the Redis record {string} for {string} should be absent",
+      "example": "the Redis record \"reportResult\" for \"reportId\" should be absent"
+    },
+    {
+      "id": "redis.present",
+      "pattern": "the Redis record {string} for {string} should be present",
+      "example": "the Redis record \"reportResult\" for \"reportId\" should be present"
+    },
+    {
+      "id": "redis.match",
+      "pattern": "the Redis record {string} for {string} should match {string}",
+      "example": "the Redis record \"reportResult\" for \"reportId\" should match \"redis/report.json\""
+    }
+  ],
   "stepCases": [
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should be absent", "expected": "redis.absent"},
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should be present", "expected": "redis.present"},
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should match \"redis/report.json\"", "expected": "redis.match"},
+    {"text": "the Redis record \"reportResult\" for \"\" should be absent", "expected": "undefined"},
+    {"text": "the Redis record \"reportResult\" for reportId should be present", "expected": "undefined"},
+    {"text": "the Redis record \"reportResult\" for \"reportId\" should match \"\"", "expected": "undefined"},
     {"text": "the Redis record \"paymentReplay\" for \"key\" should keep payment \"paymentId\" and its expiry", "expected": "redis.record"},
     {"text": "the Redis record \"\" for \"key\" should keep payment \"paymentId\" and its expiry", "expected": "undefined"},
     {"text": "the Redis record \"paymentReplay\" for key should keep payment \"paymentId\" and its expiry", "expected": "undefined"},
