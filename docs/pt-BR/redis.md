@@ -108,6 +108,9 @@ Dentro de `MULTI` / `EXEC`, leia `GETRANGE key 0 MaxBytes`, `PEXPIRETIME` e
 relógio válido comprova a ausência naquele instante. Não há novas tentativas,
 varreduras nem gravações.
 
+Em caso de `clockReversed`, a hora do Redis é anterior à referência ou a uma
+leitura bem-sucedida. Confira se as amostras usam o mesmo primário e se o
+relógio do host está estável. Mesmo um recuo de 1 ms invalida a observação.
 Em caso de `unavailable`, verifique o primário, o escopo, as permissões e a
 resposta completa. Para `wrongType`, `tooLarge`, `invalidText` ou `invalidJSON`,
 confira a representação e o limite. Para `mismatch`, revise a fixture e as

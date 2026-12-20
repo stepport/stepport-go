@@ -146,6 +146,9 @@ func (c *reportCase) run(t *testing.T, ctx context.Context, cfg redis.Reader, wa
 			t.Fatal("report diagnostics exposed private data")
 		}
 	}
+	if failure != nil && strings.HasSuffix(failure.Error(), "reportResult: clockReversed") {
+		t.Fatal("Redis TIME precedes the reference sample (clockReversed), check the primary clock")
+	}
 	if want == "" {
 		if status != 0 || failure != nil {
 			t.Errorf("report scenario or independent verification failed after %d payments and %d Redis checks", len(c.payments), len(c.observations))
@@ -290,8 +293,11 @@ func (c *reportCase) verifyRecord(ctx context.Context, absent bool) error {
 	}
 	now, err := serverMillis(reply[2], nil)
 	expiry, ok := reply[1].(int64)
-	if err != nil || !ok || now < c.before {
+	if err != nil || !ok {
 		return errors.New("invalid independent report timing")
+	}
+	if now < c.before {
+		return errors.New("reportResult: clockReversed")
 	}
 	if absent {
 		if reply[0] != nil || expiry != -2 {

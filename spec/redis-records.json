@@ -17,7 +17,8 @@
   {"name": "at deadline", "format": "text", "value": "item", "ttlMs": 120000, "beforeMs": 50002, "firstMs": 170000, "nowMs": 170000, "expiresAtMs": 170000, "absent": false, "outcome": "expired"},
   {"name": "extended deadline", "format": "text", "value": "item", "ttlMs": 120000, "beforeMs": 50002, "firstMs": 170000, "nowMs": 60000, "expiresAtMs": 170001, "absent": false, "outcome": "changedExpiry"},
   {"name": "shortened deadline", "format": "text", "value": "item", "ttlMs": 120000, "beforeMs": 50002, "firstMs": 170000, "nowMs": 60000, "expiresAtMs": 169999, "absent": false, "outcome": "changedExpiry"},
-  {"name": "clock reversed", "format": "text", "value": "item", "ttlMs": 120000, "beforeMs": 50002, "firstMs": 170000, "nowMs": 50001, "expiresAtMs": 170000, "absent": false, "outcome": "unavailable"},
+  {"name": "clock reversed", "format": "text", "value": "item", "ttlMs": 120000, "beforeMs": 50002, "firstMs": 170000, "nowMs": 50001, "expiresAtMs": 170000, "absent": false, "outcome": "clockReversed"},
+  {"name": "absence before reference", "format": "json", "value": "", "ttlMs": 120000, "beforeMs": 50002, "firstMs": 0, "nowMs": 50001, "expiresAtMs": -2, "absent": true, "outcome": "clockReversed"},
   {"name": "no creation sample", "format": "text", "value": "item", "ttlMs": 120000, "beforeMs": 0, "firstMs": 0, "nowMs": 50002, "expiresAtMs": 170000, "absent": false, "outcome": "missing creation time"},
   {"name": "one millisecond", "format": "text", "value": "item", "ttlMs": 1, "beforeMs": 50002, "firstMs": 0, "nowMs": 50002, "expiresAtMs": 50003, "absent": false, "outcome": "pass"}
 ]

@@ -64,7 +64,7 @@ func (b *baseline) check(d Record, s sample, absent bool) error {
 	before := max(b.last, d.BeforeCreate.UnixMilli())
 	switch {
 	case s.now < before:
-		return errors.New("unavailable")
+		return errors.New("clockReversed")
 	case absent && s.expiry != -2:
 		return errors.New("present")
 	case absent:

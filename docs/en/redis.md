@@ -101,6 +101,9 @@ Inside `MULTI` / `EXEC`, read `GETRANGE key 0 MaxBytes`, `PEXPIRETIME` and
 clock proves absence at that instant. There are no retries, scans or writes.
 
 For `unavailable`, check the primary, scope, permissions and complete reply.
+For `clockReversed`, Redis time precedes the reference sample or a previous
+successful read. Check that both use the same primary and that the host
+clock is stable. Even a 1 ms reversal invalidates the observation.
 For `wrongType`, `tooLarge`, `invalidText` or `invalidJSON`, check the stored
 representation and limit. For `mismatch`, inspect the fixture and expected
 inputs. For `invalidTTL`, check the clock samples and units. A

@@ -108,7 +108,7 @@ func TestRecordVectors(t *testing.T) {
 	defer func() { _ = file.Close() }()
 	decoder := json.NewDecoder(file)
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&cases); err != nil || len(cases) < 21 || decoder.Decode(new(any)) != io.EOF {
+	if err := decoder.Decode(&cases); err != nil || len(cases) < 22 || decoder.Decode(new(any)) != io.EOF {
 		t.Fatalf("invalid record cases: %v", err)
 	}
 	for _, tc := range cases {
@@ -205,6 +205,7 @@ func TestRecordFailuresNeverEstablishExpiry(t *testing.T) {
 		{&testConn{response: transaction(redis.Error("WRONGTYPE private"), -1, 50001)}, "wrongType", false},
 		{&testConn{response: transaction(make([]byte, 33), 170001, 50001)}, "tooLarge", false},
 		{&testConn{response: transaction([]byte("private"), 170001, 50001)}, "invalidJSON", false},
+		{&testConn{response: transaction([]byte("{}"), 170001, 49948)}, "clockReversed", false},
 	} {
 		e.open = func(context.Context) (redis.Conn, error) { return tc.conn, nil }
 		compare := ok
