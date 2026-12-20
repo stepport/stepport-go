@@ -37,7 +37,7 @@ func TestAuthorization(t *testing.T) {
 		"@P16", "@P17", "@P18", "@P19", "@P20",
 		"@P21", "@P22", "@P23", "@P24", "@P26", "@P28", "@P32",
 		"@P33", "@P34", "@P35", "@P36", "@P37", "@P38", "@P40", "@P41",
-		"@P44", "@P45", "@P46", "@P47", "@P48",
+		"@P44", "@P45", "@P46", "@P47", "@P48", "@P60",
 	} {
 		t.Run(tag, func(t *testing.T) {
 			observed := observation{providers: []string{customer, bank}, before: before}
@@ -238,9 +238,9 @@ type event struct {
 }
 
 type request struct {
-	Method, URL, Body string
-	LoggedDate        *int64
-	Headers           map[string]json.RawMessage
+	Method, URL, Body, BodyAsBase64 string
+	LoggedDate                      *int64
+	Headers                         map[string]json.RawMessage
 }
 
 func (r request) header(name string) string {

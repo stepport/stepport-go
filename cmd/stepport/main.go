@@ -248,13 +248,19 @@ func checkStep(suite *stepport.Suite, step *godog.Step) (string, error) {
 func checkArgument(id string, step *godog.Step) error {
 	arg := step.Argument
 	switch id {
-	case "httpclient.headers", "httpclient.query", "httpclient.cookies":
+	case "httpclient.headers", "httpclient.query", "httpclient.cookies", "httpclient.openStream", "httpclient.form", "httpclient.multipart":
 		if arg == nil || arg.DataTable == nil || len(arg.DataTable.Rows) < 2 {
 			return fmt.Errorf("%s requires a Data Table with a header and data", id)
 		}
 		header := arg.DataTable.Rows[0].Cells
-		if len(header) != 2 || header[0].Value != "name" || header[1].Value != "value" {
-			return fmt.Errorf("%s requires columns name, value in that order", id)
+		columns := []string{"name", "value"}
+		if id == "httpclient.multipart" {
+			columns = []string{"name", "type", "value", "file"}
+		}
+		for i, key := range columns {
+			if len(header) != len(columns) || header[i].Value != key {
+				return fmt.Errorf("%s requires columns %s in that order", id, strings.Join(columns, ", "))
+			}
 		}
 	case "httpclient.sendInline", "httpmock.enableInline", "httpmock.define":
 		if arg == nil || arg.DocString == nil || strings.TrimSpace(arg.DocString.MediaType) == "" {

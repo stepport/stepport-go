@@ -1,0 +1,98 @@
+{
+  "cases": [
+    {
+      "name": "empty response",
+      "readBase64": "",
+      "encodedLimit": 0,
+      "decodedLimit": 0,
+      "encoded": {"size": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+      "decoded": {"size": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    },
+    {
+      "name": "binary identity",
+      "readBase64": "AP+AQQ==",
+      "decodedLimit": 4,
+      "coding": "identity",
+      "encoded": {"size": 4, "sha256": "3507b01e644277ad3cd10dadd6e33cb801151e62e3cb899a67409ef701d6079c"},
+      "decoded": {"size": 4, "sha256": "3507b01e644277ad3cd10dadd6e33cb801151e62e3cb899a67409ef701d6079c"}
+    },
+    {
+      "name": "explicit gzip at both limits",
+      "readBase64": "H4sIAAAAAAACCmP43+AIALwChKUEAAAA",
+      "coding": "gzip",
+      "encodedLimit": 24,
+      "decodedLimit": 4,
+      "encoded": {"size": 24, "sha256": "4a1adbc6b417616dae24021feb29faed516641449db5ab93771e852f928455d5"},
+      "decoded": {"size": 4, "sha256": "3507b01e644277ad3cd10dadd6e33cb801151e62e3cb899a67409ef701d6079c"}
+    },
+    {
+      "name": "automatic decompression",
+      "readBase64": "AP+AQQ==",
+      "decodedLimit": 4,
+      "uncompressed": true,
+      "decoded": {"size": 4, "sha256": "3507b01e644277ad3cd10dadd6e33cb801151e62e3cb899a67409ef701d6079c"}
+    },
+    {
+      "name": "automatic decompression cannot confirm an encoded limit",
+      "readBase64": "AP+AQQ==",
+      "decodedLimit": 4,
+      "uncompressed": true,
+      "encodedLimit": 24,
+      "error": "unavailable"
+    },
+    {
+      "name": "automatic decompression still enforces decoded limit",
+      "readBase64": "AP+AQQ==",
+      "decodedLimit": 3,
+      "uncompressed": true,
+      "error": "decoded"
+    },
+    {
+      "name": "one extra encoded byte",
+      "readBase64": "H4sIAAAAAAACCmP43+AIALwChKUEAAAA",
+      "coding": "gzip",
+      "encodedLimit": 23,
+      "decodedLimit": 4,
+      "error": "encoded"
+    },
+    {
+      "name": "one extra decoded byte",
+      "readBase64": "H4sIAAAAAAACCmP43+AIALwChKUEAAAA",
+      "coding": "gzip",
+      "encodedLimit": 24,
+      "decodedLimit": 3,
+      "error": "decoded"
+    },
+    {
+      "name": "truncated gzip member",
+      "readBase64": "H4sIAAAAAAACCmP43+AIALwChKUEAAA=",
+      "coding": "gzip",
+      "encodedLimit": 24,
+      "decodedLimit": 4,
+      "error": "gzip"
+    },
+    {
+      "name": "corrupt gzip checksum",
+      "readBase64": "H4sIAAAAAAACCmP43+AIAAAAAAAAAAAA",
+      "coding": "gzip",
+      "encodedLimit": 24,
+      "decodedLimit": 4,
+      "error": "gzip"
+    },
+    {
+      "name": "invalid gzip header",
+      "readBase64": "AP+AQQ==",
+      "decodedLimit": 4,
+      "coding": "gzip",
+      "error": "gzip"
+    },
+    {
+      "name": "stacked content codings",
+      "readBase64": "H4sIAAAAAAACCmP43+AIALwChKUEAAAA",
+      "coding": "gzip, identity",
+      "encodedLimit": 24,
+      "decodedLimit": 4,
+      "error": "coding"
+    }
+  ]
+}

@@ -37,7 +37,9 @@ When I send an HTTP request to "create-payment" using "requests/payment.json"
 Set `fixtures` in `stepport.yaml` relative to the test working directory
 or use an absolute root. Supply a relative file name with forward slashes.
 Parent segments, absolute paths, non-regular files and symlinks escaping
-the root are rejected. Files and Doc Strings accept UTF-8 input up to
+the root are rejected. [Multipart files](http-forms.md#multipart) use
+the same path rules and preserve arbitrary bytes. The following formats
+for fixtures and Doc Strings accept UTF-8 input up to
 1 MiB. Structured documents allow up to 128 nested containers or elements.
 
 | File | Doc String label | HTTP request |

@@ -1,0 +1,4 @@
+id,status,label
+pay-1,AUTHORIZED,café
+pay-2,DECLINED,"a,b"
+pay-3,AUTHORIZED,"say ""hi"""

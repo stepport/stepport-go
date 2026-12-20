@@ -1,0 +1,161 @@
+[
+  {
+    "name": "SSE split UTF-8 and combined events",
+    "format": "sse",
+    "input": "\ufeff: heartbeat\r\n\r\nid: a\nevent: payment\ndata: {\"label\":\ndata: \"café\"}\n\nid: b\ndata: {}\n\ndata: incomplete\n",
+    "records": [
+      {
+        "id": "a",
+        "kind": "payment",
+        "value": {
+          "label": "café"
+        }
+      },
+      {
+        "id": "b",
+        "kind": "message",
+        "value": {}
+      }
+    ]
+  },
+  {
+    "name": "SSE alternate delimiters and ignored retry",
+    "format": "sse",
+    "input": "id: a\rretry: 5\rdata: true\r\rid: x\u0000y\r\ndata: false\r\n\r\n",
+    "records": [
+      {
+        "id": "a",
+        "kind": "message",
+        "value": true
+      },
+      {
+        "id": "a",
+        "kind": "message",
+        "value": false
+      }
+    ]
+  },
+  {
+    "name": "SSE ignores incomplete event",
+    "format": "sse",
+    "input": "data: {}\n",
+    "records": []
+  },
+  {
+    "name": "SSE rejects malformed dispatched JSON",
+    "format": "sse",
+    "input": "data: private-marker\n\n",
+    "error": "invalid record JSON"
+  },
+  {
+    "name": "SSE block size covers multiple lines",
+    "format": "sse",
+    "recordBytes": 9,
+    "input": "id: a\ndata: {}\n\n",
+    "error": "record byte limit exceeded"
+  },
+  {
+    "name": "NDJSON skips empty lines and accepts final JSON without LF",
+    "format": "ndjson",
+    "input": "\r\n{\"label\":\"café\"}\r\n\n{}\ntrue",
+    "records": [
+      {
+        "value": {
+          "label": "café"
+        }
+      },
+      {
+        "value": {}
+      },
+      {
+        "value": true
+      }
+    ]
+  },
+  {
+    "name": "NDJSON rejects whitespace-only records",
+    "format": "ndjson",
+    "input": " \n",
+    "error": "invalid record JSON"
+  },
+  {
+    "name": "NDJSON rejects a truncated row",
+    "format": "ndjson",
+    "input": "{}\n{\"secret\":\"private-marker\"",
+    "records": [
+      {
+        "value": {}
+      }
+    ],
+    "error": "invalid record JSON"
+  },
+  {
+    "name": "NDJSON rejects duplicate keys",
+    "format": "ndjson",
+    "input": "{\"x\":true,\"x\":false}\n",
+    "error": "invalid record JSON"
+  },
+  {
+    "name": "NDJSON rejects oversized record",
+    "format": "ndjson",
+    "recordBytes": 3,
+    "input": "{}\ntrue\n",
+    "records": [
+      {
+        "value": {}
+      }
+    ],
+    "error": "record byte limit exceeded"
+  },
+  {
+    "name": "NDJSON stream exceeds total at LF",
+    "format": "ndjson",
+    "bytes": 5,
+    "input": "{}\n{}\n",
+    "records": [
+      {
+        "value": {}
+      }
+    ],
+    "error": "stream byte limit exceeded"
+  },
+  {
+    "name": "NDJSON exact size includes delimiters",
+    "format": "ndjson",
+    "bytes": 6,
+    "recordBytes": 2,
+    "input": "{}\n{}\n",
+    "records": [
+      {
+        "value": {}
+      },
+      {
+        "value": {}
+      }
+    ]
+  },
+  {
+    "name": "NDJSON rejects bare CR",
+    "format": "ndjson",
+    "input": "{}\r",
+    "error": "invalid NDJSON delimiter"
+  },
+  {
+    "name": "NDJSON CRLF and empty lines do not reduce the payload limit",
+    "format": "ndjson",
+    "recordBytes": 2,
+    "input": "\r\n\r\n{}\r\n",
+    "records": [
+      {
+        "value": {}
+      }
+    ]
+  },
+  {
+    "name": "heartbeat counted in stream limit",
+    "format": "sse",
+    "bytes": 5,
+    "input": ": ping\n\n",
+    "error": "stream byte limit exceeded"
+  }
+]

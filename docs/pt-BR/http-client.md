@@ -67,6 +67,11 @@ substitui o da suíte, que por padrão é de cinco segundos.
 <a id="response"></a>
 ## Inspecione uma resposta
 
+Use um [stream](http-streams.md) para registros ao vivo ou um [download](http-downloads.md)
+para verificar um arquivo aos poucos. Ambos usam um único GET sem redirecionamentos
+ou novas tentativas automáticas. O [envio de formulários](http-forms.md) usa
+as verificações de resposta e histórico abaixo.
+
 Cada envio seleciona sua resposta. Os nomes são únicos dentro do cenário.
 Selecionar uma resposta nomeada a torna ativa novamente sem reenviar a
 requisição. O tempo de resposta inclui os redirecionamentos e a leitura
@@ -78,7 +83,7 @@ Use as [medições HTTP](http-measurements.md#client) para verificar o tamanho
 do corpo selecionado, os tempos de entrega e a duração da leitura.
 
 As comparações de headers e cookies exigem exatamente um valor para o nome
-informado. Corpo vazio significa zero bytes. As respostas têm limite de 1 MiB.
+informado. Corpo vazio significa zero bytes. Respostas em memória têm limite de 1 MiB.
 Escolha a [expectativa](assertions.md) pela extensão da fixture.
 
 - Fixtures JSON e YAML comparam valores decodificados. O formato de resposta

@@ -71,7 +71,8 @@ and counts each Scenario Outline example separately.
 
 The command validates the configuration with the core, `httpclient` and
 `httpmock`. It checks [step patterns](../../spec/steps.json) and requires
-`name`, `value` columns and a data row for table steps. Doc Strings need
+at least one data row for table steps. [Multipart forms](http-forms.md#multipart)
+use `name`, `type`, `value`, `file`. Other tables use `name`, `value`. Doc Strings need
 a supported [format label](resources.md#formats). Mock steps accept only
 JSON and YAML. It reports the first failing step by file and
 line without echoing its text. Keep sensitive data out of file names and keys.

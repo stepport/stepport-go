@@ -2,7 +2,7 @@
 # Teste requisições interrompidas e a repetição segura de pagamentos
 
 Use o [executor de pagamentos](payments.md#run) com a revisão fixada do
-Playground. Nos [perfis de recibos interrompidos](https://github.com/stepport/stepport-playground/blob/de2c1cb077ee5003a60b4820e36baf698fe439ac/docs/pt-BR/index.md#interruptions),
+Playground. Nos [perfis de recibos interrompidos](https://github.com/stepport/stepport-playground/blob/7f7536f3544afd59397ef571b3cc092626c22d9d/docs/pt-BR/index.md#interruptions),
 conecte-se diretamente por HTTP/1.1. Um proxy pode acumular o corpo em
 buffer ou transformar a desconexão em uma resposta HTTP de erro completa.
 

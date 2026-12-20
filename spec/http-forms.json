@@ -1,0 +1,80 @@
+{
+  "multipart": {
+    "maxParts": 32,
+    "maxBodyBytes": 1048576,
+    "parts": [
+      {
+        "name": "note",
+        "type": "text/plain",
+        "text": "first"
+      },
+      {
+        "name": "note",
+        "type": "text/plain",
+        "text": "café"
+      },
+      {
+        "name": "file",
+        "type": "application/octet-stream",
+        "file": "sample.bin",
+        "hex": "00ff800a0d0a247b787d"
+      },
+      {
+        "name": "file",
+        "type": "application/octet-stream",
+        "file": "empty.bin",
+        "hex": ""
+      }
+    ],
+    "invalid": [
+      {
+        "path": "../sample.bin",
+        "error": "cannot open fixture"
+      },
+      {
+        "path": "missing.bin",
+        "error": "cannot open fixture"
+      },
+      {
+        "path": "huge.bin",
+        "error": "exceeds 1 MiB"
+      },
+      {
+        "path": "${paymentId}",
+        "error": "literal file path"
+      }
+    ]
+  },
+  "urlEncoded": [
+    {
+      "fields": [
+        [
+          "tag",
+          "café + 10%"
+        ],
+        [
+          "tag",
+          "a&b=c"
+        ]
+      ],
+      "body": "tag=caf%C3%A9+%2B+10%25&tag=a%26b%3Dc"
+    },
+    {
+      "fields": [
+        [
+          "z",
+          ""
+        ],
+        [
+          "a&b",
+          "+ /"
+        ],
+        [
+          "z",
+          "0"
+        ]
+      ],
+      "body": "a%26b=%2B+%2F&z=&z=0"
+    }
+  ]
+}

@@ -42,6 +42,11 @@ func registerAttemptChecks(r *stepport.Registry) {
 		Example: `the HTTP mock "customer-recovers" attempt 2 request should match "requests/customer-lookup.yaml"`,
 	}, attemptRequest.check)
 	r.Step(stepport.Step{
+		ID: "httpmock.attemptParts", Pattern: "the HTTP mock {string} attempt {int} multipart parts should match {string}",
+		Usage:   "Check ordered part metadata and digests from the captured request bytes.",
+		Example: `the HTTP mock "attachments" attempt 1 multipart parts should match "requests/parts.json"`,
+	}, attemptParts.check)
+	r.Step(stepport.Step{
 		ID: "httpmock.attemptFault", Pattern: "the HTTP mock {string} attempt {int} should have recorded fault {string}",
 		Usage:   "Check the transport fault recorded for one attempt.",
 		Example: `the HTTP mock "broken-bank" attempt 1 should have recorded fault "emptyResponse"`,
@@ -61,6 +66,7 @@ const (
 	attemptBody
 	attemptRequest
 	attemptFault
+	attemptParts
 	attemptSize
 	attemptSizeMinimum
 	attemptSizeMaximum
@@ -120,6 +126,8 @@ func (check attemptCheck) compare(sc *stepport.Scenario, calls []recordedAttempt
 		return check.requestSize(a, args[0])
 	case serviceMinimum, serviceMaximum, spacingMinimum, spacingMaximum:
 		return check.providerTime(calls, index, args[0])
+	case attemptParts:
+		return a.checkParts(sc, args[0])
 	case attemptRequest:
 		if a.request.Method == "" || a.request.Headers == nil {
 			return errors.New("recorded request unavailable")

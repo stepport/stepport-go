@@ -65,6 +65,11 @@ timeout, which defaults to five seconds.
 <a id="response"></a>
 ## Inspect a response
 
+Use a [stream](http-streams.md) for live records or a [download](http-downloads.md)
+to check a file incrementally. Both use a single GET without redirects or
+automatic retries. [Form submissions](http-forms.md) use the normal response
+and history checks below.
+
 A send selects its response. Names are unique within the scenario.
 Selecting a named response makes it active again without resending anything.
 Response time includes redirects and reading the body. The limit is inclusive.
@@ -75,7 +80,7 @@ Use [HTTP measurements](http-measurements.md#client) to check the selected
 body size, delivery milestones and read duration.
 
 Header and cookie comparisons require exactly one value for the given name.
-An empty body means zero bytes. Responses are limited to 1 MiB. Choose the
+An empty body means zero bytes. Buffered responses are limited to 1 MiB. Choose the
 [expectation](assertions.md) by fixture extension.
 
 - JSON and YAML fixtures compare decoded values. JSON is the default response

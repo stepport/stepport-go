@@ -38,7 +38,9 @@ Defina `fixtures` em `stepport.yaml` com um caminho relativo ao diretório de
 execução do teste ou uma raiz absoluta. Informe um nome de arquivo relativo
 com barras normais. O StepPort rejeita segmentos de diretório pai, caminhos
 absolutos, arquivos não regulares e links simbólicos que escapem da raiz.
-Arquivos e Doc Strings aceitam entradas UTF-8 de até 1 MiB. Documentos
+[Arquivos multipart](http-forms.md#multipart) seguem as mesmas regras de caminho
+e preservam bytes arbitrários. Os formatos abaixo para fixtures e Doc Strings
+aceitam entradas UTF-8 de até 1 MiB. Documentos
 estruturados permitem até 128 níveis de objetos, arrays ou elementos.
 
 | Arquivo | Formato da Doc String | Requisição HTTP |
