@@ -49,6 +49,8 @@ the payment ID and the original expiry.
 
 Use the [v0.5.0 baseline and comparison sheet](author-baseline.md) to compare
 the work of writing a test and the defects it catches.
+See [what to teach first](http-decisions.md), the [six tasks](author-review.md),
+the [comparison matrix](http-equivalence.md) and the [compatibility results](http-compatibility.md).
 
 Compare three test-only experiments with the existing steps for
 [ordered retries](pilot-attempts.md), [response checks](pilot-responses.md)

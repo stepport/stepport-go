@@ -49,6 +49,8 @@ preserva o ID do pagamento e o instante de expiração original.
 
 Use a [referência da v0.5.0 e a planilha de comparação](author-baseline.md) para
 comparar o esforço de escrever um teste e os defeitos que ele detecta.
+Veja [o que ensinar primeiro](http-decisions.md), as [seis tarefas](author-review.md),
+a [matriz de comparação](http-equivalence.md) e os [resultados de compatibilidade](http-compatibility.md).
 
 Compare três experimentos restritos aos testes com os steps atuais para
 [tentativas em ordem](pilot-attempts.md), [verificações de resposta](pilot-responses.md)

@@ -17,7 +17,7 @@ PLAYGROUND = "https://github.com/stepport/stepport-playground.git"
 REVISION = "32356f1fb97abb5fa043a48d43616f5cdcfe7830"
 
 
-def checkout(directory, source):
+def checkout(directory, source, *, revision=REVISION):
     # Fetch committed files only, even when the local clone has pending edits.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env["GIT_TERMINAL_PROMPT"] = "0"
@@ -29,17 +29,17 @@ def checkout(directory, source):
         ).stdout.strip()
 
     git("init", "--quiet")
-    git("fetch", "--depth=1", "--no-tags", source, REVISION)
+    git("fetch", "--depth=1", "--no-tags", source, revision)
     git("checkout", "--quiet", "--detach", "FETCH_HEAD")
-    if git("rev-parse", "HEAD") != REVISION:
+    if git("rev-parse", "HEAD") != revision:
         raise RuntimeError("Playground checkout does not match the pinned revision")
 
 
-def check_contract_fixtures(directory):
+def check_contract_fixtures(directory, root=ROOT):
     """Keep offline contract examples in sync with the pinned service."""
     for name in ("payments.json", "examples.json"):
         source = Path(directory, "contracts", name)
-        local = ROOT / "acceptance/fixtures/contracts" / name
+        local = root / "acceptance/fixtures/contracts" / name
         if source.read_text(encoding="utf-8") != local.read_text(encoding="utf-8"):
             raise RuntimeError(f"payment contract differs from pinned Playground: {name}")
 
@@ -103,6 +103,7 @@ def check_coverage(base, notifications):
     if actual != expected:
         raise RuntimeError(f"scenario coverage mismatch: missing {expected - actual}, extra {actual - expected}")
     print(f"Verified {len(expected)} scenarios across {actual.total()} executions, including the P01 replay.")
+    return actual
 
 
 def replacement_port(busy):
@@ -131,24 +132,24 @@ def run_lesson(cli, env):
             subprocess.run([str(cli), action, *selection], cwd=ROOT / "acceptance", env=env, check=True)
 
 
-def run_pilots(env):
+def run_pilots(env, root=ROOT):
     # These test-only phrases never enter the public CLI or the payment inventory.
     # The packages share the same providers, so do not overlap their scenarios.
     result = subprocess.run(
         ["go", "test", "-p", "1", "-race", "-count=1", "-json", "-run", "PilotLive$", "./httpmock", "./httpclient"],
-        cwd=ROOT, env={**env, "STEPPORT_PILOTS": "1"}, text=True, stdout=subprocess.PIPE,
+        cwd=root, env={**env, "STEPPORT_PILOTS": "1"}, text=True, stdout=subprocess.PIPE,
     )
     completed = [name for name in passed_tests(result) if "/" not in name]
     if sorted(completed) != ["TestAttemptPilotLive", "TestCapturePilotLive", "TestResponsePilotLive"]:
         raise RuntimeError("expected all three HTTP pilots exactly once")
 
 
-def run(directory, *, lesson=None, pilots=False):
+def run(directory, *, lesson=None, pilots=False, root=ROOT, exercise=None):
     project = "stepport-" + uuid.uuid4().hex
     # Local overrides must never redirect this test to a shared environment.
     env = {k: v for k, v in os.environ.items() if not k.startswith("STEPPORT_")}
     env.pop("NOTIFICATION_URL", None)
-    env.update(NOTIFICATION_PORT="0", PLAYGROUND_PORT="0", CUSTOMER_PORT="0", BANK_PORT="0",
+    env.update(GOWORK="off", NOTIFICATION_PORT="0", PLAYGROUND_PORT="0", CUSTOMER_PORT="0", BANK_PORT="0",
                PLAYGROUND_TOKEN=uuid.uuid4().hex, BANK_TIMEOUT="500ms")
 
     files = ["-f", "compose.yaml"]
@@ -178,14 +179,17 @@ def run(directory, *, lesson=None, pilots=False):
     def test(*selection):
         result = subprocess.run(
             ["go", "test", "-count=1", "-race", "-json", "-tags=acceptance", *selection, "./acceptance"],
-            cwd=ROOT, env=service_environment(), text=True, stdout=subprocess.PIPE,
+            cwd=root, env=service_environment(), text=True, stdout=subprocess.PIPE,
         )
         return passed_tests(result)
 
     try:
         compose("up", "--build", "--wait", "--wait-timeout", "90")
+        if exercise is not None:
+            exercise(service_environment())
+            return
         if pilots:
-            run_pilots(service_environment())
+            run_pilots(service_environment(), root)
             return
         if lesson is not None:
             run_lesson(lesson, service_environment())
@@ -214,7 +218,7 @@ def run(directory, *, lesson=None, pilots=False):
             # A concurrent bind after we release the socket must still fail.
             compose(*start)
         notifications = test("-run", "^TestNotifications$")
-        check_coverage(base, notifications)
+        return check_coverage(base, notifications)
     finally:
         compose("down", "--volumes", "--rmi", "local")
 
