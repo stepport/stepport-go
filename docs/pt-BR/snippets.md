@@ -42,6 +42,28 @@ Repita o processo ao mudar a versão da CLI. Mantenha apenas uma exportação
 do StepPort ativa para evitar sugestões duplicadas. Para desinstalar,
 remova somente as entradas geradas.
 
+<a id="storage"></a>
+## Adicione sugestões de persistência
+
+Com a [CLI desta revisão](steps.md#cli), substitua o comando antes do
+redirecionamento ou do pipe nas [instruções de instalação](#install)
+por uma das opções abaixo.
+
+```sh
+stepport snippets --catalogue redis
+stepport snippets --guided --catalogue redis,postgresql
+```
+
+Uma exportação inclui os 99 steps integrados e os selecionados. Escolha
+`redis` para acrescentar oito ou `postgresql` para acrescentar quatro.
+Com ambos são 111 entradas, ou 113 com os dois modelos de feature do modo
+guiado. Após uma palavra-chave do Gherkin, digite `sp-redis-waitMatch` ou
+`sp-postgresql-rows`. O modo guiado também aceita `sp-cache-waitMatch` e
+`sp-query-rows`. Preserve os escapes gerados para que o editor insira as
+expressões JSONPath literalmente. Adapte os nomes e as fixtures à
+[suíte Go com os leitores registrados](persistence-adoption.md).
+[Verifique a feature offline](check.md#storage) com os mesmos catálogos.
+
 <a id="example"></a>
 ## Comece com um cenário que passa
 

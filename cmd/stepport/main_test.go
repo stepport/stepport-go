@@ -141,7 +141,7 @@ func TestArgumentContract(t *testing.T) {
 	}
 	for _, form := range forms {
 		step := &godog.Step{Text: examples[form.ID]}
-		_, err := checkStep(suite, step)
+		_, err := checkStep(suite, step, false)
 		if (err == nil) != (form.Argument == "") {
 			t.Errorf("%s without argument, expected %q, got %v", form.ID, form.Argument, err)
 		}

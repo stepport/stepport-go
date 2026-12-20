@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/cucumber/godog"
+	"github.com/stepport/stepport-go"
 	"github.com/stepport/stepport-go/internal/config"
 	"github.com/stepport/stepport-go/internal/fixture"
 	"github.com/stepport/stepport-go/internal/pattern"
@@ -32,28 +33,35 @@ type strictChecker struct {
 		Providers map[string]struct{ Type, URL string }
 		Mocks     map[string]fixture.YAMLValue `stepport:"template"`
 	}
+	assertions struct {
+		Wait     any
+		Fixtures map[string]stepport.MatchOptions
+	}
 	strictState
 }
 
 // Load only after the registered extensions have validated the configuration.
 // Reuse the core's overrides and template escaping without invoking any hooks.
-func newStrictChecker(path string) (*strictChecker, error) {
+func newStrictChecker(path string, suite *stepport.Suite) (*strictChecker, error) {
 	c := &strictChecker{patterns: make(map[string]*regexp.Regexp)}
 	cfg, err := config.Load(path)
 	if err != nil || cfg.Decode("httpclient", &c.client) != nil || cfg.Decode("httpmock", &c.mock) != nil {
 		return nil, errors.New("cannot inspect the validated HTTP configuration")
 	}
 	c.root = cfg.Fixtures
-	forms, err := builtinSuite().Catalogue()
+	forms, err := suite.Catalogue()
 	if err != nil {
-		return nil, errors.New("cannot load built-in step patterns")
+		return nil, errors.New("cannot load step patterns")
 	}
 	for _, f := range forms {
 		re, err := pattern.Compile(f.Pattern)
 		if err != nil {
-			return nil, errors.New("invalid built-in step pattern")
+			return nil, errors.New("invalid step pattern")
 		}
 		c.patterns[f.ID] = re
+	}
+	if c.patterns["redis.match"] != nil && cfg.Decode("assertions", &c.assertions) != nil {
+		return nil, errors.New("cannot inspect the validated assertion configuration")
 	}
 	c.reset()
 	return c, nil
@@ -91,6 +99,14 @@ func (c *strictChecker) check(id string, step *godog.Step) strictIssue {
 		return strictIssue{message: "invalid step arguments"}
 	}
 	c.deferred = false
+	if isStorageStep(id) {
+		issue := checkStorage(id, values, c.root, c.assertions.Fixtures)
+		if issue.deferred && strings.HasSuffix(id, ".capture") {
+			// A later HTTP template can refer to this key. Its value remains unknown.
+			c.keys[values[len(values)-1]] = true
+		}
+		return issue
+	}
 	if msg := c.limits(id, values); msg != "" {
 		return strictIssue{message: msg}
 	}

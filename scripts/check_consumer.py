@@ -30,8 +30,12 @@ def go(directory, env, *args):
 
 def passed_tests(directory, env, *args):
     events = go(directory, env, "test", "-race", "-count=1", "-json", *args)
-    return {event["Test"] for event in map(json.loads, events.splitlines())
-            if event["Action"] == "pass" and "Test" in event}
+    passed = set()
+    for event in map(json.loads, events.splitlines()):
+        require(event["Action"] != "skip", "unexpected consumer test skip")
+        if event["Action"] == "pass" and "Test" in event:
+            passed.add(event["Test"])
+    return passed
 
 
 def install(directory, env, revision):
@@ -55,9 +59,11 @@ def install(directory, env, revision):
     deps = go(directory, env, "list", "-deps", "-test", "./http", f"{MODULE}/cmd/stepport").splitlines()
     optional = ("github.com/jackc/pgx/", "github.com/gomodule/redigo/", MODULE + "/postgresql", MODULE + "/redis")
     require(not any(pkg.startswith(optional) for pkg in deps), "HTTP consumer or CLI linked a storage reader")
+    build = json.loads(go(directory, env, "version", "-m", "-json", binary))
+    require(not any(dep["Path"] in ("github.com/gomodule/redigo", "github.com/jackc/pgx/v5")
+                    for dep in build["Deps"]), "installed CLI linked a storage driver")
     if revision:
         selected = json.loads(go(directory, env, "list", "-m", "-json", MODULE))
-        build = json.loads(go(directory, env, "version", "-m", "-json", binary))
         require("Replace" not in selected and selected["Dir"] == module["Dir"],
                 "the consumer must use the requested module without replacement")
         require(all(build["Main"][key] == selected[key] for key in ("Path", "Version", "Sum")),
@@ -99,7 +105,79 @@ def check_report(output, failed):
         require(len(case) == 0, "expected a passing JUnit case")
 
 
-def exercise(server, binary, example, source, env, *, author_tools):
+def check_storage_catalogues(cli, empty, source, defaults, guided):
+    """Discover each catalogue with no project files or reader imports."""
+    require("--catalogue" in cli("--help", cwd=empty), "missing catalogue option")
+    optional = set()
+    for provider, step_id, registration in (("redis", "redis.waitMatch", "NewRecords"),
+                                            ("postgresql", "postgresql.wait", "NewResults")):
+        data = json.loads((source / "spec" / f"{provider}.json").read_text(encoding="utf-8"))
+        forms = {form["id"]: form for form in [data["step"], *data["additionalSteps"]]}
+        selected = cli("steps", "--catalogue", provider, "--id", step_id, cwd=empty)
+        require(all(text in selected for text in (step_id, forms[step_id]["example"],
+                                                  forms[step_id]["pattern"], registration)),
+                f"missing {provider} discovery or registration instructions")
+        snippets = json.loads(cli("snippets", "--catalogue", provider, cwd=empty))
+        require(snippets.keys() == defaults.keys() | forms.keys(), f"unexpected {provider} snippets")
+        optional.update(forms)
+
+    both = cli("snippets", "--catalogue", "redis,postgresql", "--guided", cwd=empty)
+    require(both == cli("snippets", "--guided", "--catalogue", "postgresql", "--catalogue", "redis", cwd=empty),
+            "catalogue order changed guided output")
+    combined = json.loads(both)
+    require(combined.keys() == guided.keys() | optional and all(combined[k] == v for k, v in guided.items()),
+            "selecting storage changed built-in snippets or starters")
+    for step in optional:
+        prefixes = combined[step]["prefix"]
+        require(isinstance(prefixes, list) and len(set(prefixes)) == 2
+                and "sp-" + step.replace(".", "-") in prefixes, "missing storage completion prefix")
+
+
+def check_storage_feature(cli, example, directory):
+    """Use consumer-owned bindings before installing either reader."""
+    # The HTTP example can inherit read-only modes from the Go module cache.
+    # Write all project data in the consumer's own directory.
+    shutil.copyfile(example / "stepport.yaml", directory / "stepport.yaml")
+    fixtures = directory / "fixtures"
+    fixtures.mkdir()
+    feature = directory / "inventory.feature"
+    feature.write_text("""Feature: Inventory
+  Scenario: Check the cache and inventory history
+    Given I generate a UUID as "sku"
+    When I send an HTTP request to "health"
+    Then the HTTP response status should be 200
+    And the Redis record "stock" for "sku" should match "stock.json" within "3s"
+    And I save the Redis record "stock" for "sku" field "$.sku" as "cachedSku"
+    And the PostgreSQL query "stockBySku" should return rows using "inventory.json" within "3s"
+    And I save the PostgreSQL result "stockBySku" field "$[0].sku" as "storedSku"
+""", encoding="utf-8")
+    stock = fixtures / "stock.json"
+    inventory = fixtures / "inventory.json"
+    both = ("--catalogue", "redis,postgresql")
+
+    def select(*args, **kwargs):
+        return cli(*args, feature.name, cwd=directory, **kwargs)
+
+    # Even the first HTTP step must not run if a later step is unsupported.
+    select("run", code=1, diagnostic=("inventory.feature:6", "undefined"))
+    select("run", *both, code=2)
+    select("check", "--catalogue", "private-unknown", code=2)
+    select("check", *both, code=1, diagnostic=("inventory.feature:6", "redis.waitMatch"))
+    stock.write_text('{"sku":"${sku}","quantity":7}', encoding="utf-8")
+    select("check", "--catalogue", "redis", code=1, diagnostic=("inventory.feature:8", "undefined"))
+    inventory.write_text('{"bindings":["${sku}"],"order":"ordered","expected":"private-invalid"}', encoding="utf-8")
+    select("check", "--strict", *both, code=1, diagnostic=("inventory.feature:8", "postgresql.wait"))
+    inventory.write_text('{"bindings":["${sku}"],"order":"ordered",'
+                         '"expected":[{"sku":"${sku}","quantity":7}]}', encoding="utf-8")
+    observed = ("redis.waitMatch", "redis.capture", "postgresql.wait", "postgresql.capture")
+    deferred = tuple(f"inventory.feature:{line}: {step}: deferred:" for line, step in enumerate(observed, 6))
+    for flags in ((), ("--strict",)):
+        summary = select("check", *flags, *both, diagnostic=(*deferred, "registered Go suite"))
+        require(summary == "Checked 1 scenario, 7 steps.\n", "incorrect mixed scenario summary")
+    print("Offline Redis and PostgreSQL discovery, snippets and mixed checks passed before reader installation.")
+
+
+def exercise(server, binary, example, source, env, *, author_tools, storage_tools):
     url = f"http://127.0.0.1:{server.server_port}"
     env["EXAMPLE_URL"] = url
     server.status = 200
@@ -128,6 +206,8 @@ def exercise(server, binary, example, source, env, *, author_tools):
                 f"{label}: unsafe output")
         if code == 2:
             require(result.stderr.startswith("Usage: stepport "), "expected usage on stderr")
+        elif isinstance(diagnostic, tuple):
+            require(all(part in result.stderr for part in diagnostic), f"{label}: incomplete diagnostic")
         elif diagnostic is None:
             fields = json.loads(result.stderr)
             require(fields["category"] == "mismatch" and fields["step"] == "httpclient.status"
@@ -162,6 +242,8 @@ def exercise(server, binary, example, source, env, *, author_tools):
         require(guided.keys() == snippets.keys() | {"starter.health", "starter.payment"}
                 and "sp-httpclient-status" in guided["httpclient.status"]["prefix"],
                 "guided completions lost a step or prefix")
+        if storage_tools:
+            check_storage_catalogues(cli, empty, source, snippets, guided)
         feature = empty / "starter.feature"
         feature.write_text("\n".join(guided["starter.health"]["body"]) + "\n", encoding="utf-8")
         require(cli("check", "--strict", str(feature)) == "Checked 1 scenario, 3 steps.\n",
@@ -181,6 +263,8 @@ def exercise(server, binary, example, source, env, *, author_tools):
                                '    And the HTTP response status should be 200\n', encoding="utf-8")
             require(cli("run", str(feature), requests=1) == "Passed 1 scenario, 4 steps.\n",
                     "named status failed or repeated the request")
+        if storage_tools:
+            check_storage_feature(cli, example, empty)
     require(not cli("run", "--tags", "@private-empty", code=1,
                     diagnostic="stepport run: no scenarios selected\n"), "unexpected selection output")
     require(not cli("run", "--tags", "@private-invalid,", code=2), "unexpected usage output")
@@ -199,7 +283,7 @@ def exercise(server, binary, example, source, env, *, author_tools):
     print("CLI checks passed, including request counts, diagnostics, snippets JSON and JUnit XML.")
 
 
-def check_extensions(directory, env):
+def check_extensions(directory, env, *, storage_tools):
     # Test the catalogues and features from the same version as the HTTP consumer.
     version = go(directory, env, "list", "-m", "-f", "{{.Version}}", MODULE).strip()
     for name, scenario in (("PostgreSQL", "P30"), ("Redis", "P31")):
@@ -210,6 +294,10 @@ def check_extensions(directory, env):
         passed = passed_tests(directory, env, "-run", f"^{test}$", f"{MODULE}/acceptance/{package}")
         require(test in passed, f"missing passing {name} registration test")
         print(f"{name} registration and {scenario} step matching passed without a database.")
+    if storage_tools:
+        inventory = passed_tests(directory, env, "-run", "^TestInventoryRecords$", f"{MODULE}/redis")
+        require("TestInventoryRecords" in inventory, "missing inventory reader test")
+        print("Inventory bindings passed with an independent loopback Redis protocol fixture.")
 
 
 def main():
@@ -224,17 +312,18 @@ def main():
         env = {k: v for k, v in os.environ.items() if not k.startswith("STEPPORT_") and k != "EXAMPLE_URL"}
         env.update(GOWORK="off", GOBIN=str(directory / "bin"))
         binary, example, source = install(directory, env, revision)
+        storage_tools = revision is None or (source / "spec/storage.go").is_file()
         with HTTPServer(("127.0.0.1", 0), HealthHandler) as server:
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
             try:
                 # --revision also verifies released versions predating the author tools.
-                exercise(server, binary, example, source, env,
+                exercise(server, binary, example, source, env, storage_tools=storage_tools,
                          author_tools=revision is None or (source / "spec/families.go").is_file())
             finally:
                 server.shutdown()
                 thread.join()
-        check_extensions(directory, env)
+        check_extensions(directory, env, storage_tools=storage_tools)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 <a id="overview"></a>
-# Find an HTTP step
+# Find an HTTP or storage step
 
 Start with the question your test needs to answer. For [your first scenario](getting-started.md),
 send the request and check the status and body. For a payment you may want to find out
@@ -13,13 +13,14 @@ In [VS Code](snippets.md), prefix the ID with `sp-` and replace its dot with
 a hyphen. See the [patterns](../../spec/steps.json) and [grammar](design.md#grammar)
 when changing arguments.
 
-This index covers the CLI's built-in steps. Register [PostgreSQL](postgresql.md),
-[Redis](redis.md) and [custom steps](core.md#existing) separately in your Go suite.
+The CLI starts with 99 built-in steps. Add [storage steps](#storage) for
+offline use. Register the readers and [custom steps](core.md#existing) in your Go suite.
 
 - [Essential requests](#essential)
 - [Component tests](#component)
 - [Reliability](#reliability)
 - [Specialized HTTP](#specialized)
+- [Redis and PostgreSQL](#storage)
 
 <a id="cli"></a>
 ## Search from the terminal
@@ -64,6 +65,33 @@ All three checks count calls since activation.
 The command exits with 0 for matches or help, 1 for no matches, an unknown
 ID or family, or an output error, and 2 for invalid arguments. Diagnostics
 go to standard error without repeating your query.
+
+<a id="storage"></a>
+## Choose a storage check
+
+Use the [CLI from this revision](#cli). The v0.6.0 release predates
+`--catalogue`. Pass one name or both, once each. Use `--id` to copy
+a complete example and see the required Go registration.
+
+```sh
+stepport steps --catalogue redis --family cache
+stepport steps --catalogue postgresql --family query
+stepport steps --catalogue redis,postgresql --id redis.waitMatch
+stepport steps --catalogue redis --catalogue postgresql --id postgresql.rows
+```
+
+| Task | Family | Step IDs |
+|---|---|---|
+| Check payment replay and original expiry | [cache](redis.md#read) | `redis.record` |
+| Check absence, presence or content now | [cache](redis.md#records) | `redis.absent`, `redis.present`, `redis.match` |
+| Wait for absence, presence or content | [cache](redis.md#wait) | `redis.waitAbsent`, `redis.waitPresent`, `redis.waitMatch` |
+| Check one row or a complete result | [query](postgresql.md#rows) | `postgresql.row`, `postgresql.rows` |
+| Wait for the complete result | [query](postgresql.md#rows) | `postgresql.wait` |
+| Save a field from the last verified value without another read | cache or query | `redis.capture`, `postgresql.capture` |
+
+Use the same selection for [snippets](snippets.md#storage) and
+[offline checks](check.md#storage). Execute the feature in a
+[registered Go suite](persistence-adoption.md#prepare).
 
 <a id="essential"></a>
 ## Essential requests

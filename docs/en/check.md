@@ -1,11 +1,12 @@
 <a id="overview"></a>
-# Check HTTP scenarios offline
+# Check HTTP and storage scenarios offline
 
 Before starting a service, use `stepport check` to catch an empty tag selection,
 a configuration error or a step that the built-in HTTP suite cannot recognise.
 The command reads local files and environment variables. It starts no scenarios
 and sends no requests to your service or WireMock.
-To execute the checked scenarios, use [stepport run](run.md).
+Use [stepport run](run.md) for built-in steps. For [storage checks](#storage),
+execute the scenarios in Go.
 
 <a id="example"></a>
 ## Try the HTTP example
@@ -110,6 +111,45 @@ response. It tracks which values could have been saved and leaves their
 contents and nested fields unresolved. A warning alone preserves exit code
 0 and the normal stdout summary. Deferring a path or name does not enable
 interpolation in a slot that requires a literal at runtime.
+
+<a id="storage"></a>
+## Check Redis and PostgreSQL offline
+
+Use the [CLI from this revision](steps.md#cli). Select `--catalogue redis`,
+`--catalogue postgresql` or `--catalogue redis,postgresql` before the paths.
+Start at the repository root without `STEPPORT_` overrides. Run the check
+from the directory where the configured fixture root resolves. The example
+uses local values for the required HTTP settings.
+
+```sh
+(
+  cd acceptance/redis
+  APP_URL=http://127.0.0.1:8080 CUSTOMER_URL=http://127.0.0.1:8081 \
+  BANK_URL=http://127.0.0.1:8082 PLAYGROUND_TOKEN=offline \
+  stepport check --strict --catalogue redis --tags @P84 features
+)
+```
+
+With or without `--strict`, the selected storage steps must match exactly
+one form and accept no table or Doc String. The checker verifies relative
+fixture paths, supported formats, literal names, placeholder syntax, positive
+wait durations and JSONPath selectors. It checks static Redis matchers and
+PostgreSQL bindings, row shapes, compatible cell types and ordering mode.
+Add `--strict` for the additional [HTTP checks](#strict).
+
+Each storage step that passes these checks writes a warning to stderr.
+For example, P84 includes this line.
+
+```text
+stepport check: features/reports.feature:114: redis.capture: deferred: run the registered Go suite to verify the selected snapshot and field
+```
+
+The summary stays on stdout. Exit 0 can include deferred checks. Only the
+[registered Go suite](persistence-adoption.md) can confirm names, generated
+values, custom matchers, column definitions, actual rows, expiry, captures
+and timing. A missing file, unselected step or empty filter fails with 1.
+An unknown or repeated catalogue name fails with 2. `stepport run` rejects
+the flag and rejects selected storage steps before sending any requests.
 
 <a id="limits"></a>
 ## Understand the result

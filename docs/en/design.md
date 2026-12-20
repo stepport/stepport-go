@@ -23,7 +23,7 @@ The [PostgreSQL](../../spec/postgresql.json) and [Redis](../../spec/redis.json)
 contracts each define their own [optional grammar](#optional-grammar). A Go suite recognises
 [`postgresql.row`](postgresql.md#read) or [`redis.record`](redis.md#read)
 only after registering the corresponding extension. The CLI uses the built-in
-catalogue.
+catalogue by default. [Select optional forms](steps.md#storage) for offline use.
 
 Use the operation's `name` and `value` Data Table for request options.
 Keep repeated query rows in order. Options override defaults for one send,
@@ -54,7 +54,10 @@ Keep the original `step` object and append new forms to the optional
 Count the original once. Keep one shared `stepCases` array for the extension.
 The [three-form sample](../../internal/cataloguetest/testdata/multiple.json)
 and its [feature](../../internal/cataloguetest/testdata/multiple.feature)
-are test inputs only. The CLI still uses the 99 built-in forms.
+are test inputs only. Keep the 99 built-in forms independent of the readers.
+When adding a storage form, update the CLI task description, supported
+argument shapes and [offline checks](check.md#storage) together. The CLI
+embeds the portable contracts. It cannot execute storage steps.
 
 1. Give each form a unique, owner-qualified `id`, a unique `pattern` and
    a concrete `example` without the Gherkin keyword. Register the same

@@ -21,10 +21,12 @@ import (
 	"github.com/stepport/stepport-go/internal/fixture"
 )
 
-const usage = `Usage: stepport check [--strict] [--config FILE] [--tags EXPR] [PATH...]
+const usage = `Usage: stepport check [--catalogue NAMES] [--strict] [--config FILE] [--tags EXPR] [PATH...]
        stepport run [--details] [--format text|junit] [--config FILE] [--tags EXPR] [PATH...]
-       stepport steps [WORDS... | --id ID | --family FAMILY]
-       stepport snippets [--guided]
+       stepport steps [--catalogue NAMES] [WORDS... | --id ID | --family FAMILY]
+       stepport snippets [--catalogue NAMES] [--guided]
+  --catalogue NAMES add redis, postgresql or both (comma-separated) for offline use
+                  execute storage steps in a registered Go suite
   steps           browse built-in steps offline, e.g. stepport steps retry
   snippets        print VS Code snippets for built-in steps as JSON
   --guided        add action prefixes and complete health and payment features
@@ -70,6 +72,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		flags.BoolVar(&opts.details, "details", false, "")
 	} else {
 		flags.BoolVar(&opts.strict, "strict", false, "")
+		flags.Func("catalogue", "", opts.catalogues.add)
 	}
 	err := flags.Parse(args[1:])
 	if errors.Is(err, flag.ErrHelp) {
@@ -200,24 +203,28 @@ func prepare(config, tags string, paths []string) (*selection, error) {
 type validationOptions struct {
 	strict, details bool
 	warnings        io.Writer
+	catalogues      catalogues
 }
 
 func prepareWithOptions(config, tags string, paths []string, opts validationOptions) (*selection, error) {
 	suite := builtinSuite(stepport.WithConfig(config))
+	if _, err := opts.catalogues.install(suite); err != nil {
+		return nil, errors.New("cannot load optional step catalogues")
+	}
 	if err := suite.Validate(); err != nil {
 		if opts.details {
 			return nil, sourceStep{}.report("load configuration", diagnostic.Facts{Category: "configuration"}, "Check the YAML file and environment overrides.")
 		}
-		if opts.strict {
+		if opts.strict || len(opts.catalogues) != 0 {
 			return nil, errors.New("configuration: check the YAML file and environment overrides")
 		}
 		return nil, fmt.Errorf("configuration: %w", err)
 	}
 
 	var checker *strictChecker
-	if opts.strict {
+	if opts.strict || len(opts.catalogues) != 0 {
 		var err error
-		checker, err = newStrictChecker(config)
+		checker, err = newStrictChecker(config, suite)
 		if err != nil {
 			return nil, err
 		}
@@ -274,18 +281,18 @@ func prepareWithOptions(config, tags string, paths []string, opts validationOpti
 			}
 			for _, step := range scenario.Steps {
 				line := feature.FindStep(step.AstNodeIds[0]).Location.Line
-				id, err := checkStep(suite, step)
+				id, err := checkStep(suite, step, len(opts.catalogues) > 0)
 				source := sourceStep{file: feature.Uri, line: line, id: id, row: row}
 				if err != nil {
 					if opts.details {
 						return nil, source.validationReport()
 					}
-					if opts.strict {
+					if opts.strict || len(opts.catalogues) != 0 {
 						return nil, fmt.Errorf("%s: %w", source.location(), err)
 					}
 					return nil, fmt.Errorf("%s:%d: %w", feature.Uri, line, err)
 				}
-				if checker != nil {
+				if checker != nil && (opts.strict || isStorageStep(id)) {
 					issue := checker.check(id, step)
 					if issue.message != "" {
 						if !issue.deferred {
@@ -314,12 +321,18 @@ func (s sourceStep) location() string {
 	return location
 }
 
-func checkStep(suite *stepport.Suite, step *godog.Step) (string, error) {
+func checkStep(suite *stepport.Suite, step *godog.Step, optional bool) (string, error) {
 	form, err := suite.Match(step.Text)
 	if err != nil {
 		// Match errors include the step text, which can contain literal data.
 		if errors.Is(err, stepport.ErrAmbiguous) {
+			if optional {
+				return "", errors.New("ambiguous step in the selected catalogues")
+			}
 			return "", errors.New("ambiguous built-in step")
+		}
+		if optional {
+			return "", errors.New("undefined step, check the pattern and --catalogue selection")
 		}
 		return "", errors.New("undefined step, only built-in steps are available")
 	}

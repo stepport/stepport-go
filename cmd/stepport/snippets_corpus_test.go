@@ -19,6 +19,21 @@ type paymentStep struct {
 	snippet                 string
 }
 
+func expandSnippet(t *testing.T, id, body string) string {
+	t.Helper()
+	// Accept the editor defaults without resolving StepPort variables.
+	slot := regexp.MustCompile(`\$\{[1-9][0-9]*:((?:\\[\\$}]|[^\\$}])*)\}`)
+	escape := regexp.MustCompile(`\\[\\$}]|[$\\]`)
+	text := slot.ReplaceAllString(body, "$1")
+	text = escape.ReplaceAllStringFunc(text, func(token string) string {
+		if len(token) == 1 {
+			t.Fatalf("%s: unescaped snippet character %q", id, token)
+		}
+		return token[1:]
+	})
+	return text
+}
+
 func TestSnippetPaymentExamples(t *testing.T) {
 	var out, diag strings.Builder
 	if run([]string{"snippets"}, &out, &diag) != 0 {
@@ -33,21 +48,12 @@ func TestSnippetPaymentExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Accept the editor defaults without resolving StepPort variables.
-	slot := regexp.MustCompile(`\$\{[1-9][0-9]*:((?:\\[\\$}]|[^\\$}])*)\}`)
-	escape := regexp.MustCompile(`\\[\\$}]|[$\\]`)
 	var feature strings.Builder
 	defaults := make(map[string]string, len(catalogue))
 	feature.WriteString("Feature: Completions\n  Scenario: Insert every step\n")
 	for _, form := range catalogue {
 		body := strings.Join(snippets[form.ID].Body, "\n")
-		text := slot.ReplaceAllString(body, "$1")
-		text = escape.ReplaceAllStringFunc(text, func(token string) string {
-			if len(token) == 1 {
-				t.Fatalf("%s: unescaped snippet character %q", form.ID, token)
-			}
-			return token[1:]
-		})
+		text := expandSnippet(t, form.ID, body)
 		defaults[form.ID] = text
 		plain, err := exampleLines(form, false)
 		if err != nil || strings.Join(plain, "\n") != text {
