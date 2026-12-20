@@ -1,7 +1,7 @@
 # StepPort Go
 
 StepPort Go runs Gherkin component tests with Godog.
-The [v0.7.0 candidate](docs/en/release-notes.md) adds ten optional steps
+[StepPort Go v0.7.0](docs/en/release-notes.md) adds ten optional steps
 for Redis and PostgreSQL. Check what a service stored, wait for a change
 and use a verified field in the next HTTP request. The 99 built-in steps
 still work without a storage driver.
@@ -12,7 +12,7 @@ still work without a storage driver.
 
 [Try storage checks](docs/en/persistence-adoption.md) · [Experimente as verificações de persistência](docs/pt-BR/persistence-adoption.md)
 
-## Try the v0.7.0 candidate without Docker
+## Try v0.7.0 without Docker
 
 In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and
 `STEPPORT_` overrides unset. Run `go test -count=1 -v ./examples/http` to try
@@ -20,12 +20,12 @@ both Go integrations against temporary local servers.
 
 To install in a clean module, follow the [PowerShell guide](docs/en/getting-started.md#consumer)
 or use the POSIX commands below with Git and tar.
-Use [commit 6fec443](https://github.com/stepport/stepport-go/commit/6fec44300d143cf4b041418f2c3e78543673fa43)
-for the example, CLI and library. To stay on the published [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0),
-set `revision=v0.6.0` instead and skip the new storage commands.
+Use the [v0.7.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.7.0) for
+the example, CLI and library. If your clone lacks the tag, run
+`git fetch origin tag v0.7.0` first.
 
 ```sh
-revision=6fec44300d143cf4b041418f2c3e78543673fa43
+revision=v0.7.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -68,7 +68,7 @@ to get a JSON diagnostic without repeating a payment.
 
 ## Check Redis and PostgreSQL
 
-With the candidate CLI, explore all 12 storage forms offline. Two cover
+With the v0.7.0 CLI, explore all 12 storage forms offline. Two cover
 the original payment replay checks. The other ten cover named records,
 complete query results, bounded waits and captures.
 

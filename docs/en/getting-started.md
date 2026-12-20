@@ -46,11 +46,9 @@ library below. The CLI needs a running service only for [execution](#service).
 <a id="consumer"></a>
 ## Install the CLI and library
 
-The [v0.7.0 candidate](release-notes.md) uses [commit 6fec443](https://github.com/stepport/stepport-go/commit/6fec44300d143cf4b041418f2c3e78543673fa43)
-for the example, CLI, library and optional extensions.
-For the published [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0), set
-`revision` to `v0.6.0` below and skip the new storage commands.
-If your clone lacks the tag, run `git fetch origin tag v0.6.0` first.
+Use [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0)
+for the example, CLI, library and optional extensions. If your clone
+lacks the tag, run `git fetch origin tag v0.7.0` first.
 
 Start at the root of a full clone. Stay in the same terminal to keep the
 repository path (`repo`), version (`revision`), temporary module directory
@@ -61,7 +59,7 @@ in this terminal and uses a new module without a local `replace`.
 
 ```sh
 repo=$PWD
-revision=6fec44300d143cf4b041418f2c3e78543673fa43
+revision=v0.7.0
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -82,7 +80,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = '6fec44300d143cf4b041418f2c3e78543673fa43'
+$revision = 'v0.7.0'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -108,8 +106,7 @@ go test -count=1 -v ./...
 ```
 
 Compare the StepPort version in the binary's `mod` line with `go list -m`.
-Both should show the same Go pseudo-version ending in `-6fec44300d14`
-for the candidate, or `v0.6.0` for the published release.
+Both should show `v0.7.0`.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -205,9 +202,9 @@ Next, [create and retrieve a payment](learn-http.md#payment) using
 <a id="candidate"></a>
 ## Compatibility and rollback
 
-The v0.7.0 candidate keeps all 99 built-in steps. The HTTP example and CLI
+StepPort Go v0.7.0 keeps all 99 built-in steps. The HTTP example and CLI
 work without storage drivers. [Check ten storage scenarios](release-notes.md#preview)
-offline with the candidate CLI. The `--catalogue` option is available for
+offline with the CLI. The `--catalogue` option is available for
 `steps`, `snippets` and `check`. Use `run` for built-in steps only.
 
 To execute storage scenarios, install [PostgreSQL](postgresql.md#read)
