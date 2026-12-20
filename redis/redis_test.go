@@ -52,11 +52,11 @@ func runFeature(t *testing.T, open connect, feature string) (int, error) {
 
 func runExtension(t *testing.T, ext stepport.Extension, feature string) (int, error) {
 	t.Helper()
-	status, _, err := runScenario(t, t.Context(), ext, feature)
+	status, _, err := runScenario(t, t.Context(), ext, feature, nil)
 	return status, err
 }
 
-func runScenario(t *testing.T, parent context.Context, ext stepport.Extension, feature string, opts ...stepport.Option) (int, context.Context, error) {
+func runScenario(t *testing.T, parent context.Context, ext stepport.Extension, feature string, probe func(context.Context), opts ...stepport.Option) (int, context.Context, error) {
 	t.Helper()
 	s := stepport.New(opts...)
 	s.Use(ext)
@@ -64,6 +64,13 @@ func runScenario(t *testing.T, parent context.Context, ext stepport.Extension, f
 	var last context.Context
 	runner := godog.TestSuite{
 		ScenarioInitializer: func(sc *godog.ScenarioContext) {
+			// Observe the snapshot before the suite's cleanup clears it.
+			if probe != nil {
+				sc.After(func(ctx context.Context, _ *godog.Scenario, _ error) (context.Context, error) {
+					probe(context.WithoutCancel(ctx))
+					return ctx, nil
+				})
+			}
 			s.Register(sc)
 			sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 				state, _ := stepport.FromContext(ctx)

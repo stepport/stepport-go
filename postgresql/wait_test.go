@@ -35,7 +35,7 @@ const (
 	oneRow      = `{"bindings":["customer"],"order":"ordered","expected":[` + expectedRow + `]}`
 )
 
-func runResultSteps(t *testing.T, ctx context.Context, d Result, open connect, fixture, steps string) (context.Context, error) {
+func runResultSteps(t *testing.T, ctx context.Context, d Result, open connect, fixture, steps string, expectSnapshot bool) (context.Context, error) {
 	t.Helper()
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "stepport.yaml")
@@ -53,8 +53,15 @@ func runResultSteps(t *testing.T, ctx context.Context, d Result, open connect, f
 	s.Use(resultProbe{NewResults(Reader{URL: readerURL, Queries: []Query{legacy}}, d, other).(resultsExtension), open})
 	var seen context.Context
 	var failure error
+	var selectable bool
 	runner := godog.TestSuite{
 		ScenarioInitializer: func(sc *godog.ScenarioContext) {
+			// Probe before suite teardown clears every snapshot. Check the
+			// successful cases too so the probe cannot pass by always failing.
+			sc.After(func(ctx context.Context, _ *godog.Scenario, _ error) (context.Context, error) {
+				selectable = storage.Capture(context.WithoutCancel(ctx), "postgresql", "history", "", "$", "probe") == nil
+				return ctx, nil
+			})
 			s.Register(sc)
 			sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 				state, _ := stepport.FromContext(ctx)
@@ -74,6 +81,9 @@ func runResultSteps(t *testing.T, ctx context.Context, d Result, open connect, f
 	}
 	if status := runner.Run(); seen == nil || (status == 0) != (failure == nil) {
 		t.Fatalf("unexpected suite status %d, failure %v", status, failure)
+	}
+	if selectable != expectSnapshot {
+		t.Errorf("last history snapshot available before teardown = %t, want %t", selectable, expectSnapshot)
 	}
 	return seen, failure
 }
@@ -159,7 +169,7 @@ func TestResultWait(t *testing.T) {
 					duration = "3s"
 				}
 				steps := historyStep + ` within "` + duration + `"` + "\n    And " + captureStep
-				after, err := runResultSteps(t, ctx, historyResult(), open, oneRow, steps)
+				after, err := runResultSteps(t, ctx, historyResult(), open, oneRow, steps, tc.want == "")
 				if opened != tc.attempts || closed != opened || time.Since(start) != tc.elapsed {
 					t.Fatalf("opened %d, closed %d in %s, failure %v", opened, closed, time.Since(start), err)
 				}
@@ -176,9 +186,6 @@ func TestResultWait(t *testing.T) {
 				}
 				if tc.name == "timeout" && (!strings.Contains(err.Error(), "175ms") || !strings.Contains(err.Error(), "4 checks")) {
 					t.Fatal("missing timeout evidence")
-				}
-				if storage.Capture(context.WithoutCancel(after), "postgresql", "history", "", "$[0].amount", "retry") == nil {
-					t.Fatal("failed wait retained a snapshot")
 				}
 			})
 		})
@@ -227,7 +234,7 @@ func TestResultCaptureBoundaries(t *testing.T) {
 					close: func(context.Context) error { return nil },
 				}, nil
 			}
-			ctx, err := runResultSteps(t, t.Context(), historyResult(), open, tc.fixture, tc.steps)
+			ctx, err := runResultSteps(t, t.Context(), historyResult(), open, tc.fixture, tc.steps, tc.want != unavailable)
 			sc, _ := stepport.FromContext(ctx)
 			v, _ := sc.Get("saved")
 			if reads != tc.reads {
@@ -241,9 +248,6 @@ func TestResultCaptureBoundaries(t *testing.T) {
 			}
 			if err == nil || strings.Contains(err.Error(), "private") || v != "original" {
 				t.Fatalf("invalid capture changed an existing value or leaked data: %v", err)
-			}
-			if tc.want == unavailable && storage.Capture(ctx, "postgresql", "history", "", "$", "stale") == nil {
-				t.Fatal("a stale or ambiguous snapshot was selectable")
 			}
 		})
 	}
@@ -279,7 +283,7 @@ func TestCaptureWireValues(t *testing.T) {
     And I save the PostgreSQL result "history" field "$[0].status.json.note" as "note"
     And I save the PostgreSQL result "history" field "$[0].status.json.id" as "id"
     And I save the PostgreSQL result "history" field "$[0].status.json.result" as "result"`
-	ctx, err := runResultSteps(t, t.Context(), d, open, fixture, steps)
+	ctx, err := runResultSteps(t, t.Context(), d, open, fixture, steps, true)
 	if err != nil || reads != 1 {
 		t.Fatalf("expected four captures from one read, got %d reads and %v", reads, err)
 	}

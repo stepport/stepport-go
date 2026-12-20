@@ -49,6 +49,15 @@ func sampleReply(data string, expiry int64) testConn {
 	return testConn{response: transaction([]byte(data), expiry, 50002)}
 }
 
+func expectSnapshot(t *testing.T, d Record, want bool) func(context.Context) {
+	return func(ctx context.Context) {
+		got := storage.Capture(ctx, "redis", d.Name, "key:"+d.Prefix+keyID, "$", "probe") == nil
+		if got != want {
+			t.Errorf("record snapshot available before teardown = %t, want %t", got, want)
+		}
+	}
+}
+
 func (seq replies) reader(t *testing.T) connect {
 	i := 0
 	t.Cleanup(func() {
@@ -125,7 +134,8 @@ func TestRecordWaits(t *testing.T) {
 					return read(ctx)
 				}
 				start := time.Now()
-				status, ctx, err := runScenario(t, t.Context(), e, "  Scenario: Wait\n    Then "+tc.step+"\n", cfg)
+				probe := expectSnapshot(t, d, tc.want == "" && tc.step != absent+within)
+				status, ctx, err := runScenario(t, t.Context(), e, "  Scenario: Wait\n    Then "+tc.step+"\n", probe, cfg)
 				if (status == 0) != (tc.want == "") || (err == nil) != (tc.want == "") ||
 					err != nil && (!strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "private")) {
 					t.Fatalf("expected %q, got %v", tc.want, err)
@@ -171,7 +181,8 @@ func TestRecordWaitDeadline(t *testing.T) {
 					ctx = parent
 				}
 				attempts := 0
-				e := NewRecords(exampleReader(), exampleRecord()).(namedRecords)
+				d := exampleRecord()
+				e := NewRecords(exampleReader(), d).(namedRecords)
 				e.open = func(read context.Context) (redis.Conn, error) {
 					attempts++
 					if attempts == 1 {
@@ -183,7 +194,7 @@ func TestRecordWaitDeadline(t *testing.T) {
 				start := time.Now()
 				status, _, err := runScenario(t, ctx, e, `  Scenario: Stop
     Then `+present+` within "`+tc.within+`"
-`)
+`, expectSnapshot(t, d, false))
 				if status == 0 || err == nil || !strings.Contains(err.Error(), tc.want) || attempts != 2 || time.Since(start) != tc.elapsed {
 					t.Fatalf("got %v after %d reads in %s", err, attempts, time.Since(start))
 				}
@@ -212,14 +223,13 @@ func TestCleanupMustCompleteBeforePublication(t *testing.T) {
 			return delayedCleanup{&c, read}, nil
 		}
 		start := time.Now()
-		status, ctx, err := runScenario(t, t.Context(), e, "  Scenario: Deadline\n    Then "+present+within+"\n")
+		status, ctx, err := runScenario(t, t.Context(), e, "  Scenario: Deadline\n    Then "+present+within+"\n", expectSnapshot(t, d, false))
 		if status == 0 || err == nil || !strings.Contains(err.Error(), "120ms (1 check") ||
 			time.Since(start) != 120*time.Millisecond || c.closed != 1 {
 			t.Fatalf("expected timeout during cleanup, got %v", err)
 		}
-		if len(ctx.Value(samplesKey{}).(samples)) != 0 ||
-			storage.Capture(ctx, "redis", "result", "key:"+d.Prefix+keyID, "$.count", "number") == nil {
-			t.Error("late cleanup published a snapshot")
+		if len(ctx.Value(samplesKey{}).(samples)) != 0 {
+			t.Error("late cleanup published a baseline")
 		}
 	})
 }
@@ -245,7 +255,7 @@ func TestCaptureVerifiedRecord(t *testing.T) {
     And I save the Redis record "result" for "key" field "$.id" as "literal"
     And I save the Redis record "result" for "key" field "$.value" as "nullable"
 `
-		status, ctx, err := runScenario(t, t.Context(), e, body, cfg)
+		status, ctx, err := runScenario(t, t.Context(), e, body, expectSnapshot(t, d, true), cfg)
 		if status != 0 || err != nil {
 			t.Fatalf("capture failed: %v", err)
 		}
@@ -295,14 +305,13 @@ func TestCaptureRejectsStaleOrAmbiguousRecord(t *testing.T) {
 				}
 				e := NewRecords(exampleReader(), d).(namedRecords)
 				e.open = tc.reads.reader(t)
-				status, ctx, err := runScenario(t, t.Context(), e, "  Scenario: Rejected\n    Then "+tc.body+"\n")
+				var probe func(context.Context)
+				if len(tc.reads) > 1 {
+					probe = expectSnapshot(t, d, false)
+				}
+				status, ctx, err := runScenario(t, t.Context(), e, "  Scenario: Rejected\n    Then "+tc.body+"\n", probe)
 				if status == 0 || err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "private") {
 					t.Fatalf("unexpected result: %v", err)
-				}
-				if len(tc.reads) > 1 {
-					if err := storage.Capture(ctx, "redis", "result", "key:"+d.Prefix+keyID, "$.count", "number"); err == nil {
-						t.Error("old snapshot survived a failed read")
-					}
 				}
 				sc, _ := stepport.FromContext(ctx)
 				if got, ok := sc.Get("number"); !ok || got != 42 {
