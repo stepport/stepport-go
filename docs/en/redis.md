@@ -5,8 +5,8 @@
 payment twice. Both responses must identify the original payment. The Redis
 entry must keep its original expiry and the bank must receive one request.
 
-The [read-only Go extension](../../redis) works with [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0)
-and [v0.5.0](release-notes.md). The CLI, [HTTP suite](payments.md#run)
+The [read-only Go extension](../../redis) works with [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+and the [v0.6.0 candidate](release-notes.md). The CLI, [HTTP suite](payments.md#run)
 and [PostgreSQL suite](postgresql.md#run) run independently of Redis.
 
 <a id="run"></a>

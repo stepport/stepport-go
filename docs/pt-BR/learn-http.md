@@ -42,8 +42,9 @@ em um módulo novo. Mantenha o terminal aberto para o [exercício de pagamento](
 ## 2. Execute três exercícios de pagamento
 
 Use o checkout atual do StepPort Go com Git, Python 3.12, Docker Compose com
-`--wait` e a CLI v0.5.0 recém-instalada. Escolha o bloco do seu terminal. O
-[executor](../../scripts/run_payment.py) inicia um serviço limpo a cada execução.
+`--wait` e a CLI do [guia inicial](getting-started.md#consumer).
+Escolha o bloco do seu terminal. O [executor](../../scripts/run_payment.py)
+inicia um serviço limpo a cada execução.
 
 ```sh
 cd "$repo"

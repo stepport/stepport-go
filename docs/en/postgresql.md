@@ -6,8 +6,8 @@ keyed request twice. Each response must identify the same payment. The
 database must contain one creation row for the customer and the bank must
 have received one authorisation request.
 
-The [Go extension](../../postgresql) works with [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0)
-and [v0.5.0](release-notes.md). The CLI and the [HTTP suite](payments.md#run)
+The [Go extension](../../postgresql) works with [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+and the [v0.6.0 candidate](release-notes.md). The CLI and the [HTTP suite](payments.md#run)
 run without a database.
 
 <a id="run"></a>

@@ -41,8 +41,9 @@ module. Keep the terminal open for the [payment lesson](#payment).
 ## 2. Run three payment exercises
 
 Use the current StepPort Go checkout with Git, Python 3.12, Docker Compose with
-`--wait` and the v0.5.0 CLI just installed. Use the block for your terminal. The
-[runner](../../scripts/run_payment.py) returns to a clean service on each invocation.
+`--wait` and the CLI from the [quickstart](getting-started.md#consumer).
+Use the block for your terminal. The [runner](../../scripts/run_payment.py)
+starts a clean service on each invocation.
 
 ```sh
 cd "$repo"

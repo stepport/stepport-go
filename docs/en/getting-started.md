@@ -46,9 +46,11 @@ library below. The CLI needs a running service only for [execution](#service).
 <a id="consumer"></a>
 ## Install the CLI and library
 
-Use [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
-for the example, CLI, library and optional storage extensions. If your
-clone lacks the tag, run `git fetch origin tag v0.5.0` first.
+The [v0.6.0 candidate](release-notes.md) uses [commit 8b12992](https://github.com/stepport/stepport-go/commit/8b129920d33cbb2779e2200e21c46202f313fadb)
+for the example, CLI, library and optional storage extensions.
+To use the published [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0),
+change the value of `revision` below to `v0.5.0`. If your clone lacks the
+tag, run `git fetch origin tag v0.5.0` first.
 
 Start at the root of a full clone. Stay in the same terminal to keep the
 repository path (`repo`), version (`revision`), temporary module directory
@@ -59,7 +61,7 @@ in this terminal and uses a new module without a local `replace`.
 
 ```sh
 repo=$PWD
-revision=v0.5.0
+revision=8b129920d33cbb2779e2200e21c46202f313fadb
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -80,7 +82,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = 'v0.5.0'
+$revision = '8b129920d33cbb2779e2200e21c46202f313fadb'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -106,7 +108,8 @@ go test -count=1 -v ./...
 ```
 
 Compare the StepPort version in the binary's `mod` line with `go list -m`.
-Both should show `v0.5.0`.
+Both should show the same Go pseudo-version ending in `-8b129920d33c`
+for the candidate, or `v0.5.0` for the published release.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -201,16 +204,16 @@ Next, [create and retrieve a payment](learn-http.md#payment) using
 <a id="candidate"></a>
 ## Compatibility and rollback
 
-StepPort Go v0.5.0 keeps the 30 built-in steps from v0.4.0 and adds 63 HTTP
-steps. Use the same revision for the CLI and library. From the repository
-root, [check one scenario from each phase](release-notes.md#preview)
-without starting a service. Check your own step patterns for overlaps
-in a [Go suite](core.md#existing). The CLI only knows built-in steps.
+The candidate keeps all 93 built-in steps from v0.5.0 and adds six,
+bringing the total to 99. With the candidate CLI, [check five scenarios](release-notes.md#preview)
+that use the new steps without starting a service. Check your own step
+patterns for overlaps in a
+[Go suite](core.md#existing). The CLI only knows built-in steps.
 
 The HTTP example and CLI work without storage drivers. Install
 [PostgreSQL](postgresql.md#read) or [Redis](redis.md#register) at the
-library revision if you need them. Review the [WireMock changes](release-notes.md#compatibility)
-and keep the [v0.4.0 rollback commands](release-notes.md#rollback) with
+library revision if you need them. Review the [upgrade guide](release-notes.md#compatibility)
+and keep the [v0.5.0 rollback commands](release-notes.md#rollback) with
 your CI configuration.
 
 This checkout tests [Playground 32356f1](https://github.com/stepport/stepport-playground/tree/32356f1fb97abb5fa043a48d43616f5cdcfe7830)
