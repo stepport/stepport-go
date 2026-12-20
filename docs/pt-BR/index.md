@@ -7,6 +7,7 @@ Experimente o [guia do Core](core.md) com o patch mais recente do Go 1.26
 inclui uma extensão com configuração tipada e uma suíte Godog existente.
 Dispensa Docker.
 
+Veja no [exercício de HTTP](learn-http.md) como um pagamento se recupera de uma falha na consulta ao cliente.
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
 limpo ou contra um serviço externo. [Encontre um step por tarefa](steps.md)
 para verificar uma resposta, inspecionar uma nova tentativa ou detectar
@@ -40,6 +41,9 @@ preserva o ID do pagamento e o instante de expiração original.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade
+
+Use a [referência da v0.5.0 e a planilha de comparação](author-baseline.md) para
+comparar o esforço de escrever um teste e os defeitos que ele detecta.
 
 Fixe a revisão do StepPort Go no seu módulo. A API pode mudar antes da
 v1.0.0. Ao atualizar, compare a API pública Go, os [padrões dos steps](../../spec/steps.json),

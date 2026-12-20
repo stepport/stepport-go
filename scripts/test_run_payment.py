@@ -24,6 +24,44 @@ def collision(project, service, port=32772):
 
 
 class PaymentRunnerTest(unittest.TestCase):
+    def test_lesson_checks_every_selection_before_running_and_cleans_up(self):
+        cli = str(Path("consumer module/bin/stepport").resolve())
+        targets = [
+            ["--tags", "@P01", "features/authorization.feature"],
+            ["--tags", "@P16", "features/lifecycle.feature"],
+            ["../examples/payments/retry.feature"],
+        ]
+        for fail in (None, 2, 5):
+            calls = []
+
+            def command(args, *, cwd, env, **kwargs):
+                if args[0] == "docker":
+                    self.assertNotIn("compose.notifications.yaml", args)
+                    return subprocess.CompletedProcess(args, 0, stdout="127.0.0.1:12345")
+                self.assertEqual(args[0], cli)
+                self.assertEqual(cwd, ROOT / "acceptance")
+                self.assertNotIn("STEPPORT_HTTPCLIENT__BASEURL", env)
+                self.assertNotIn("NOTIFICATION_URL", env)
+                for key in ("APP_URL", "CUSTOMER_URL", "BANK_URL"):
+                    self.assertEqual(env[key], "http://127.0.0.1:12345")
+                self.assertTrue(kwargs["check"])
+                calls.append(args[1:])
+                if len(calls) == fail:
+                    raise subprocess.CalledProcessError(1, args)
+                return subprocess.CompletedProcess(args, 0)
+
+            with self.subTest(fail=fail), patch("sys.stdout", new_callable=StringIO), \
+                    patch.dict(os.environ, STEPPORT_HTTPCLIENT__BASEURL="unused", NOTIFICATION_URL="unused"), \
+                    patch("run_payment.subprocess.run", side_effect=command) as process:
+                if fail:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        run(Path("playground"), lesson=cli)
+                else:
+                    run(Path("playground"), lesson=cli)
+                expected = [[action, *target] for action in ("check", "run") for target in targets]
+                self.assertEqual(calls, expected[:fail])
+                self.assertIn("down", process.call_args.args[0])
+
     def test_causal_overlay_uses_the_checkout_and_requires_the_negative_control(self):
         checkout = Path("playground").resolve()
         name = "TestCustomerBeforeBank"

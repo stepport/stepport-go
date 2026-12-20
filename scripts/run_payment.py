@@ -118,7 +118,20 @@ def replacement_port(busy):
             return str(second.getsockname()[1])
 
 
-def run(directory):
+def run_lesson(cli, env):
+    """Use the consumer's CLI and the disposable service for the three exercises."""
+    exercises = [
+        ("P01", ["--tags", "@P01", "features/authorization.feature"]),
+        ("P16", ["--tags", "@P16", "features/lifecycle.feature"]),
+        ("Retry", ["../examples/payments/retry.feature"]),
+    ]
+    for action in ("check", "run"):
+        for label, selection in exercises:
+            print(f"[{label}] stepport {action} {' '.join(selection)}", flush=True)
+            subprocess.run([str(cli), action, *selection], cwd=ROOT / "acceptance", env=env, check=True)
+
+
+def run(directory, *, lesson=None):
     project = "stepport-" + uuid.uuid4().hex
     # Local overrides must never redirect this test to a shared environment.
     env = {k: v for k, v in os.environ.items() if not k.startswith("STEPPORT_")}
@@ -141,21 +154,27 @@ def run(directory):
         result.check_returncode()
         return result.stdout
 
-    def test(*selection):
+    def service_environment():
         test_env = env.copy()
         for service, key in services.items():
             address = compose("port", service, "8080", capture=True).strip()
             if not address:
                 raise RuntimeError(f"missing published port for {service}")
             test_env[key] = "http://" + address
+        return test_env
+
+    def test(*selection):
         result = subprocess.run(
             ["go", "test", "-count=1", "-race", "-json", "-tags=acceptance", *selection, "./acceptance"],
-            cwd=ROOT, env=test_env, text=True, stdout=subprocess.PIPE,
+            cwd=ROOT, env=service_environment(), text=True, stdout=subprocess.PIPE,
         )
         return passed_tests(result)
 
     try:
         compose("up", "--build", "--wait", "--wait-timeout", "90")
+        if lesson is not None:
+            run_lesson(lesson, service_environment())
+            return
         base = test("-skip", "^TestNotifications$")
         # Recreate the application with delivery enabled only for @needs-notifications.
         # Re-read all ports after Compose applies the overlay.
@@ -188,9 +207,13 @@ def run(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clone", type=Path, nargs="?", help="local Playground Git clone")
+    parser.add_argument("--lesson", type=Path, metavar="CLI",
+                        help="run only the payment lesson with the supplied StepPort executable")
     args = parser.parse_args()
+    cli = args.lesson.resolve(strict=True) if args.lesson else None
     with tempfile.TemporaryDirectory(prefix="stepport-") as directory:
         checkout(directory, args.clone.resolve(strict=True) if args.clone else PLAYGROUND)
         check_contract_fixtures(directory)
-        check_dependency_failures(directory)
-        run(directory)
+        if cli is None:
+            check_dependency_failures(directory)
+        run(directory, lesson=cli)
