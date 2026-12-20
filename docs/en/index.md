@@ -41,6 +41,7 @@ Check [headers, cookies and OpenAPI responses](http-semantics.md),
 or [send concurrent requests](http-concurrency.md).
 Use the [optional PostgreSQL extension](postgresql.md) in a Go suite to
 verify that creation and replay leave one payment row.
+Compare [complete histories and typed results](postgresql.md#rows) for one customer.
 Use the [optional Redis extension](redis.md) to verify that replay preserves
 the payment ID and the original expiry.
 Check [report snapshots](redis.md#records) by name and review the
@@ -86,7 +87,7 @@ python3 scripts/check_docs.py --base origin/main
 The scenario check parses Gherkin, expands backgrounds and verifies step
 matching. Go tests require every registered example in a success scenario
 and check P25 and P27 locally. Run the [HTTP suite](payments.md#run) for
-P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30 and the
+P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30, P82 and P83 and the
 [Redis suite](redis.md#run) for P31 and P78–P81.
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning

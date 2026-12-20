@@ -41,6 +41,7 @@ Confira [cabeçalhos, cookies e respostas OpenAPI](http-semantics.md),
 ou [envie requisições concorrentes](http-concurrency.md).
 Use a [extensão opcional do PostgreSQL](postgresql.md) em uma suíte Go para
 confirmar que a criação e a repetição deixam uma só linha de pagamento.
+Compare [históricos completos e resultados tipados](postgresql.md#rows) de um cliente.
 Use a [extensão opcional do Redis](redis.md) para verificar se a repetição
 preserva o ID do pagamento e o instante de expiração original.
 Verifique [relatórios](redis.md#records) pelo nome do registro e confira o
@@ -88,7 +89,7 @@ A verificação dos cenários analisa o Gherkin, expande os passos de preparaç�
 e verifica a correspondência dos steps. Os testes Go exigem que cada exemplo
 registrado apareça em um cenário de sucesso e verificam P25 e P27 localmente.
 Execute a [suíte HTTP](payments.md#run) para P01–P29 e P32–P77, a
-[suíte do PostgreSQL](postgresql.md#run) para P30 e a
+[suíte do PostgreSQL](postgresql.md#run) para P30, P82 e P83 e a
 [suíte do Redis](redis.md#run) para P31 e P78–P81.
 Consulte o [guia de contribuição](../../CONTRIBUTING.md) para executar o
 lint, a verificação de vulnerabilidades e o fuzzing. Confira se as traduções

@@ -1,17 +1,17 @@
 <a id="overview"></a>
-# Verifique um único pagamento no PostgreSQL
+# Verifique pagamentos e históricos completos no PostgreSQL
 
 O [P30](../../acceptance/postgresql/features/payment.feature) envia a mesma
 requisição duas vezes com a mesma chave. As duas respostas devem identificar
 o mesmo pagamento. A base deve conter um único registro de criação para o
 cliente e o banco deve ter recebido uma única solicitação de autorização.
 
-A [extensão Go](../../postgresql) funciona com a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+O step do P30 na [extensão Go](../../postgresql) funciona com a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
 e a [v0.6.0](release-notes.md). A CLI e a [suíte HTTP](payments.md#run)
 dispensam banco de dados.
 
 <a id="run"></a>
-## Execute P30 em ambiente isolado
+## Execute a suíte isolada de PostgreSQL
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. Não é preciso fornecer credenciais nem iniciar os serviços.
@@ -36,12 +36,134 @@ intacta após a limpeza em todos os casos. Só o código de teste precisa de
 acesso administrativo para inserir e remover seus próprios dados.
 Use bases descartáveis e dados sintéticos.
 
+O mesmo comando executa `TestPostgreSQLHistory` com
+[P82 e P83](../../acceptance/postgresql/features/history.feature) e dez
+controles negativos. Repita o comando para verificar o isolamento. O P82
+consulta o banco de dados após cada um dos cinco POSTs. Uma entrada inválida
+não cria linhas nem aciona dependências. Uma autorização e uma recusa para
+o mesmo cliente retornam 201. A repetição do primeiro pagamento e o conflito
+com a mesma chave preservam as duas linhas, as duas consultas ao cliente
+e as duas chamadas ao banco. Uma segunda conexão verifica os IDs originais,
+valores, moeda e decisões de forma independente. O P83 usa uma projeção
+controlada. O esquema de pagamentos e os centavos inteiros permanecem iguais.
+
+<a id="rows"></a>
+## Compare um resultado completo
+
+Use `NewResults` deste checkout. Para uma linha na v0.6.0, mantenha
+[o registro existente](#read). Se bastar contar pagamentos, a consulta
+registrada `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
+retorna uma linha com um `BigInt` mesmo quando a contagem é zero. Compare
+o resultado completo para detectar um ID repetido, uma quantia alterada ou
+uma decisão incorreta com a mesma contagem.
+
+Na suíte Go, importe `github.com/stepport/stepport-go/postgresql` e forneça
+a URL da conta de leitura dedicada. Registre a consulta uma vez.
+
+```go
+history := postgresql.Result{
+    Query: postgresql.Query{
+        Name: "paymentHistory",
+        SQL: `SELECT id, customer_id AS "customerId", amount, currency, status
+              FROM playground.payment_creations
+              WHERE customer_id = $1 ORDER BY amount, id`,
+        Bindings: []postgresql.Type{postgresql.UUID},
+        Columns: map[string]postgresql.Type{
+            "id": postgresql.UUID, "customerId": postgresql.UUID,
+            "amount": postgresql.BigInt, "currency": postgresql.Text,
+            "status": postgresql.Text,
+        },
+    },
+    MaxRows: 10, MaxBytes: 4096,
+}
+suite.Use(postgresql.NewResults(postgresql.Reader{
+    URL: os.Getenv("POSTGRES_READER_URL"),
+}, history))
+```
+
+Passe outros resultados como argumentos. Para incluir o step do P30 na mesma
+suíte, forneça as consultas originais em `Reader.Queries`. Os nomes devem ser
+únicos. Na feature, escolha o nome e uma fixture JSON ou YAML. O
+[exemplo](../../acceptance/fixtures/postgresql/history.json) usa o cliente
+da entrada e os dois IDs salvos das respostas originais.
+
+```gherkin
+And the PostgreSQL query "paymentHistory" should return rows using "postgresql/history.json"
+```
+
+```json
+{
+  "bindings": ["${customerId}"],
+  "order": "ordered",
+  "expected": [
+    {"id":"${paymentId}", "customerId":"${customerId}", "amount":1250, "currency":"BRL", "status":"AUTHORIZED"},
+    {"id":"${declinedId}", "customerId":"${customerId}", "amount":9999, "currency":"BRL", "status":"DECLINED"}
+  ]
+}
+```
+
+- Para [nenhuma linha](../../acceptance/fixtures/postgresql/empty.json), use
+  `"expected": []`. O leitor verifica os nomes e tipos PostgreSQL das colunas
+  mesmo quando não recebe linhas. Leituras negadas ou interrompidas sempre falham.
+- Sempre especifique `order`. Use `ordered` com `ORDER BY` determinístico
+  e um critério de desempate. Evite filtrar pelos IDs esperados ou limitar
+  a consulta à contagem esperada. Use [`unordered`](../../acceptance/fixtures/postgresql/unordered.json)
+  para ignorar a ordem das linhas. Duas cópias exigem duas correspondências.
+  A ordem das colunas é livre.
+- Inclua cada coluna uma única vez. Os valores são literais após a expansão
+  dos placeholders. Somente as colunas em `Result.Nullable` aceitam SQL NULL,
+  escrito como `null`. Omitir uma coluna falha mesmo que ela aceite nulos.
+
+<a id="types"></a>
+### Escolha os tipos das colunas
+
+Os parâmetros são posicionais e não aceitam nulos. Apenas `UUID`, `BigInt` e
+`Text` são válidos como parâmetros. A [projeção tipada](../../acceptance/fixtures/postgresql/details.json)
+usa os tipos adicionais **apenas nos resultados**. Cada tipo SQL deve
+corresponder exatamente ao tipo registrado.
+
+| Tipo Go | PostgreSQL | Fixture |
+|---|---|---|
+| `UUID`, `BigInt`, `Text` | `uuid`, `bigint`, `text` | UUID com hífens, inteiro de 64 bits com sinal, string UTF-8 sem NUL. Texto vazio é um valor. |
+| `Boolean` | `boolean` | `true` ou `false` |
+| `Numeric` | `numeric` | Número exato ou string decimal com sintaxe de número JSON. `"1.20"` equivale a `1.2`. Não há arredondamento. |
+| `Date` | `date` | Data de calendário como `"2024-02-29"` |
+| `TimestampTZ` | `timestamptz` | RFC 3339 com `T`, fuso (`Z` ou ±HH:MM) e até seis casas decimais. Compare instantes em UTC. |
+| `JSON`, `JSONB` | `json`, `jsonb` | Envolva o documento em `{"json":valor}`. `{"json":null}` representa nulo JSON. A ordem das chaves é livre, os arrays preservam a ordem e campos ausentes diferem de nulos. |
+
+Os anos devem estar entre 0001 e 9999, inclusive após a conversão para UTC.
+Decimais, inclusive números JSON, aceitam até 4096 bytes e expoente explícito
+de −4096 a 4096. JSON permite até 128 níveis de objetos e arrays. Chaves
+duplicadas no JSON recebido, valores não finitos, números de ponto flutuante
+fornecidos por Go e tipos sem suporte falham. O PostgreSQL pode normalizar
+JSONB antes da leitura.
+
+<a id="limits"></a>
+### Diagnostique o resultado
+
+As [consultas registradas](../../acceptance/postgresql/catalogue_test.go)
+aceitam até 64 colunas. `MaxRows` tem padrão de 100 linhas e máximo de 1000.
+`MaxBytes` tem padrão de 1 MiB e máximo de 4 MiB para os dados dos campos
+em formato texto, somados em todas as linhas. As células esperadas normalizadas
+têm limite total separado de 4 MiB. O leitor usa UTF-8, datas ISO e UTC.
+Os [prazos de leitura e encerramento](#verification) valem para os dois
+steps. A comparação sem ordem conta linhas completas sem testar permutações.
+
+Para `invalid columns`, confira os aliases e tipos SQL. Para `invalid value`,
+confira a coluna indicada e se ela aceita nulos. Para `missing rows` ou
+`extra rows`, verifique o filtro e o histórico de criações. Uma divergência
+indica a primeira linha e coluna diferentes no modo ordenado ou a primeira
+linha esperada sem correspondência no modo sem ordem. A numeração começa em um.
+Ultrapassar o limite de linhas ou bytes faz a asserção falhar sem aceitar um
+resultado truncado. Execute os [casos de linhas](../../spec/postgresql-rows.json)
+e [casos de valores](../../spec/postgresql-values.json) com `go test ./postgresql`.
+
 <a id="read"></a>
-## Registre uma consulta somente de leitura
+## Registre uma consulta de uma linha
 
 No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
 com o commit ou a tag da biblioteca. Instale a extensão e verifique o
-registro do step do P30 sem banco de dados.
+registro dos steps sem banco de dados.
 
 ```sh
 go get "github.com/stepport/stepport-go/postgresql@$revision"

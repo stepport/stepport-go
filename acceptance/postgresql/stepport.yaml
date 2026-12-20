@@ -19,3 +19,9 @@ httpmock:
         status: 200
         headers: {Content-Type: application/json}
         bodyFile: responses/authorized.json
+    decide-payments:
+      provider: bank
+      request: {method: POST, path: /authorizations}
+      responses:
+        - {status: 200, json: {decision: AUTHORIZED}}
+        - {status: 200, json: {decision: DECLINED}}

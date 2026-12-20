@@ -1,0 +1,14 @@
+{
+  "bindings": ["${customerId}"],
+  "order": "unordered",
+  "expected": [
+    {
+      "id": "${declinedId}", "customerId": "${customerId}",
+      "amount": 9999, "currency": "BRL", "status": "DECLINED"
+    },
+    {
+      "id": "${paymentId}", "customerId": "${customerId}",
+      "amount": 1250, "currency": "BRL", "status": "AUTHORIZED"
+    }
+  ]
+}

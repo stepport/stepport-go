@@ -1,17 +1,17 @@
 <a id="overview"></a>
-# Verify one payment in PostgreSQL
+# Verify payments and complete histories in PostgreSQL
 
 [P30](../../acceptance/postgresql/features/payment.feature) sends the same
 keyed request twice. Each response must identify the same payment. The
 database must contain one creation row for the customer and the bank must
 have received one authorisation request.
 
-The [Go extension](../../postgresql) works with [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+The P30 step in the [Go extension](../../postgresql) works with [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
 and [v0.6.0](release-notes.md). The CLI and the [HTTP suite](payments.md#run)
 run without a database.
 
 <a id="run"></a>
-## Run P30 in isolation
+## Run the isolated PostgreSQL suite
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. No credentials or running services are required.
@@ -34,12 +34,130 @@ rows and checks that another customer's row survives cleanup in every case.
 Only the test harness needs administrative access to seed and remove its
 own data. Use disposable databases and synthetic data.
 
+The same command runs `TestPostgreSQLHistory` for
+[P82 and P83](../../acceptance/postgresql/features/history.feature) and ten
+negative controls. Repeat it to check isolation. P82 reads after each of
+five POSTs. Invalid input leaves no rows or downstream calls. One approval
+and one decline for the same customer both return 201. Replaying the first
+payment and conflicting on its key leave exactly two rows, two customer
+lookups and two bank calls. A second connection verifies the original IDs,
+amounts, currency and decisions independently. P83 uses a controlled
+projection. The payment schema and integer cents stay unchanged.
+
+<a id="rows"></a>
+## Compare a complete result
+
+Use `NewResults` from this checkout. For one row on v0.6.0, keep
+[the existing registration](#read). If the question is simply how many
+payments exist, a registered `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
+returns one `BigInt` row even for zero. Use the complete result to detect
+a repeated ID, a changed amount or an incorrect decision at the same count.
+
+In your Go suite, import `github.com/stepport/stepport-go/postgresql` and
+provide the dedicated reader URL. Register the query once.
+
+```go
+history := postgresql.Result{
+    Query: postgresql.Query{
+        Name: "paymentHistory",
+        SQL: `SELECT id, customer_id AS "customerId", amount, currency, status
+              FROM playground.payment_creations
+              WHERE customer_id = $1 ORDER BY amount, id`,
+        Bindings: []postgresql.Type{postgresql.UUID},
+        Columns: map[string]postgresql.Type{
+            "id": postgresql.UUID, "customerId": postgresql.UUID,
+            "amount": postgresql.BigInt, "currency": postgresql.Text,
+            "status": postgresql.Text,
+        },
+    },
+    MaxRows: 10, MaxBytes: 4096,
+}
+suite.Use(postgresql.NewResults(postgresql.Reader{
+    URL: os.Getenv("POSTGRES_READER_URL"),
+}, history))
+```
+
+Supply additional results as arguments. To include the P30 step in this
+suite, put the original queries in `Reader.Queries`. Every name must be
+unique. In the feature, choose the name and a JSON or YAML fixture. The
+[example](../../acceptance/fixtures/postgresql/history.json) uses the
+customer from the input and the two IDs saved from the original responses.
+
+```gherkin
+And the PostgreSQL query "paymentHistory" should return rows using "postgresql/history.json"
+```
+
+```json
+{
+  "bindings": ["${customerId}"],
+  "order": "ordered",
+  "expected": [
+    {"id":"${paymentId}", "customerId":"${customerId}", "amount":1250, "currency":"BRL", "status":"AUTHORIZED"},
+    {"id":"${declinedId}", "customerId":"${customerId}", "amount":9999, "currency":"BRL", "status":"DECLINED"}
+  ]
+}
+```
+
+- For [no rows](../../acceptance/fixtures/postgresql/empty.json), use
+  `"expected": []`. The reader checks column names and PostgreSQL types
+  even when no rows arrive. A denied or interrupted read always fails.
+- Always specify `order`. Use `ordered` with a deterministic SQL `ORDER BY`
+  including a tie-breaker. Avoid filtering by expected IDs or limiting the
+  query to the expected count. Use [`unordered`](../../acceptance/fixtures/postgresql/unordered.json)
+  for a multiset. Two copies of a row require two matches. Column order is free.
+- Include every column exactly once. Values are literal after placeholder
+  expansion. Only columns listed in `Result.Nullable` accept SQL NULL,
+  written as `null`. Omitting a column fails even if it is nullable.
+
+<a id="types"></a>
+### Choose the column types
+
+Bindings are positional and non-null. Only `UUID`, `BigInt` and `Text`
+are valid for parameters. The [typed projection](../../acceptance/fixtures/postgresql/details.json)
+uses the additional types for **results only**. Each SQL type must match
+the registered type exactly.
+
+| Go type | PostgreSQL | Fixture |
+|---|---|---|
+| `UUID`, `BigInt`, `Text` | `uuid`, `bigint`, `text` | Hyphenated UUID, signed 64-bit integer, UTF-8 string without NUL. Empty text is a value. |
+| `Boolean` | `boolean` | `true` or `false` |
+| `Numeric` | `numeric` | Exact number or decimal string in JSON number syntax. `"1.20"` equals `1.2`. No rounding. |
+| `Date` | `date` | Calendar date such as `"2024-02-29"` |
+| `TimestampTZ` | `timestamptz` | RFC 3339 with `T`, a zone (`Z` or ±HH:MM) and up to six fractional digits. Compare instants in UTC. |
+| `JSON`, `JSONB` | `json`, `jsonb` | Wrap the document as `{"json":value}`. `{"json":null}` is JSON null. Object order is free, arrays retain order and missing fields differ from null. |
+
+Years must fall within 0001–9999, including after UTC conversion. Decimal
+tokens, including JSON numbers, allow at most 4096 bytes and an explicit
+exponent from −4096 through 4096. JSON permits 128 levels of containers.
+Duplicate keys in received JSON, non-finite values, floats supplied by Go
+and unsupported types fail. PostgreSQL can normalize JSONB before reading.
+
+<a id="limits"></a>
+### Diagnose a result
+
+The [registered SELECTs](../../acceptance/postgresql/catalogue_test.go)
+have at most 64 columns. `MaxRows` defaults to 100, up to 1000. `MaxBytes`
+defaults to 1 MiB, up to 4 MiB of text-format field data across all rows.
+Normalized expected cells have a separate 4 MiB total limit. The reader
+uses UTF-8, ISO dates and UTC. The [read and cleanup budgets](#verification)
+apply to both steps. Unordered comparison counts complete rows without
+trying permutations.
+
+For `invalid columns`, check aliases and SQL types. For `invalid value`,
+check the reported column and nullability. For `missing rows` or
+`extra rows`, check the filter and creation history. A mismatch names
+the first differing row and column in ordered mode or the first unmatched
+expected row in unordered mode. Row numbers start at one. A row or byte
+limit fails the assertion without accepting a truncated prefix.
+Run the [row cases](../../spec/postgresql-rows.json) and
+[value cases](../../spec/postgresql-values.json) with `go test ./postgresql`.
+
 <a id="read"></a>
-## Register a read-only query
+## Register a single-row query
 
 In the [quickstart module](getting-started.md#consumer), keep `revision` set
 to the commit or tag used for the library. Install the extension and check
-its registration against P30 without a database.
+the registered forms without a database.
 
 ```sh
 go get "github.com/stepport/stepport-go/postgresql@$revision"

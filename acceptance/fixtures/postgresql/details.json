@@ -1,0 +1,24 @@
+{
+  "bindings": ["${customerId}", 1250, "customer's note"],
+  "order": "unordered",
+  "expected": [
+    {
+      "approved": true, "gross": "9007199254740993.25", "posted": "2024-02-29",
+      "processed": "2024-02-29T20:59:59.123456-03:00",
+      "payload": {"json": {"cents": 1250, "customer": "${customerId}"}},
+      "proof": {"json": null}, "note": null
+    },
+    {
+      "approved": true, "gross": "9007199254740993.25", "posted": "2024-02-29",
+      "processed": "2024-02-29T20:59:59.123456-03:00",
+      "payload": {"json": {"cents": 1250, "customer": "${customerId}"}},
+      "proof": {"json": null}, "note": null
+    },
+    {
+      "approved": false, "gross": "9007199254740993.25", "posted": "2024-02-29",
+      "processed": "2024-02-29T20:59:59.123456-03:00",
+      "payload": {"json": {"cents": 1250, "customer": "${customerId}"}},
+      "proof": null, "note": "customer's note"
+    }
+  ]
+}

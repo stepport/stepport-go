@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -19,7 +20,11 @@ type connection interface {
 
 type connect func(context.Context) (connection, error)
 
-func (q Query) read(ctx context.Context, open connect, args []any, want map[string]any) (err error) {
+func (q Query) read(ctx context.Context, open connect, args []any, want map[string]any) error {
+	return q.readQuery(ctx, open, args, func(ctx context.Context, rows pgx.Rows) error { return q.compare(ctx, rows, want) })
+}
+
+func (q Query) readQuery(ctx context.Context, open connect, args []any, compare func(context.Context, pgx.Rows) error) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, readBudget)
 	defer cancel()
 	if ctx.Err() != nil {
@@ -32,7 +37,7 @@ func (q Query) read(ctx context.Context, open connect, args []any, want map[stri
 	defer func() {
 		cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), readBudget)
 		defer stop()
-		if conn.Close(cleanup) != nil {
+		if conn.Close(cleanup) != nil || cleanup.Err() != nil {
 			err = errors.Join(err, errors.New("connection cleanup failed"))
 		}
 	}()
@@ -46,7 +51,7 @@ func (q Query) read(ctx context.Context, open connect, args []any, want map[stri
 		}
 		return readFailure(ctx, err)
 	}
-	return q.compare(ctx, rows, want)
+	return compare(ctx, rows)
 }
 
 func (q Query) compare(ctx context.Context, rows pgx.Rows, want map[string]any) error {
@@ -112,12 +117,15 @@ func (kind Type) oid() uint32 {
 // Driver errors may contain credentials, SQL and row data. Never wrap them.
 func readFailure(ctx context.Context, err error) error {
 	var server *pgconn.PgError
+	var oversized *pgproto3.ExceededMaxBodyLenErr
 	switch {
 	case ctx.Err() == context.Canceled || errors.Is(err, context.Canceled):
 		return errors.New("cancelled")
 	case ctx.Err() == context.DeadlineExceeded || errors.Is(err, context.DeadlineExceeded) ||
 		pgconn.Timeout(err) || errors.As(err, &server) && server.Code == "57014":
 		return errors.New("timeout")
+	case errors.As(err, &oversized):
+		return errors.New("byte limit")
 	default:
 		return errors.New("unavailable")
 	}

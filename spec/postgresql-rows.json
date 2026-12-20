@@ -1,0 +1,33 @@
+{
+  "rows": {
+    "A": {"amount": 1250, "status": "AUTHORIZED"},
+    "B": {"amount": 9999, "status": "DECLINED"},
+    "C": {"amount": 1251, "status": "AUTHORIZED"}
+  },
+  "cases": [
+    {"name": "empty", "order": "ordered", "expected": [], "read": [], "outcome": "match"},
+    {"name": "single", "order": "ordered", "expected": ["A"], "read": ["A"], "outcome": "match"},
+    {"name": "history", "order": "ordered", "expected": ["A", "B"], "read": ["A", "B"], "outcome": "match"},
+    {"name": "swapped", "order": "ordered", "expected": ["A", "B"], "read": ["B", "A"], "outcome": "mismatch at row 1 column amount"},
+    {"name": "reordered", "order": "unordered", "expected": ["A", "B"], "read": ["B", "A"], "outcome": "match"},
+    {"name": "repeated row", "order": "unordered", "expected": ["A", "B", "A"], "read": ["A", "A", "B"], "outcome": "match"},
+    {"name": "lost decision", "order": "unordered", "expected": ["A", "B"], "read": ["A", "A"], "outcome": "mismatch at row 2"},
+    {"name": "lost duplicate", "order": "unordered", "expected": ["A", "A", "B"], "read": ["A", "B", "B"], "outcome": "mismatch at row 2"},
+    {"name": "changed amount", "order": "ordered", "expected": ["A", "B"], "read": ["C", "B"], "outcome": "mismatch at row 1 column amount"},
+    {"name": "trailing row", "order": "ordered", "expected": ["A", "B"], "read": ["A", "B", "A"], "outcome": "extra rows"},
+    {"name": "unexpected row", "order": "unordered", "expected": [], "read": ["B"], "outcome": "extra rows"},
+    {"name": "missing row", "order": "unordered", "expected": ["A", "B"], "read": ["A"], "outcome": "missing rows"},
+    {"name": "unknown field on empty", "order": "ordered", "expected": [], "read": [], "outcome": "invalid columns", "fault": "name"},
+    {"name": "wrong type on empty", "order": "unordered", "expected": [], "read": [], "outcome": "invalid columns", "fault": "type"},
+    {"name": "duplicate field", "order": "ordered", "expected": ["A"], "read": ["A"], "outcome": "invalid columns", "fault": "duplicate"},
+    {"name": "missing field", "order": "ordered", "expected": [], "read": [], "outcome": "invalid columns", "fault": "column"},
+    {"name": "partial row", "order": "ordered", "expected": ["A"], "read": ["A"], "outcome": "invalid columns", "fault": "partial"},
+    {"name": "late stream error", "order": "ordered", "expected": ["A"], "read": ["A"], "outcome": "unavailable", "fault": "stream"},
+    {"name": "denied empty", "order": "unordered", "expected": [], "read": [], "outcome": "unavailable", "fault": "denied"},
+    {"name": "cancelled after last", "order": "ordered", "expected": ["A"], "read": ["A"], "outcome": "cancelled", "fault": "cancel"},
+    {"name": "incomplete cleanup", "order": "ordered", "expected": ["A"], "read": ["A"], "outcome": "connection cleanup failed", "fault": "close"},
+    {"name": "row overflow", "order": "unordered", "expected": ["A"], "read": ["A", "B"], "outcome": "row limit", "fault": "rows"},
+    {"name": "inclusive byte limit", "order": "ordered", "expected": ["A"], "read": ["A"], "outcome": "match", "fault": "exact"},
+    {"name": "byte overflow", "order": "ordered", "expected": ["A", "B"], "read": ["A", "B"], "outcome": "byte limit", "fault": "bytes"}
+  ]
+}
