@@ -70,6 +70,7 @@ func TestRecordScope(t *testing.T) {
 		{present, "store:run2:private"},
 		{present, "store:run:private:other"},
 		{present, "store:run:*"},
+		{present, "panic"},
 		{present + "\n      | private |", ""},
 		{strings.Replace(present, "be present", `match "private.txt"`, 1), ""},
 	} {
@@ -77,6 +78,9 @@ func TestRecordScope(t *testing.T) {
 		d.Bindings = append(d.Bindings, "number", "missing")
 		if tc.built != "" {
 			d.Key = func(string) string { return tc.built }
+		}
+		if tc.built == "panic" {
+			d.Key = func(string) string { panic("private") }
 		}
 		ext := NewRecords(exampleReader(), d).(namedRecords)
 		ext.open = func(context.Context) (redis.Conn, error) {

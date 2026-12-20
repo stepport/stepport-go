@@ -162,10 +162,21 @@ func (d Record) key(sc *stepport.Scenario, binding string) (string, bool) {
 	}
 	key := d.Prefix + value
 	if d.Key != nil {
-		key = d.Key(value)
+		key = d.buildKey(value)
 	}
 	suffix, scoped := strings.CutPrefix(key, d.Prefix)
 	return key, scoped && segment.MatchString(suffix)
+}
+
+// A user-defined builder may panic with the entire binding or raw key.
+// An empty key fails the same scope check as any other invalid result.
+func (d Record) buildKey(value string) (key string) {
+	defer func() {
+		if recover() != nil {
+			key = ""
+		}
+	}()
+	return d.Key(value)
 }
 
 func (e namedRecords) check(ctx context.Context, d Record, operation string, args stepport.Arguments) error {
