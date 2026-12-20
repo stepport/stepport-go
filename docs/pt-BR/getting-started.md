@@ -30,18 +30,16 @@ A [configuração](../../examples/http/stepport.yaml) associa `health` a
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-A [candidata v0.5.0](release-notes.md) usa o [commit que concluiu o plano HTTP](https://github.com/stepport/stepport-go/commit/3e3318070b2ef6448b3e03dd85fe6321c6cb75df).
-Para usar a [v0.4.0 publicada](https://github.com/stepport/stepport-go/releases/tag/v0.4.0),
-defina `revision=v0.4.0` na primeira linha. Se necessário, obtenha a tag com
-`git fetch origin tag v0.4.0`. As duas revisões suportam este exemplo HTTP
-e as duas extensões opcionais de armazenamento.
+Use a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+para o exemplo, a CLI, a biblioteca e as extensões opcionais de armazenamento.
+Se o clone ainda não tiver a tag, execute `git fetch origin tag v0.5.0` primeiro.
 
 Comece em um clone completo. Use o mesmo terminal até o fim para manter
 `revision` e `consumer` disponíveis. O exemplo usa um módulo novo sem
 `replace` local.
 
 ```sh
-revision=3e3318070b2ef6448b3e03dd85fe6321c6cb75df
+revision=v0.5.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -58,8 +56,7 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar a mesma pseudoversão Go terminada em `-3e3318070b2e`
-para a candidata ou `v0.4.0` para a versão publicada.
+Ambas devem indicar `v0.5.0`.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -123,7 +120,7 @@ Use [mocks HTTP](http-mock.md) para testar um pagamento com dependências extern
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-A candidata mantém os 30 steps nativos da v0.4.0 e adiciona 63 steps
+A v0.5.0 mantém os 30 steps nativos da v0.4.0 e adiciona 63 steps
 HTTP. Use a mesma revisão na CLI e na biblioteca. Na raiz do repositório,
 [verifique um cenário de cada etapa](release-notes.md#preview) sem
 iniciar serviços. Confira se os padrões dos seus steps entram em conflito

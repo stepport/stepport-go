@@ -30,18 +30,16 @@ The [configuration](../../examples/http/stepport.yaml) maps `health` to
 <a id="consumer"></a>
 ## Install the CLI and library
 
-The [v0.5.0 candidate](release-notes.md) uses the [commit that completed the HTTP work](https://github.com/stepport/stepport-go/commit/3e3318070b2ef6448b3e03dd85fe6321c6cb75df).
-To use the published [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0),
-set `revision=v0.4.0` on the first line. Fetch the tag with
-`git fetch origin tag v0.4.0` if needed. Both revisions support this HTTP
-example and both optional storage extensions.
+Use [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+for the example, CLI, library and optional storage extensions. If your
+clone lacks the tag, run `git fetch origin tag v0.5.0` first.
 
 Start in a full clone. Use the same shell throughout so `revision` and
 `consumer` stay available. The example uses a new module without a local
 `replace`.
 
 ```sh
-revision=3e3318070b2ef6448b3e03dd85fe6321c6cb75df
+revision=v0.5.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -58,8 +56,7 @@ go test -count=1 -v ./...
 ```
 
 Compare the StepPort version in the binary's `mod` line with `go list -m`.
-Both should show the same Go pseudo-version ending in `-3e3318070b2e`
-for the candidate, or `v0.4.0` for the published release.
+Both should show `v0.5.0`.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -121,7 +118,7 @@ Use [HTTP mocks](http-mock.md) to test a payment with external dependencies.
 <a id="candidate"></a>
 ## Compatibility and rollback
 
-The candidate keeps the 30 built-in steps from v0.4.0 and adds 63 HTTP
+StepPort Go v0.5.0 keeps the 30 built-in steps from v0.4.0 and adds 63 HTTP
 steps. Use the same revision for the CLI and library. From the repository
 root, [check one scenario from each phase](release-notes.md#preview)
 without starting a service. Check your own step patterns for overlaps

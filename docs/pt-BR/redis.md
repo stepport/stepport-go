@@ -7,7 +7,7 @@ devem identificar o pagamento original. O registro no Redis deve manter o
 instante de expiração original e o banco deve receber uma única requisição.
 
 A [extensão Go somente para leitura](../../redis) funciona com a [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0)
-e a [candidata v0.5.0](release-notes.md). A CLI, a [suíte HTTP](payments.md#run)
+e a [v0.5.0](release-notes.md). A CLI, a [suíte HTTP](payments.md#run)
 e a [suíte do PostgreSQL](postgresql.md#run) funcionam sem Redis.
 
 <a id="run"></a>

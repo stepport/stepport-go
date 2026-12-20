@@ -1,21 +1,20 @@
 # StepPort Go
 
-StepPort Go runs Gherkin component tests with Godog. The
-[v0.5.0 candidate](docs/en/release-notes.md) adds 63 HTTP steps. Check
+StepPort Go runs Gherkin component tests with Godog.
+[StepPort Go v0.5.0](docs/en/release-notes.md) adds 63 HTTP steps. Check
 which calls reached a provider, when the first body byte arrived or
 whether two simultaneous payment requests triggered just one call to the
 [bank authorisation mock](acceptance/features/concurrency.feature).
 
-## Try the candidate without Docker
+## Try v0.5.0 without Docker
 
 Start in a full clone with Git, tar, the latest Go 1.26 patch and no
-`STEPPORT_` overrides. The commands use the [same commit](https://github.com/stepport/stepport-go/commit/3e3318070b2ef6448b3e03dd85fe6321c6cb75df)
-for the examples, CLI and library. To try the [published v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0)
-instead, set `revision=v0.4.0` on the first line. Fetch the tag first
-with `git fetch origin tag v0.4.0` if your clone lacks it.
+`STEPPORT_` overrides. Use the [published tag](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+for the example, CLI and library. If your clone lacks the tag, run
+`git fetch origin tag v0.5.0` first.
 
 ```sh
-revision=3e3318070b2ef6448b3e03dd85fe6321c6cb75df
+revision=v0.5.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -41,7 +40,7 @@ your service and [collect JUnit XML](docs/en/run.md#junit). Try
 
 ## Explore the 93 built-in steps
 
-With the candidate CLI installed, [check one scenario from each phase](docs/en/release-notes.md#preview)
+With the CLI installed, [check one scenario from each phase](docs/en/release-notes.md#preview)
 without starting any services.
 
 - Inspect [mock traffic, retries and call order](docs/en/http-observations.md).
