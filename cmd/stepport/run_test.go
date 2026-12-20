@@ -237,7 +237,15 @@ httpmock:
 			if err != nil {
 				t.Fatal(err)
 			}
+			selected.details = true
 			results, err := selected.execute(ctx)
+			if err != nil {
+				detail := detailedError(selected, results, err)
+				if detail.Cancelled != tc.cancel || detail.CleanupFailed != tc.failCleanup ||
+					strings.Contains(detail.Error(), "private") || (detail.Step == "httpclient.status") != tc.failStep {
+					t.Fatalf("unexpected detailed failure: %v", detail)
+				}
+			}
 			var report strings.Builder
 			if writeErr := writeJUnit(&report, selected, results, err); writeErr != nil {
 				t.Fatal(writeErr)

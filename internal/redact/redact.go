@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
 
 const (
@@ -127,3 +129,7 @@ type safeError struct {
 func (e *safeError) Error() string        { return e.message }
 func (e *safeError) GoString() string     { return strconv.Quote(e.message) }
 func (e *safeError) Is(target error) bool { return errors.Is(e.cause, target) }
+
+// Preserve only the numeric evidence and fixed labels across redaction.
+// The original error remains inaccessible to formatters and errors.Unwrap.
+func (e *safeError) SafeDiagnostic() diagnostic.Facts { return diagnostic.From(e.cause) }

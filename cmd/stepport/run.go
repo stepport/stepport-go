@@ -15,6 +15,7 @@ import (
 type scenarioResult struct {
 	elapsed       time.Duration
 	stepFailure   string
+	report        *failureReport
 	cleanupFailed bool
 	cancelled     bool
 }
@@ -49,7 +50,7 @@ func (s *selection) execute(ctx context.Context) ([]scenarioResult, error) {
 			s.suite.Register(sc)
 			// In sequential mode Godog visits steps in the order checked by
 			// prepare, including background steps and expanded outline rows.
-			sc.StepContext().After(func(ctx context.Context, _ *godog.Step, status godog.StepResultStatus, _ error) (context.Context, error) {
+			sc.StepContext().After(func(ctx context.Context, _ *godog.Step, status godog.StepResultStatus, cause error) (context.Context, error) {
 				if failure != nil {
 					return ctx, nil
 				}
@@ -59,6 +60,9 @@ func (s *selection) execute(ctx context.Context) ([]scenarioResult, error) {
 				}
 				if status != godog.StepPassed {
 					step := s.steps[steps]
+					if s.details {
+						result.report = step.executionReport(cause)
+					}
 					result.stepFailure = fmt.Sprintf("%s:%d: %s failed", step.file, step.line, step.id)
 					failure = errors.New(result.stepFailure)
 					if status == godog.StepSkipped {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
 
@@ -47,7 +48,7 @@ func selectedHeader(ctx context.Context, args stepport.Arguments) ([]string, err
 	}
 	last := ctx.Value(stateKey{}).(*state).last
 	if last.status == 0 {
-		return nil, errors.New("no HTTP response in this scenario")
+		return nil, diagnostic.Mark(diagnostic.Selection, errors.New("no HTTP response in this scenario"))
 	}
 	if !httpconfig.Token(args.Values[0]) {
 		return nil, errors.New("invalid HTTP response header name")
@@ -85,7 +86,7 @@ func headerCount(ctx context.Context, args stepport.Arguments) error {
 		return errors.New("expected a nonnegative HTTP header value count")
 	}
 	if n != len(fields) {
-		return fmt.Errorf("expected %d HTTP response header values, got %d", n, len(fields))
+		return diagnostic.Compare(fmt.Errorf("expected %d HTTP response header values, got %d", n, len(fields)), "values", "exactly", int64(n), int64(len(fields)))
 	}
 	return nil
 }
@@ -122,7 +123,7 @@ func headerDifferent(ctx context.Context, args stepport.Arguments) error {
 func cookieAttribute(ctx context.Context, args stepport.Arguments) error {
 	last := ctx.Value(stateKey{}).(*state).last
 	if last.status == 0 {
-		return errors.New("no HTTP response in this scenario")
+		return diagnostic.Mark(diagnostic.Selection, errors.New("no HTTP response in this scenario"))
 	}
 	if args.DocString != nil || args.Table != nil || !httpconfig.Token(args.Values[0]) {
 		return errors.New("expected a cookie name without extra arguments")

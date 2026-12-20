@@ -21,6 +21,54 @@ O índice cobre os steps integrados à CLI. As extensões de [PostgreSQL](postgr
 - [Confiabilidade](#reliability)
 - [HTTP especializado](#specialized)
 
+<a id="cli"></a>
+## Pesquise pelo terminal
+
+Use uma CLI compilada a partir desta revisão. A v0.5.0 publicada é anterior
+ao comando `steps`. Por exemplo, execute `go install ./cmd/stepport` na raiz
+do repositório com Go 1.26.12 ou um patch 1.26 mais recente e inclua o
+diretório de binários do Go no PATH. A instalação pode baixar dependências.
+Depois de instalar, use os comandos offline em qualquer diretório, mesmo
+sem uma cópia do repositório ou um arquivo de configuração.
+
+```sh
+stepport steps --help
+stepport steps
+stepport steps retry
+stepport steps response time
+stepport steps duplicate notifications
+stepport steps --family window
+stepport steps --id httpmock.windowExact
+stepport steps httpclient.headers
+```
+
+Use palavras em inglês em qualquer ordem. Cada palavra deve corresponder
+a parte de um ID, família, palavra-chave, padrão, objetivo ou [prefixo de
+snippet](snippets.md#format). A busca ignora maiúsculas e minúsculas e mostra
+**todos** os resultados na ordem do guia. Por exemplo, compare o status da
+tentativa com o [intervalo entre tentativas](#spacing) ou o [tempo total da
+resposta](#total) com o [tempo até o primeiro byte do corpo](#phase-time).
+
+Para consultar diretamente uma família ou um step, use o nome da família
+ou o ID exato, respeitando maiúsculas e minúsculas. O ID funciona com ou
+sem `--id`. Copie o exemplo após uma palavra-chave do Gherkin, incluindo
+a tabela ou Doc String, se houver. Confira as instruções da família antes.
+Um step pode depender de um mock configurado, de uma resposta selecionada
+ou de uma captura anterior.
+
+Para detectar uma notificação duplicada, ative o mock antes da ação.
+As três verificações contam chamadas desde a ativação.
+
+| Pergunta | Step | Quando pode passar |
+|---|---|---|
+| Chegou uma única vez até agora? | [httpmock.once](#count) | Na leitura imediata |
+| Chegou dentro do prazo? | [httpmock.eventually](#arrival) | Na primeira chamada observada |
+| Chegou exatamente uma vez durante toda a janela? | [httpmock.windowExact](#window) | Na leitura final, ao término da janela |
+
+O comando retorna 0 para resultados ou ajuda, 1 para busca sem resultados,
+ID ou família desconhecidos ou erro de saída e 2 para argumentos inválidos.
+Os diagnósticos vão para a saída de erro sem repetir a consulta.
+
 <a id="essential"></a>
 ## Requisições essenciais
 

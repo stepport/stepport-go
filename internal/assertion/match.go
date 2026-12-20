@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/fixture"
 	"github.com/stepport/stepport-go/internal/redact"
 )
@@ -54,7 +55,10 @@ func (c Comparison) Match(expected, actual any) error {
 	if err != nil {
 		return err
 	}
-	return test(actual)
+	if err := test(actual); err != nil {
+		return diagnostic.Mark(diagnostic.Mismatch, err)
+	}
+	return nil
 }
 
 func (c Comparison) prepare(expected any) (check, error) {

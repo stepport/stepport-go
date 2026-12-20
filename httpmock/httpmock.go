@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/fixture"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
@@ -124,7 +125,7 @@ func (c catalogue) resolve(sc *stepport.Scenario, src source, args stepport.Argu
 		return d, errors.New("inline definition would shadow a configured mock")
 	}
 	if src != inlineDefinition && !ok {
-		return d, fmt.Errorf("unknown HTTP mock %q", name)
+		return d, diagnostic.Mark(diagnostic.Reference, fmt.Errorf("unknown HTTP mock %q", name))
 	}
 
 	var doc any

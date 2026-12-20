@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/fixture"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
@@ -258,7 +259,7 @@ func exchangeGroup(parent context.Context, group []groupRequest, tr http.RoundTr
 func concurrentStatuses(ctx context.Context, args stepport.Arguments) error {
 	s := ctx.Value(stateKey{}).(*state)
 	if len(s.concurrent) == 0 {
-		return errors.New("no completed concurrent HTTP group")
+		return diagnostic.Mark(diagnostic.Selection, errors.New("no completed concurrent HTTP group"))
 	}
 	if args.Table != nil || args.DocString != nil {
 		return errors.New("unexpected argument for concurrent status check")
@@ -299,7 +300,7 @@ func selectConcurrent(ctx context.Context, args stepport.Arguments) error {
 		}
 	}
 	if len(matches) != 1 {
-		return fmt.Errorf("expected one concurrent response with status %d, got %d", want, len(matches))
+		return diagnostic.Mark(diagnostic.Selection, fmt.Errorf("expected one concurrent response with status %d, got %d", want, len(matches)))
 	}
 	return selectResponse(ctx, stepport.Arguments{Values: matches})
 }

@@ -1,86 +1,128 @@
 <a id="overview"></a>
 # Complete Gherkin steps in VS Code
 
-Use `stepport snippets` to generate workspace completions for the built-in
-[step catalogue](../../spec/steps.json). The command writes JSON to standard
-output. It needs no configuration, features, credentials, running services or
-Docker. Custom Go steps are outside this catalogue.
+Type `sp-health` or `sp-payment` in an empty feature to start with a complete
+scenario. Use [the CLI from this revision](steps.md#cli) for `--guided`.
+The v0.5.0 CLI supports the original `stepport snippets` export.
 
 <a id="install"></a>
-## Try a new workspace
+## Install or refresh workspace snippets
 
-From a checkout containing [the command](../../cmd/stepport), build with the
-latest Go 1.26 patch. The v0.1.0 tag predates the CLI. The build can download
-modules. Generating snippets works offline.
+Open your project folder in VS Code. For the exercises below, use the
+StepPort Go root. Install a language extension that recognises `.feature`
+files as `cucumber` or `gherkin`, such as [Cucumber](https://github.com/cucumber/vscode).
+
+Run one block in that folder. The command generates a preview offline,
+without configuration, credentials, Docker or a running service. POSIX
+prompts before replacing an existing file. PowerShell asks before copying.
+If you already have custom snippets in this file, decline the copy, compare
+`$preview` with `.vscode/stepport.code-snippets` and merge the entries you need.
+
+**POSIX**
 
 ```sh
-demo=$(mktemp -d)
-go build -o "$demo/stepport" ./cmd/stepport
-mkdir "$demo/.vscode" "$demo/features"
-cp examples/http/stepport.yaml "$demo/"
-"$demo/stepport" snippets > "$demo/.vscode/stepport.code-snippets"
-printf '%s\n' "$demo"
+preview=$(mktemp)
+stepport snippets --guided > "$preview" &&
+  mkdir -p .vscode &&
+  cp -i "$preview" .vscode/stepport.code-snippets
 ```
 
-Open the printed directory as a folder in VS Code. Use a language extension
-that recognises `.feature` files as `cucumber` or `gherkin`, such as
-[Cucumber](https://github.com/cucumber/vscode). In an existing workspace,
-copy the generated file into `.vscode/`. Review any existing file of the same
-name before replacing it. Regenerate when you change StepPort revisions.
-Remove just that file to uninstall the completions.
+**PowerShell 7 on Windows**
+
+```powershell
+$preview = New-TemporaryFile
+stepport snippets --guided | Set-Content -LiteralPath $preview.FullName -Encoding utf8NoBOM
+if ($LASTEXITCODE -ne 0) { throw 'Snippet export failed' }
+New-Item -ItemType Directory -Path .vscode -Force | Out-Null
+Copy-Item -LiteralPath $preview.FullName -Destination .vscode/stepport.code-snippets -Confirm
+```
+
+Repeat after changing CLI versions. Keep only one StepPort export active
+to avoid duplicate suggestions. Remove just the generated entries to uninstall.
 
 <a id="example"></a>
-## Write a health check
+## Start with a passing scenario
 
-Create `features/health.feature`. After each keyword and a space, type
-`sp-` and invoke **Trigger Suggest**. Choose the prefix below and use Tab
-to move between values. Keep the quotes around strings.
+Create the following two empty files in the repository root. In each file,
+type its prefix on the first line and invoke **Trigger Suggest**. Accept
+the completion without adding a keyword. Save the file.
 
-| Keyword | Prefix | Edit |
+| File | Prefix | What the scenario needs |
 |---|---|---|
-| When | `sp-httpclient-send` | Keep `GET /health`. |
-| Then | `sp-httpclient-status` | Change `201` to `200`. |
-| And | `sp-httpclient-field` | Keep `$.status` and replace `DECLINED` with `UP`. |
+| `health-demo.feature` | `sp-health` | The [health configuration](../../examples/http/stepport.yaml) and its [UP fixture](../../examples/http/fixtures/health.json) |
+| `payment-demo.feature` | `sp-payment` | The [payment configuration](../../acceptance/stepport.yaml), fixtures, Playground and two dedicated WireMock instances |
 
-Save this result and [check it offline](check.md) from the same shell.
+The payment completion includes [P01](learn-http.md#create)'s setup. It
+generates a customer ID, activates two mocks and verifies that the bank
+received exactly one call. Keep the two files outside the existing feature
+directories so the original suites never run them twice.
 
-```gherkin
-Feature: Service health
+[Check both files offline](check.md) from the repository root in a fresh
+terminal without `STEPPORT_` overrides. The sample URLs satisfy the YAML.
 
-  Scenario: The service is up
-    When I send an HTTP request to "GET /health"
-    Then the HTTP response status should be 200
-    And the HTTP response field "$.status" should equal "UP"
-```
+**POSIX**
 
 ```sh
 (
-  cd "$demo"
-  unset STEPPORT_HTTPCLIENT__BASEURL
-  EXAMPLE_URL=http://127.0.0.1:9090 ./stepport check
+  cd examples/http
+  EXAMPLE_URL=http://127.0.0.1:9090 stepport check ../../health-demo.feature
+)
+(
+  cd acceptance
+  export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
+  export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
+  stepport check ../payment-demo.feature
 )
 ```
 
-Expect `Checked 1 scenario, 3 steps.` To [run the scenario](run.md), use
-a dedicated test service that returns HTTP 200 and `{"status":"UP"}`.
+**PowerShell 7 on Windows**
+
+```powershell
+$env:EXAMPLE_URL = 'http://127.0.0.1:9090'
+Push-Location examples/http
+try { stepport check ../../health-demo.feature } finally { Pop-Location }
+$env:APP_URL = 'http://127.0.0.1:9090'
+$env:CUSTOMER_URL = 'http://127.0.0.1:9091'
+$env:BANK_URL = 'http://127.0.0.1:9092'
+$env:PLAYGROUND_TOKEN = 'local-example'
+Push-Location acceptance
+try { stepport check ../payment-demo.feature } finally { Pop-Location }
+```
+
+Expect `Checked 1 scenario, 3 steps.` and `Checked 1 scenario, 8 steps.`
+To execute either file, start the [health service](run.md#health) or an
+[isolated payment stack](run.md#payment) with the indicated settings.
+Replace `check` with `run` for that file. Expect `Passed` with the same counts.
+Each payment run creates a new payment. Close the test terminal when done.
 
 <a id="format"></a>
-## Read the output
+## Find individual actions
 
-Each JSON key is a step ID. Its entry contains the language scope, a prefix
-(`sp-` plus the ID with dots replaced by hyphens), a description and an array
-of body lines. See the [portable examples](../../spec/snippets.json).
-The editor expands numbered fields and preserves literals like `${customerId}`
-for StepPort. Tables include editable data rows. Edit JSON and YAML Doc Strings
-directly after insertion.
+After a Gherkin keyword and a space, type `sp-` and choose a completion.
+Use Tab to edit values without removing the quotes. Each description gives
+the [family](steps.md), usage, prerequisites and related prefixes.
 
-Defaults come from [payment scenarios](payments.md). Adapt mock names,
-fixtures, values and expected outcomes to your service before running.
-For example, `sp-httpclient-sendInline` uses a zero amount to test rejection.
-The snippets do not validate project references or create fixtures.
+| Task | Original prefix | Additional guided prefix |
+|---|---|---|
+| Prepare headers | `sp-httpclient-headers` | `sp-options-headers` |
+| Send the request | `sp-httpclient-send` | `sp-send` |
+| Check the result | `sp-httpclient-status` | `sp-result-status` |
+
+Table rows have editable fields. Edit JSON and YAML Doc Strings directly.
+The editor preserves StepPort placeholders like `${customerId}`. Adapt the
+[payment defaults](payments.md) to your service. Two examples intentionally
+exercise failures. `sp-httpclient-sendInline` sends a zero amount and
+`sp-httpmock-enableInline` serves malformed JSON. Completions do not create
+fixtures or validate references.
+
+`stepport snippets` still writes JSON to standard output with one string
+prefix per built-in step ID. See the [portable examples](../../spec/snippets.json).
+`--guided` gives each step an array containing that prefix and its family
+alias, plus two separate starters with string prefixes. Neither export
+contains custom Go steps. Output redirection works with both modes.
 
 | Exit | Meaning |
 |---|---|
-| 0 | Snippets written or help requested. |
+| 0 | Snippets generated or help requested with `-h` or `--help`. |
 | 1 | Generation or output failed. Discard incomplete output. |
-| 2 | Unexpected arguments. Only `-h` and `--help` are supported. |
+| 2 | Invalid arguments. |

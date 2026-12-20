@@ -49,6 +49,10 @@ func TestSnippetPaymentExamples(t *testing.T) {
 			return token[1:]
 		})
 		defaults[form.ID] = text
+		plain, err := exampleLines(form, false)
+		if err != nil || strings.Join(plain, "\n") != text {
+			t.Fatalf("%s: CLI example differs from the expanded snippet: %v", form.ID, err)
+		}
 		fmt.Fprintf(&feature, "    Given %s\n", strings.ReplaceAll(text, "\n", "\n    "))
 	}
 

@@ -10,6 +10,12 @@ whether two simultaneous payment requests triggered just one call to the
 
 [Find an HTTP step by task](docs/en/steps.md) · [Escolha um step HTTP por tarefa](docs/pt-BR/steps.md)
 
+With a [CLI built from this checkout](docs/en/steps.md#cli), try
+`stepport steps retry`, [guided VS Code snippets](docs/en/snippets.md),
+[offline reference checks](docs/en/check.md#strict) and
+[JSON failure details](docs/en/run.md#details). These commands and options
+are newer than the v0.5.0 example below.
+
 ## Try v0.5.0 without Docker
 
 In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and

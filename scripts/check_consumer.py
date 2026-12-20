@@ -99,7 +99,7 @@ def check_report(output, failed):
         require(len(case) == 0, "expected a passing JUnit case")
 
 
-def exercise(server, binary, example, source, env):
+def exercise(server, binary, example, source, env, *, author_tools):
     url = f"http://127.0.0.1:{server.server_port}"
     env["EXAMPLE_URL"] = url
     server.status = 200
@@ -115,17 +115,28 @@ def exercise(server, binary, example, source, env):
     check_requests("Go examples", 2)
     print("TestStandalone and TestExistingGodog passed.")
 
-    def cli(*args, code=0, requests=0, diagnostic=""):
-        result = subprocess.run([binary, *args], cwd=example, env=env,
+    def cli(*args, code=0, requests=0, diagnostic="", cwd=example):
+        result = subprocess.run([binary, *args], cwd=cwd, env=env,
                                 capture_output=True, text=True, timeout=30)
         label = "stepport " + " ".join(args)
         check_requests(label, requests)
         require(result.returncode == code, f"{label}: expected exit {code}, got {result.returncode}")
-        private = (url, "private-", "The service is up", "the HTTP response status should be 200")
+        private = (url, "private-")
+        if args[0] in ("check", "run"):
+            private += ("The service is up", "the HTTP response status should be 200")
         require(not any(s in result.stdout + result.stderr for s in private),
                 f"{label}: unsafe output")
         if code == 2:
             require(result.stderr.startswith("Usage: stepport "), "expected usage on stderr")
+        elif diagnostic is None:
+            fields = json.loads(result.stderr)
+            require(fields["category"] == "mismatch" and fields["step"] == "httpclient.status"
+                    and fields["line"] == 5 and fields["expected"] == 200 and fields["actual"] == 503,
+                    "incorrect status evidence")
+            if "junit" in args:
+                problem = ElementTree.fromstring(result.stdout)[0][0]
+                require(problem.get("message") == problem.text == result.stderr.strip(),
+                        "JUnit and stderr details differ")
         else:
             require(result.stderr == diagnostic, f"{label}: unexpected diagnostic")
         return result.stdout
@@ -136,6 +147,27 @@ def exercise(server, binary, example, source, env):
     require(snippets.keys() == {step["id"] for step in catalogue}
             and snippets["httpclient.status"]["prefix"] == "sp-httpclient-status",
             "snippets do not match the step catalogue")
+    if author_tools:
+        empty = example.parent / "offline"
+        empty.mkdir()
+        require("--strict" in cli("--help", cwd=empty), "missing check option")
+        for query, step in (("retry", "httpmock.attemptStatus"),
+                            ("response time", "httpclient.timeMaximum"),
+                            ("duplicate notifications", "httpmock.windowExact")):
+            require(step in cli("steps", *query.split(), cwd=empty), "missing search result")
+        require("httpmock.windowExact" in cli("steps", "--family", "window", cwd=empty)
+                and "the HTTP response status should be 201" in
+                cli("steps", "--id", "httpclient.status", cwd=empty), "missing offline example")
+        guided = json.loads(cli("snippets", "--guided", cwd=empty))
+        require(guided.keys() == snippets.keys() | {"starter.health", "starter.payment"}
+                and "sp-httpclient-status" in guided["httpclient.status"]["prefix"],
+                "guided completions lost a step or prefix")
+        feature = empty / "starter.feature"
+        feature.write_text("\n".join(guided["starter.health"]["body"]) + "\n", encoding="utf-8")
+        require(cli("check", "--strict", str(feature)) == "Checked 1 scenario, 3 steps.\n",
+                "guided health feature did not validate")
+        require(cli("run", str(feature), requests=1) == "Passed 1 scenario, 3 steps.\n",
+                "guided health feature did not pass")
     require(not cli("run", "--tags", "@private-empty", code=1,
                     diagnostic="stepport run: no scenarios selected\n"), "unexpected selection output")
     require(not cli("run", "--tags", "@private-invalid,", code=2), "unexpected usage output")
@@ -148,6 +180,9 @@ def exercise(server, binary, example, source, env):
     error = f"stepport run: {FAILURE}\n"
     require(not cli("run", code=1, requests=1, diagnostic=error), "unexpected failure output")
     check_report(cli("run", "--format", "junit", code=1, requests=1, diagnostic=error), failed=True)
+    if author_tools:
+        for fmt in ("text", "junit"):
+            cli("run", "--details", "--format", fmt, code=1, requests=1, diagnostic=None)
     print("CLI checks passed, including request counts, diagnostics, snippets JSON and JUnit XML.")
 
 
@@ -180,7 +215,9 @@ def main():
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
             try:
-                exercise(server, binary, example, source, env)
+                # --revision also verifies released versions predating the author tools.
+                exercise(server, binary, example, source, env,
+                         author_tools=revision is None or (source / "spec/families.go").is_file())
             finally:
                 server.shutdown()
                 thread.join()

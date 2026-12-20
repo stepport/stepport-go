@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
 
 // A snapshot associates each event ID with its mapping ID, or the empty
@@ -117,13 +118,13 @@ func (o *observation) verify(current snapshot, check providerCheck, mock string,
 	}
 	switch {
 	case check == silentProvider && total != 0:
-		return fmt.Errorf("expected 0 requests, got %d", total)
+		return diagnostic.Compare(fmt.Errorf("expected 0 requests, got %d", total), "calls", "exactly", 0, int64(total))
 	case check == matchedProvider && unexpected != 0:
-		return fmt.Errorf("expected 0 unmatched requests, got %d", unexpected)
+		return diagnostic.Compare(fmt.Errorf("expected 0 unmatched requests, got %d", unexpected), "unmatched", "exactly", 0, int64(unexpected))
 	case check == onlyMock && total == 0:
-		return fmt.Errorf("expected at least one request to HTTP mock %q, got 0", mock)
+		return diagnostic.Compare(fmt.Errorf("expected at least one request to HTTP mock %q, got 0", mock), "calls", "at least", 1, 0)
 	case check == onlyMock && unexpected != 0:
-		return fmt.Errorf("expected only HTTP mock %q, got %d outside the mock", mock, unexpected)
+		return diagnostic.Compare(fmt.Errorf("expected only HTTP mock %q, got %d outside the mock", mock, unexpected), "outside", "exactly", 0, int64(unexpected))
 	}
 	return nil
 }

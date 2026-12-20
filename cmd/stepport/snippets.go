@@ -17,31 +17,118 @@ type snippet struct {
 	Body        []string `json:"body"`
 }
 
-func writeSnippets(w io.Writer) error {
-	// Registration alone supplies the examples. Never load a project config.
-	steps, err := builtinSuite().Catalogue()
+func runSnippets(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
+		return write(stdout, usage, 0)
+	}
+	if len(args) > 1 || len(args) == 1 && args[0] != "--guided" {
+		return write(stderr, usage, 2)
+	}
+	if err := exportSnippets(stdout, len(args) == 1); err != nil {
+		return write(stderr, "stepport snippets: cannot export snippets\n", 1)
+	}
+	return 0
+}
+
+func snippetPrefix(id string) string {
+	return "sp-" + strings.ReplaceAll(id, ".", "-")
+}
+
+func (f stepFamily) prefix(id string) string {
+	_, action, _ := strings.Cut(id, ".")
+	// Keep the family just once, e.g. sp-send and sp-window-exact.
+	prefix := "sp-" + f.ID
+	action = strings.TrimPrefix(action, f.ID)
+	if action == "" {
+		return prefix
+	}
+	return prefix + "-" + strings.ToLower(action[:1]) + action[1:]
+}
+
+func exportSnippets(w io.Writer, guided bool) error {
+	guide, err := loadGuide()
 	if err != nil {
 		return err
 	}
-	snippets := make(map[string]snippet, len(steps))
-	for _, step := range steps {
-		body, err := snippetBody(step)
-		if err != nil {
-			return err
+	first := make(map[string]string, len(guide.families))
+	for _, family := range guide.families {
+		first[family.ID] = snippetPrefix(family.Steps[0])
+	}
+	snippets := make(map[string]any, len(guide.steps))
+	for _, family := range guide.families {
+		var related []string
+		for _, name := range family.Related {
+			related = append(related, first[name])
 		}
-		snippets[step.ID] = snippet{
-			Scope:       "cucumber,gherkin",
-			Prefix:      "sp-" + strings.ReplaceAll(step.ID, ".", "-"),
-			Description: step.Usage,
-			Body:        body,
+		for _, id := range family.Steps {
+			step := guide.steps[id]
+			body, err := exampleLines(step, true)
+			if err != nil {
+				return err
+			}
+			s := snippet{
+				Scope:       "cucumber,gherkin",
+				Prefix:      snippetPrefix(id),
+				Description: fmt.Sprintf("[%s] %s %s Related: %s.", family.ID, purpose(step), family.Scope, strings.Join(related, ", ")),
+				Body:        body,
+			}
+			snippets[id] = s
+			if guided {
+				snippets[id] = struct {
+					snippet
+					Prefix []string `json:"prefix"`
+				}{s, []string{s.Prefix, family.prefix(id)}}
+			}
 		}
+	}
+	if guided {
+		guide.addStarters(snippets)
 	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(snippets)
 }
 
-func snippetBody(step stepport.Step) ([]string, error) {
+// The two complete features use the same examples as individual completions.
+// Override only the values that differ for the health endpoint and second mock.
+func (g stepGuide) addStarters(snippets map[string]any) {
+	line := func(id string) string { return escapeSnippet(g.steps[id].Example) }
+	withValue := func(id, value string) string {
+		return strings.NewReplacer("{string}", `"`+value+`"`, "{int}", value).Replace(g.steps[id].Pattern)
+	}
+	snippets["starter.health"] = snippet{
+		Scope: "cucumber,gherkin", Prefix: "sp-health",
+		Description: "Start a complete health feature with the examples/http configuration and fixture. Set EXAMPLE_URL for the CLI.",
+		Body: []string{
+			"Feature: Service health", "", "  Scenario: The service is up",
+			"    When " + withValue("httpclient.send", "health"),
+			"    Then " + withValue("httpclient.status", "200"),
+			"    And " + withValue("httpclient.body", "health.json"),
+		},
+	}
+	snippets["starter.payment"] = snippet{
+		Scope: "cucumber,gherkin", Prefix: "sp-payment",
+		Description: "Start a complete payment feature with the acceptance configuration, fixtures, Playground and dedicated customer and bank mocks.",
+		Body: []string{
+			"Feature: Payment authorization", "", "  Scenario: Successfully authorize a payment",
+			"    Given " + line("context.uuid"),
+			"    And " + line("httpmock.enable"),
+			"    And " + withValue("httpmock.enable", "authorize-payment"),
+			"    When " + line("httpclient.sendFile"),
+			"    Then " + line("httpclient.status"),
+			"    And " + line("httpclient.body"),
+			"    And " + line("httpclient.save"),
+			"    And " + line("httpmock.once"),
+		},
+	}
+}
+
+func escapeSnippet(text string) string {
+	return strings.NewReplacer("\\", "\\\\", "$", "\\$", "}", "\\}").Replace(text)
+}
+
+// Render one source for both the plain CLI example and the editable snippet.
+func exampleLines(step stepport.Step, editable bool) ([]string, error) {
 	re, err := pattern.Compile(step.Pattern)
 	if err != nil {
 		return nil, err
@@ -49,9 +136,17 @@ func snippetBody(step stepport.Step) ([]string, error) {
 	// Registration already verified the example. Leave quotes outside each
 	// tab stop so typing a replacement preserves the Gherkin string.
 	indices := re.FindStringSubmatchIndex(step.Example)
-	escape := strings.NewReplacer("\\", "\\\\", "$", "\\$", "}", "\\}").Replace
+	escape := func(s string) string {
+		if editable {
+			return escapeSnippet(s)
+		}
+		return s
+	}
 	n := 0
 	slot := func(value string) string {
+		if !editable {
+			return value
+		}
 		n++
 		return fmt.Sprintf("${%d:%s}", n, escape(value))
 	}

@@ -170,6 +170,11 @@ func TestRunFormatAndOutputErrors(t *testing.T) {
 	if code != 1 || calls.Load() != 2 || !strings.Contains(diag.String(), "cannot write JUnit") || strings.Contains(diag.String(), "private") {
 		t.Fatalf("output failure: exit %d, requests %d, diagnostic %q", code, calls.Load(), diag.String())
 	}
+	diag.Reset()
+	code = run([]string{"run", "--details", "--format=junit"}, failedOutput{}, &diag)
+	if code != 1 || calls.Load() != 3 || !strings.Contains(diag.String(), `"output_failed":true`) || strings.Contains(diag.String(), "private") {
+		t.Fatalf("detailed output failure: exit %d, requests %d, diagnostic %q", code, calls.Load(), diag.String())
+	}
 }
 
 func TestJUnitCancelledBeforeStart(t *testing.T) {
@@ -183,6 +188,9 @@ func TestJUnitCancelledBeforeStart(t *testing.T) {
 	results, err := selected.execute(ctx)
 	if err != context.Canceled || calls.Load() != 0 {
 		t.Fatalf("requests %d, error %v", calls.Load(), err)
+	}
+	if !detailedError(selected, results, err).Cancelled {
+		t.Fatal("missing cancellation in detailed report")
 	}
 	var report strings.Builder
 	if err := writeJUnit(&report, selected, results, err); err != nil {
@@ -214,7 +222,7 @@ func TestJUnitPaymentExample(t *testing.T) {
 	if err := writeJUnit(&out, selected, results, fmt.Errorf("private failure")); err != nil {
 		t.Fatal(err)
 	}
-	if out.String() != strings.TrimSpace(string(want)) {
+	if out.String() != strings.TrimSpace(strings.ReplaceAll(string(want), "\r\n", "\n")) {
 		t.Fatalf("unexpected payment report: %s", out.String())
 	}
 }

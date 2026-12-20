@@ -34,6 +34,7 @@ func TestUsage(t *testing.T) {
 		{"snippets", "private.feature"}, {"snippets", "--config", "private.yaml"}, {"snippets", "--tags=@private"},
 		{"run", "--format"}, {"run", "--format="}, {"run", "--format=private"},
 		{"check", "--format", "junit"}, {"snippets", "--format", "junit"},
+		{"check", "--details"}, {"run", "--strict"}, {"steps", "--guided"}, {"snippets", "--details"},
 	} {
 		var out, diag strings.Builder
 		if run(args, &out, &diag) != 2 || out.Len() != 0 || diag.String() != usage {

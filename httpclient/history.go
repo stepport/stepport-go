@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
 
 // Exchange describes a completed HTTP request, including error responses.
@@ -70,7 +71,7 @@ func selectResponse(ctx context.Context, args stepport.Arguments) error {
 	s := ctx.Value(stateKey{}).(*state)
 	result, ok := s.named[args.Values[0]]
 	if !ok {
-		return fmt.Errorf("unknown HTTP request name %q", args.Values[0])
+		return diagnostic.Mark(diagnostic.Selection, fmt.Errorf("unknown HTTP request name %q", args.Values[0]))
 	}
 	s.last = result
 	s.attempt = nil
@@ -84,10 +85,10 @@ func checkElapsed(ctx context.Context, args stepport.Arguments) error {
 	}
 	result := ctx.Value(stateKey{}).(*state).last
 	if result.status == 0 {
-		return errors.New("no HTTP response in this scenario")
+		return diagnostic.Mark(diagnostic.Selection, errors.New("no HTTP response in this scenario"))
 	}
 	if result.elapsed > limit {
-		return fmt.Errorf("expected HTTP response within %s, took %s", limit, result.elapsed)
+		return diagnostic.Compare(fmt.Errorf("expected HTTP response within %s, took %s", limit, result.elapsed), "ns", "at most", int64(limit), int64(result.elapsed))
 	}
 	return nil
 }

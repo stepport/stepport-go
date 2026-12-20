@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
 
 func registerMeasurements(r *stepport.Registry) {
@@ -53,7 +55,7 @@ func (check attemptCheck) requestSize(a recordedAttempt, raw string) error {
 		return errors.New("expected a nonnegative request body byte count")
 	}
 	if !a.requestBytesKnown {
-		return errors.New("captured request body bytes unavailable")
+		return diagnostic.Mark(diagnostic.Unavailable, errors.New("captured request body bytes unavailable"))
 	}
 	return check.compareMeasurement("captured request body size", " bytes", int64(len(a.request.Body)), want)
 }
@@ -69,7 +71,7 @@ func (check attemptCheck) providerTime(calls []recordedAttempt, index int, raw s
 	}
 	current := calls[index]
 	if !current.completedReply() {
-		return errors.New("provider timing unavailable: expected a completed HTTP reply")
+		return diagnostic.Mark(diagnostic.Unavailable, errors.New("provider timing unavailable: expected a completed HTTP reply"))
 	}
 	// Compare in milliseconds throughout. Converting provider timestamps or
 	// large differences to nanoseconds could overflow a time.Duration.
@@ -77,17 +79,17 @@ func (check attemptCheck) providerTime(calls []recordedAttempt, index int, raw s
 		return check.compareMeasurement("provider service time", "ms", current.end-current.start, bound.Milliseconds())
 	}
 	if index == 0 {
-		return errors.New("provider start spacing requires a previous attempt")
+		return diagnostic.Mark(diagnostic.Selection, errors.New("provider start spacing requires a previous attempt"))
 	}
 	previous := calls[index-1]
 	if !previous.completedReply() {
-		return errors.New("provider start spacing unavailable: previous reply incomplete or faulted")
+		return diagnostic.Mark(diagnostic.Unavailable, errors.New("provider start spacing unavailable: previous reply incomplete or faulted"))
 	}
 	// The mapping sequence can establish attempt order even if service
 	// intervals overlap. Only distinct, increasing arrival times establish
 	// spacing. The end of the previous reply is irrelevant to this measure.
 	if previous.start >= current.start {
-		return errors.New("provider start spacing unavailable: tied or reversed starts")
+		return diagnostic.Mark(diagnostic.Unavailable, errors.New("provider start spacing unavailable: tied or reversed starts"))
 	}
 	return check.compareMeasurement("provider start spacing", "ms", current.start-previous.start, bound.Milliseconds())
 }
@@ -104,5 +106,6 @@ func (check attemptCheck) compareMeasurement(measure, unit string, got, want int
 	default:
 		return nil
 	}
-	return fmt.Errorf("expected %s of %s %d%s, got %d%s", measure, relation, want, unit, got, unit)
+	err := fmt.Errorf("expected %s of %s %d%s, got %d%s", measure, relation, want, unit, got, unit)
+	return diagnostic.Compare(err, strings.TrimSpace(unit), relation, want, got)
 }

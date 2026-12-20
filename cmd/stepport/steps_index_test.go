@@ -15,11 +15,6 @@ import (
 
 var updateStepIndex = flag.Bool("update-step-index", false, "refresh the generated tables in the two step guides")
 
-type stepFamily struct {
-	ID, Level      string
-	Steps, Related []string
-}
-
 // The task map adds navigation only. Text, arguments and links come from the
 // same registered examples and passing scenarios as the editor completions.
 func checkTaskIndex(t *testing.T, root string, catalogue []stepport.Step, examples map[string]paymentStep) {
@@ -120,8 +115,8 @@ func TestInvalidStepFamilies(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			families := []stepFamily{
-				{"send", "essential", tc.steps, []string{tc.related}},
-				{"check", "essential", []string{"b"}, []string{"send"}},
+				{ID: "send", Level: "essential", Steps: tc.steps, Related: []string{tc.related}},
+				{ID: "check", Level: "essential", Steps: []string{"b"}, Related: []string{"send"}},
 			}
 			if err := validateFamilies(families, usage, usage); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want %q", err, tc.want)

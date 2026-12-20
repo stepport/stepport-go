@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/httpconfig"
 )
 
@@ -49,7 +50,7 @@ func (c client) target(sc *stepport.Scenario, name string) (target, error) {
 	// its method. Never use the resolved address in errors or history.
 	method, raw, ok := strings.Cut(name, " ")
 	if !ok {
-		return t, errors.New("unknown HTTP endpoint")
+		return t, diagnostic.Mark(diagnostic.Reference, errors.New("unknown HTTP endpoint"))
 	}
 	if method == "" || raw == "" || strings.ContainsAny(raw, " \t\r\n#") {
 		return t, errors.New("expected an HTTP method and URL")

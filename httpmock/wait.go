@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/internal/diagnostic"
 )
 
 func registerWindowChecks(r *stepport.Registry) {
@@ -53,7 +54,7 @@ func (mode windowCount) check(ctx context.Context, args stepport.Arguments) erro
 	name := args.Values[0]
 	var previous map[string]bool
 	mismatch := func() error {
-		return fmt.Errorf("HTTP mock %q: expected a call count of %s %d, got %d", name, mode, want, len(previous))
+		return diagnostic.Compare(fmt.Errorf("HTTP mock %q: expected a call count of %s %d, got %d", name, mode, want, len(previous)), "calls", string(mode), int64(want), int64(len(previous)))
 	}
 	err = sc.Consistently(ctx, window, func(ctx context.Context) error {
 		calls, err := recordedCalls(ctx, args)
@@ -121,7 +122,7 @@ func callWithin(ctx context.Context, args stepport.Arguments) error {
 		case err != nil:
 			return err
 		case len(calls) == 0:
-			return stepport.Pending(errors.New("expected at least one call, got 0"))
+			return stepport.Pending(diagnostic.Compare(errors.New("expected at least one call, got 0"), "calls", "at least", 1, 0))
 		default:
 			return nil
 		}

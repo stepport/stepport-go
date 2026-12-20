@@ -109,6 +109,57 @@ um único erro `validation` antes de qualquer requisição. Uma falha fora dos
 hooks de cenário pode acrescentar um erro `execution`. Cenários excluídos
 pelo filtro ficam fora do relatório.
 
+<a id="details"></a>
+## Diagnostique uma falha
+
+Use a CLI [compilada nesta revisão](steps.md#cli). A v0.5.0 publicada
+é anterior a `--details`. Use a opção já na **primeira** execução para
+preservar as evidências sem repetir um pagamento. No [exemplo de saúde](#health),
+o comando funciona com os dois formatos de saída.
+
+```sh
+stepport run --details --format junit
+```
+
+Em caso de saída 1, leia o objeto JSON enviado a stderr. Com JUnit, o
+mesmo JSON aparece na mensagem e no texto do elemento de falha ou erro.
+Quando o teste passa, a CLI mantém o resumo ou XML habitual. Sem a opção,
+as saídas continuam iguais.
+
+Suponha que um pagamento esperasse 201 e recebesse 503. Uma asserção de
+status na linha 4 do Background pode falhar para a linha 9 de Examples.
+
+```json
+{"file":"payments.feature","line":4,"examples_row":9,"step":"httpclient.status","operation":"compare response status","category":"mismatch","expected":201,"actual":503,"unit":"status","relation":"exactly","hint":"Check the selected response and the service's expected status."}
+```
+
+| Categoria | Próxima ação |
+|---|---|
+| `configuration`, `validation` | Confira o YAML, as sobrescritas de ambiente, os caminhos, as tags e a sintaxe da feature. |
+| `unknown_step`, `argument` | [Consulte o padrão e o exemplo](steps.md#cli), incluindo a tabela ou Doc String. |
+| `unresolved_reference` | Execute [check --strict](check.md#strict) e confira aliases, fixtures e a ordem das capturas. |
+| `transport` | Verifique a conexão e os limites de tempo. Um 503 recebido é uma resposta HTTP. |
+| `selection` | Verifique se existe uma resposta com o nome ou uma tentativa com o número indicado. |
+| `unavailable` | Confira se o provedor registrou os tempos ou bytes. Uma medição ausente não comprova um valor zero. |
+| `mismatch` | Compare os números na unidade informada e confira a operação selecionada. |
+| `step`, `execution`, `cleanup`, `output` | Siga a orientação. Verifique a limpeza e o destino do relatório antes de repetir. |
+
+Status, contagens de bytes e de chamadas e limites de tempo podem incluir
+`expected`, `actual`, `unit` e `relation`. Durações do cliente usam
+nanossegundos (`ns`). Para `httpmock.spacingMaximum`, 36 esperados e 159
+observados em `ms` indicam que o segundo início ultrapassou o intervalo
+permitido no relógio do provedor. [Confira as duas tentativas](steps.md#spacing)
+antes de mudar o limite.
+
+A CLI omite campos sem evidências. As [falhas intencionais](../../spec/diagnostics.json)
+ilustram esse limite. P25 identifica uma referência a uma fixture, P26
+oculta os dois valores monetários e P27 informa 201 e 401 sem o token.
+Mantenha credenciais fora dos caminhos das features. A CLI omite valores
+de argumentos, nomes de cenários, headers, corpos e mensagens de erros
+internos. Se também ocorrer cancelamento, falha de limpeza ou erro de
+gravação, a saída de erro inclui `cancelled`, `cleanup_failed` ou
+`output_failed`. Verifique se o XML ficou incompleto em caso de falha de gravação.
+
 <a id="contract"></a>
 ## Selecione cenários e trate falhas
 
