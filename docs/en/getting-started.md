@@ -46,9 +46,11 @@ library below. The CLI needs a running service only for [execution](#service).
 <a id="consumer"></a>
 ## Install the CLI and library
 
-Use [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0)
-for the example, CLI, library and optional storage extensions. If your
-clone lacks the tag, run `git fetch origin tag v0.6.0` first.
+The [v0.7.0 candidate](release-notes.md) uses [commit 6fec443](https://github.com/stepport/stepport-go/commit/6fec44300d143cf4b041418f2c3e78543673fa43)
+for the example, CLI, library and optional extensions.
+For the published [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0), set
+`revision` to `v0.6.0` below and skip the new storage commands.
+If your clone lacks the tag, run `git fetch origin tag v0.6.0` first.
 
 Start at the root of a full clone. Stay in the same terminal to keep the
 repository path (`repo`), version (`revision`), temporary module directory
@@ -59,7 +61,7 @@ in this terminal and uses a new module without a local `replace`.
 
 ```sh
 repo=$PWD
-revision=v0.6.0
+revision=6fec44300d143cf4b041418f2c3e78543673fa43
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -80,7 +82,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = 'v0.6.0'
+$revision = '6fec44300d143cf4b041418f2c3e78543673fa43'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -106,7 +108,8 @@ go test -count=1 -v ./...
 ```
 
 Compare the StepPort version in the binary's `mod` line with `go list -m`.
-Both should show `v0.6.0`.
+Both should show the same Go pseudo-version ending in `-6fec44300d14`
+for the candidate, or `v0.6.0` for the published release.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -153,8 +156,9 @@ if (New-Item -ItemType Directory -Path .vscode -ErrorAction Stop) {
 Expect `Checked 1 scenario, 3 steps.` and a [VS Code JSON file](snippets.md)
 in the new module's `.vscode/` directory. In an existing workspace, review
 any file with the same name before replacing it.
-Neither command sends requests. [Offline checks](check.md#limits) validate
-the selected steps without loading their fixtures.
+Neither command sends requests. The default [HTTP check](check.md#limits)
+skips fixture contents. Use `check --strict` to inspect HTTP fixtures.
+[Selected storage steps](check.md#storage) check their fixtures in both modes.
 
 <a id="service"></a>
 ## Run against a test service
@@ -201,16 +205,15 @@ Next, [create and retrieve a payment](learn-http.md#payment) using
 <a id="candidate"></a>
 ## Compatibility and rollback
 
-StepPort Go v0.6.0 keeps all 93 built-in steps from v0.5.0 and adds six,
-bringing the total to 99. Use the CLI to [check five scenarios](release-notes.md#preview)
-that use the new steps without starting a service. Check your own step
-patterns for overlaps in a [Go suite](core.md#existing). The CLI only
-knows built-in steps.
+The v0.7.0 candidate keeps all 99 built-in steps. The HTTP example and CLI
+work without storage drivers. [Check ten storage scenarios](release-notes.md#preview)
+offline with the candidate CLI. The `--catalogue` option is available for
+`steps`, `snippets` and `check`. Use `run` for built-in steps only.
 
-The HTTP example and CLI work without storage drivers. Install
-[PostgreSQL](postgresql.md#read) or [Redis](redis.md#register) at the
-library revision if you need them. Review the [upgrade guide](release-notes.md#compatibility)
-and keep the [v0.5.0 rollback commands](release-notes.md#rollback) with
+To execute storage scenarios, install [PostgreSQL](postgresql.md#read)
+or [Redis](redis.md#register) at the library revision and register the
+reader in a [Go suite](core.md#existing). Review the [upgrade guide](release-notes.md#compatibility)
+and keep the [v0.6.0 rollback commands](release-notes.md#rollback) with
 your CI configuration.
 
 This checkout tests [Playground 9d4d583](https://github.com/stepport/stepport-playground/tree/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c)

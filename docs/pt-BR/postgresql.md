@@ -7,7 +7,7 @@ o mesmo pagamento. A base deve conter um único registro de criação para o
 cliente e o banco deve ter recebido uma única solicitação de autorização.
 
 O step do P30 na [extensão Go](../../postgresql) funciona com a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
-e a [v0.6.0](release-notes.md). A CLI e a [suíte HTTP](payments.md#run)
+e a [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0). A CLI e a [suíte HTTP](payments.md#run)
 dispensam banco de dados.
 
 <a id="run"></a>
@@ -47,10 +47,13 @@ e as duas chamadas ao banco. Uma segunda conexão verifica os IDs originais,
 valores, moeda e decisões de forma independente. O P83 usa uma projeção
 controlada. O esquema de pagamentos e os centavos inteiros permanecem iguais.
 
+`TestPostgreSQLWait` cobre o [P85](#wait), visibilidade tardia, prazo
+excedido e cancelamento. A suíte confirma que a espera não repete o POST.
+
 <a id="rows"></a>
 ## Compare um resultado completo
 
-Use `NewResults` deste checkout. Para uma linha na v0.6.0, mantenha
+Use `NewResults` da [candidata à v0.7.0](getting-started.md#consumer). Para uma linha na v0.6.0, mantenha
 [o registro existente](#read). Se bastar contar pagamentos, a consulta
 registrada `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
 retorna uma linha com um `BigInt` mesmo quando a contagem é zero. Compare

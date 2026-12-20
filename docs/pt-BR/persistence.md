@@ -6,7 +6,7 @@ uma chave que deveria expirar. Neste checkout, use [P30](postgresql.md#replay),
 [P31](redis.md#replay) e o [cache de relatórios em P78–P81](redis.md#records).
 Verifique [históricos mistos e valores tipados em P82–P83](postgresql.md#rows).
 Aguarde [um relatório em cache no P84](redis.md#wait) ou [um resultado completo no P85](postgresql.md#wait)
-e use um ID verificado em outra requisição HTTP. Esses steps exigem este checkout.
+e use um ID verificado em outra requisição HTTP. Use a [candidata à v0.7.0](getting-started.md#consumer) para os novos steps.
 Use o [guia de adoção](persistence-adoption.md) para conferir os exemplos offline
 e executá-los com os leitores registrados.
 

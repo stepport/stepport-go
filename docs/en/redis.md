@@ -6,7 +6,7 @@ payment twice. Both responses must identify the original payment. The Redis
 entry must keep its original expiry and the bank must receive one request.
 
 The P31 step in the [read-only Go extension](../../redis) works with [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
-and [v0.6.0](release-notes.md). The CLI, [HTTP suite](payments.md#run)
+and [v0.6.0](https://github.com/stepport/stepport-go/releases/tag/v0.6.0). The CLI, [HTTP suite](payments.md#run)
 and [PostgreSQL suite](postgresql.md#run) run independently of Redis.
 
 <a id="run"></a>
@@ -40,10 +40,13 @@ and absolute expiry. Five controls substitute the ID, change the count,
 extend the deadline by 1 ms, use a list and deny a read. Repeat the command
 for a fresh run. Both suites require every expected test exactly once.
 
+The report suite also covers [P84](#wait) and three waits that must time
+out for a stale ID, a recomputed count and a missing report.
+
 <a id="records"></a>
 ## Check a named record
 
-Use this checkout for the [report scenarios](../../acceptance/redis/features/reports.feature)
+Use the [v0.7.0 candidate](getting-started.md#consumer) for the [report scenarios](../../acceptance/redis/features/reports.feature)
 and `NewRecords`. The released v0.6.0 supports P31 only. For a held report,
 register the scoped reader once with the same run ID as the
 [service](https://github.com/stepport/stepport-playground/blob/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c/docs/en/persistence.md#reports).
