@@ -22,10 +22,10 @@ python3 -B scripts/run_postgresql.py
 ```
 
 The [runner](../../scripts/run_postgresql.py) verifies a fresh checkout of
-[Playground 0b02ccb](https://github.com/stepport/stepport-playground/tree/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5)
+[Playground 32356f1](https://github.com/stepport/stepport-playground/tree/32356f1fb97abb5fa043a48d43616f5cdcfe7830)
 and builds locally. To fetch the same commit from a local clone, append
 `../stepport-playground` to the command. Each project has its own service,
-two WireMock instances and [PostgreSQL 17.12](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/postgres/Dockerfile)
+two WireMock instances and [PostgreSQL 17.12](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/postgres/Dockerfile)
 pinned by digest. The runner generates credentials, uses temporary loopback
 ports and removes its resources even after a failed test or partial startup.
 
@@ -126,7 +126,7 @@ supply all other expectations.
 <a id="storage"></a>
 ## Playground creation record
 
-The [optional fixture](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/en/postgresql.md#configuration)
+The [optional fixture](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/docs/en/postgresql.md#configuration)
 stores each new 201 decision in `playground.payment_creations`. Edits, refunds
 and deletes affect only the live payment. Replaying a creation never restores
 a deleted payment or inserts another row.
@@ -139,7 +139,7 @@ a deleted payment or inserts another row.
 | `currency` | `text NOT NULL` | `BRL` |
 | `status` | `text NOT NULL` | Initial bank decision, `AUTHORIZED` or `DECLINED` |
 
-The [idempotency key](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/en/index.md#lifecycle)
+The [idempotency key](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/docs/en/index.md#lifecycle)
 spans customers in one running instance and lives only in memory. Invalid
 input triggers no calls or writes. A failed customer lookup releases the key.
 Changed valid input returns 409 `IDEMPOTENCY_CONFLICT` without another call

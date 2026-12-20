@@ -9,7 +9,7 @@ The [response](../../acceptance/fixtures/responses/payment-created.json)
 checks the customer, amount and decision while allowing a generated UUID.
 The last assertion counts bank calls independently of the response.
 The [P30 integration test](postgresql.md#run) combines P01 and P08 to check
-for duplicate rows in PostgreSQL. P01–P29 and P32–P62 run without a database.
+for duplicate rows in PostgreSQL. P01–P29 and P32–P77 run without a database.
 The [P31 integration test](redis.md#run) checks the payment ID and absolute
 expiry in Redis after each request. Its [offline examples](redis.md#verification)
 require no Redis server.
@@ -19,7 +19,7 @@ require no Redis server.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/32356f1fb97abb5fa043a48d43616f5cdcfe7830),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 For P14, P15, P39 and P42 it adds a third instance and recreates the Playground with
 notifications enabled. It uses temporary loopback ports and removes its stack
@@ -33,7 +33,10 @@ Before starting Compose, the runner uses Go's `-overlay` to run the
 [customer-before-bank check](http-observations.md#sequence) against the
 pinned handler. It requires the normal flow and a negative control to pass.
 It also runs the [loopback bank tests](http-resilience.md#dribble) for a
-truncated or stalled decision. The checkout stays unchanged. Running
+truncated or stalled decision. The [pending replay check](../../acceptance/testdata/causal/concurrent_test.go)
+cancels a duplicate while the bank is blocked and lets an unrelated key finish.
+The runner also compares the [local contract](http-semantics.md#contract) and
+examples with the pinned service. The checkout stays unchanged. Running
 only the external service commands below skips these overlay tests.
 
 If RootlessKit reports a busy loopback port for this project's Playground or
@@ -72,7 +75,7 @@ go test -count=1 -race -v -tags=acceptance -skip '^TestNotifications$' ./accepta
 ```
 
 The [test](../../acceptance/authorization_test.go) runs P01 twice and exercises
-P02–P13, P16–P24, P26, P28, P32–P38, P40–P41, P44–P48 and P60. Independent GET requests check stored
+P02–P13, P16–P24, P26, P28, P32–P38, P40–P41, P44–P48, P60 and P63–P67. Independent GET requests check stored
 decisions, updates, refunds, deletion and the absence of duplicates. Both
 journals verify the customer, amount, correlation ID and call counts.
 Transport scenarios must leave both journals unchanged. P26 must report an expected amount
@@ -118,7 +121,7 @@ for routing, inspection and isolation.
 ## Verify notifications
 
 For external services, first finish the run above. Start the Playground
-with its [notification overlay](https://github.com/stepport/stepport-playground/blob/0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5/docs/en/index.md#notifications).
+with its [notification overlay](https://github.com/stepport/stepport-playground/blob/32356f1fb97abb5fa043a48d43616f5cdcfe7830/docs/en/index.md#notifications).
 Keep the other environment variables and update any changed ports.
 Run just the [notification tests](../../acceptance/notifications_test.go)
 using [notifications.yaml](../../acceptance/notifications.yaml).
@@ -157,7 +160,7 @@ Enable notification delivery only for P14, P15, P39 and P42.
 | [Resilience](../../acceptance/features/resilience.feature) | P10 recover on retry, P11 stop after two lookups, P12 time out at the bank, P13 reject malformed JSON, P32 detect a closed connection | [Failure handling](https://github.com/stepport/stepport-playground/issues/7) |
 | [Notifications](../../acceptance/features/notifications.feature) | P14 deliver once across authorization and replay, P15 observe silence after decline | [Async dispatch](https://github.com/stepport/stepport-playground/issues/7) |
 | [Lifecycle](../../acceptance/features/lifecycle.feature) | P16 look up by ID, P17 filter by repeated status, P18 persist an edit, P19 prevent a second refund, P20 delete and confirm absence | [Resource operations](https://github.com/stepport/stepport-playground/issues/6) |
-| [Transport](../../acceptance/features/transport.feature) | P21 round trip a cookie, P22 inspect a redirect, P23 follow it to health, P24 preserve XML text, P28 revisit a timed response | [Test-only routes](https://github.com/stepport/stepport-playground/issues/6) |
+| [Transport](../../acceptance/features/transport.feature) | P21 verify a cookie and its attributes, P22 inspect a redirect, P23 follow it to health, P24 preserve XML text, P28 revisit a timed response | [Test-only routes](https://github.com/stepport/stepport-playground/issues/6) |
 | [Receipts](../../acceptance/features/transport.feature) | P33 count bytes on named and empty replies, P34 distinguish late headers from a late body, P35 check a two-part reply | [Delivery profiles](https://github.com/stepport/stepport-playground/issues/29) |
 | [Transport resilience](http-resilience.md) | P36–P39 replay and refunds, P40–P43 bank faults and paced replies, P44–P48 transport failures and recovery | [Interrupted receipts](https://github.com/stepport/stepport-playground/issues/30) |
 | [Size limits](http-boundaries.md) | Nine generated JSON and XML cases at 64 KiB and one byte either side | The base stack with independent byte checks |
@@ -165,6 +168,11 @@ Enable notification delivery only for P14, P15, P39 and P42.
 | [Exports](http-streams.md#ndjson) | P51–P54 check ordered records, cancellation, CSV and empty results | [Gated exports](https://github.com/stepport/stepport-playground/issues/32) |
 | [Binary receipts](http-downloads.md) | P55–P59 verify ranges, gzip sizes and digests, cancellation and recovery | [Receipt variants](https://github.com/stepport/stepport-playground/issues/33) |
 | [Forms](http-forms.md) | P60 compares upload metadata. P61–P62 check raw multipart and URL-encoded bodies at a direct bank mock | [Payment attachments](https://github.com/stepport/stepport-playground/issues/34) |
+| [Validators](http-semantics.md#cache) | P63–P64 verify 304, 412, invalid tags and unconditional writes | [Conditional updates](https://github.com/stepport/stepport-playground/issues/35) |
+| [Response contracts](http-semantics.md#contract) | P65–P67 negotiate JSON, check 406 and 415, HEAD, OPTIONS and CORS | [Representations](https://github.com/stepport/stepport-playground/issues/36) |
+| [Cursor pages](http-pages.md) | P68–P70 check empty, single and multiple pages with filters | [Pagination](https://github.com/stepport/stepport-playground/issues/37) |
+| [Report polling](http-reports.md) | P71–P73 follow a single submission to success or failure and release a held report | [Asynchronous jobs](https://github.com/stepport/stepport-playground/issues/38) |
+| [Concurrency](http-concurrency.md) | P74–P77 overlap duplicate or conflicting creates, refunds and conditional writes | [Atomic updates](https://github.com/stepport/stepport-playground/issues/35) and [payment storage](https://github.com/stepport/stepport-playground/issues/6) |
 | [Diagnostics](../../acceptance/features/diagnostics.feature) | P25 fail before sending, P26 locate a mismatch, P27 hide a token | P25 and P27 use a local receiver. P26 uses [payment creation](https://github.com/stepport/stepport-playground/issues/4). |
 | [Mocks](../../acceptance/features/mocks.feature) | P29 select one of two requests and capture its channel and amount | Direct calls to the bank WireMock |
 | [PostgreSQL](../../acceptance/postgresql/features/payment.feature) | P30 authorise and replay with one stored row and one bank call | [Optional creation record](https://github.com/stepport/stepport-playground/issues/21) |

@@ -99,6 +99,17 @@ func snippetBody(step stepport.Step) ([]string, error) {
 		return append(body, header, row("locale", "pt-BR")), nil
 	case "httpclient.query":
 		return append(body, header, row("tag", "payment"), row("tag", "trial")), nil
+	case "httpclient.concurrent":
+		return doc("yaml", `- name: first
+  target: create-payment
+  file: requests/payment.json
+  headers: {Idempotency-Key: "${key}"}
+  timeout: 4s
+- name: second
+  target: create-payment
+  file: requests/payment.json
+  headers: {Idempotency-Key: "${key}"}
+  timeout: 4s`), nil
 	case "httpclient.sendInline":
 		return doc("json", `{"customerId":"${customerId}","amount":0,"currency":"BRL"}`), nil
 	case "httpmock.enableInline":

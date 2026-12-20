@@ -9,6 +9,10 @@ Feature: Inspect HTTP behavior independently of payment state
     When I send an HTTP request to "echo-cookie"
     Then the HTTP response status should be 200
     And the HTTP response cookie "locale" should equal "pt-BR"
+    And the HTTP response cookie "locale" attribute "Secure" should equal "true"
+    And the HTTP response cookie "locale" attribute "HttpOnly" should equal "true"
+    And the HTTP response cookie "locale" attribute "SameSite" should equal "Lax"
+    And the HTTP response cookie "locale" attribute "Path" should equal "/"
 
   @P22
   Scenario: Inspect the redirect before following it

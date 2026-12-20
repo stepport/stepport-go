@@ -14,7 +14,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAYGROUND = "https://github.com/stepport/stepport-playground.git"
-REVISION = "0b02ccb7f42b58389f0c0ee3578cbe9ab26e4be5"
+REVISION = "32356f1fb97abb5fa043a48d43616f5cdcfe7830"
 
 
 def checkout(directory, source):
@@ -33,6 +33,15 @@ def checkout(directory, source):
     git("checkout", "--quiet", "--detach", "FETCH_HEAD")
     if git("rev-parse", "HEAD") != REVISION:
         raise RuntimeError("Playground checkout does not match the pinned revision")
+
+
+def check_contract_fixtures(directory):
+    """Keep offline contract examples in sync with the pinned service."""
+    for name in ("payments.json", "examples.json"):
+        source = Path(directory, "contracts", name)
+        local = ROOT / "acceptance/fixtures/contracts" / name
+        if source.read_text(encoding="utf-8") != local.read_text(encoding="utf-8"):
+            raise RuntimeError(f"payment contract differs from pinned Playground: {name}")
 
 
 def passed_tests(result):
@@ -57,10 +66,11 @@ def check_dependency_failures(directory):
     package = Path("internal/payments")
     target = Path(directory).resolve() / package
     source = ROOT / "acceptance/testdata/causal"
-    files = ["customer_before_bank_test.go", "bank_body_test.go"]
+    files = ["customer_before_bank_test.go", "bank_body_test.go", "concurrent_test.go"]
     tests = {
         "TestCustomerBeforeBank": ["payment", "detectEarlyCall"],
         "TestBankBodyFailures": ["truncated", "stalled"],
+        "TestPendingReplay": [],
     }
     with tempfile.TemporaryDirectory(prefix="stepport-causal-") as temp:
         overlay = Path(temp) / "overlay.json"
@@ -181,5 +191,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stepport-") as directory:
         checkout(directory, args.clone.resolve(strict=True) if args.clone else PLAYGROUND)
+        check_contract_fixtures(directory)
         check_dependency_failures(directory)
         run(directory)

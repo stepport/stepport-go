@@ -1,0 +1,10 @@
+{
+  "items": "$.items",
+  "id": "$.id",
+  "next": "$.nextCursor",
+  "cursor": "cursor",
+  "ids": ["${paymentId}", "${second}", "${third}"],
+  "sortIDs": true,
+  "pageCount": 2,
+  "maxBytes": 8192
+}

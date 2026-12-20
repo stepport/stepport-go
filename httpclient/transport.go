@@ -266,7 +266,11 @@ func exchange(client *http.Client, req *http.Request, label string, trial *attem
 		return response{}, transportError(label, "send request", err)
 	}
 	defer func() { _ = res.Body.Close() }()
-	result := response{status: res.StatusCode, header: res.Header, headersAt: headers.Sub(started)}
+	effective := res.Request
+	if effective == nil || effective.URL == nil {
+		effective = req
+	}
+	result := response{status: res.StatusCode, header: res.Header, headersAt: headers.Sub(started), method: effective.Method, address: effective.URL.String()}
 	if at := first.Load(); at != nil && !at.After(headers) {
 		result.firstByte = new(at.Sub(started))
 	}

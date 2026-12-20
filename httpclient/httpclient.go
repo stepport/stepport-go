@@ -44,7 +44,8 @@ type client struct {
 type stateKey struct{}
 
 type state struct {
-	pending requestOptions
+	concurrent []string
+	pending    requestOptions
 	history
 	last     response
 	attempt  *attempt
@@ -53,6 +54,8 @@ type state struct {
 }
 
 type response struct {
+	// Retain the effective request privately for relative report links and operation checks.
+	method, address      string
 	status               int
 	body                 []byte
 	header               http.Header
@@ -108,6 +111,11 @@ func (extension) Register(r *stepport.Registry) error {
 	c.registerStreams(r)
 	c.registerDownloads(r)
 	c.registerForms(r)
+	registerMetadata(r)
+	c.registerConcurrency(r)
+	c.registerPages(r)
+	c.registerReports(r)
+	c.registerContract(r)
 	registerMeasurements(r)
 	r.Step(stepport.Step{
 		ID: "httpclient.header", Pattern: "the HTTP response header {string} should equal {string}",

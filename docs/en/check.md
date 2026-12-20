@@ -73,8 +73,8 @@ The command validates the configuration with the core, `httpclient` and
 `httpmock`. It checks [step patterns](../../spec/steps.json) and requires
 at least one data row for table steps. [Multipart forms](http-forms.md#multipart)
 use `name`, `type`, `value`, `file`. Other tables use `name`, `value`. Doc Strings need
-a supported [format label](resources.md#formats). Mock steps accept only
-JSON and YAML. It reports the first failing step by file and
+a supported [format label](resources.md#formats). Mock and [concurrent request](http-concurrency.md) steps
+accept only JSON and YAML. It reports the first failing step by file and
 line without echoing its text. Keep sensitive data out of file names and keys.
 
 Custom extensions and native Godog steps are outside this catalogue. Use
