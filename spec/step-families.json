@@ -1,0 +1,147 @@
+[
+  {
+    "id": "send", "level": "essential",
+    "steps": ["httpclient.send", "httpclient.sendFile", "httpclient.sendInline"],
+    "related": ["options", "result"]
+  },
+  {
+    "id": "options", "level": "essential",
+    "steps": ["httpclient.headers", "httpclient.removeHeader", "httpclient.query", "httpclient.cookies"],
+    "related": ["send", "forms"]
+  },
+  {
+    "id": "result", "level": "essential",
+    "steps": ["httpclient.status", "httpclient.header", "httpclient.field", "httpclient.body", "httpclient.empty"],
+    "related": ["history", "response-size", "metadata"]
+  },
+  {
+    "id": "values", "level": "essential",
+    "steps": ["context.uuid", "httpclient.save", "httpclient.saveHeader"],
+    "related": ["result", "capture"]
+  },
+  {
+    "id": "history", "level": "component",
+    "steps": ["httpclient.name", "httpclient.select"],
+    "related": ["result", "pages", "reports", "concurrent"]
+  },
+  {
+    "id": "mocks", "level": "component",
+    "steps": ["httpmock.enable", "httpmock.enableInline", "httpmock.define"],
+    "related": ["count", "provider"]
+  },
+  {
+    "id": "count", "level": "component",
+    "steps": ["httpmock.none", "httpmock.once", "httpmock.count"],
+    "related": ["window", "arrival", "provider"]
+  },
+  {
+    "id": "one", "level": "component",
+    "steps": ["httpmock.header", "httpmock.field", "httpmock.request", "httpmock.save"],
+    "related": ["every", "capture", "count"]
+  },
+  {
+    "id": "every", "level": "component",
+    "steps": ["httpmock.everyHeader", "httpmock.omitHeader", "httpmock.everyRequest"],
+    "related": ["one", "count", "attempts"]
+  },
+  {
+    "id": "capture", "level": "component",
+    "steps": ["httpmock.saveHeaderMatching", "httpmock.saveFieldMatching"],
+    "related": ["one", "values"]
+  },
+  {
+    "id": "provider", "level": "component",
+    "steps": ["httpmock.observe", "httpmock.silent", "httpmock.matched", "httpmock.only"],
+    "related": ["count", "every"]
+  },
+  {
+    "id": "arrival", "level": "reliability",
+    "steps": ["httpmock.eventually", "httpmock.never"],
+    "related": ["window", "count"]
+  },
+  {
+    "id": "window", "level": "reliability",
+    "steps": ["httpmock.windowExact", "httpmock.windowMinimum", "httpmock.windowMaximum"],
+    "related": ["count", "arrival"]
+  },
+  {
+    "id": "attempts", "level": "reliability",
+    "steps": ["httpmock.attemptRequest", "httpmock.attemptStatus", "httpmock.attemptHeader", "httpmock.attemptBody", "httpmock.attemptFault", "httpmock.before"],
+    "related": ["every", "service-time", "spacing", "transport"]
+  },
+  {
+    "id": "response-size", "level": "reliability",
+    "steps": ["httpclient.size", "httpclient.sizeMinimum", "httpclient.sizeMaximum"],
+    "related": ["request-size", "downloads", "result"]
+  },
+  {
+    "id": "request-size", "level": "reliability",
+    "steps": ["httpmock.attemptSize", "httpmock.attemptSizeMinimum", "httpmock.attemptSizeMaximum"],
+    "related": ["response-size", "attempts"]
+  },
+  {
+    "id": "total", "level": "reliability",
+    "steps": ["httpclient.elapsed"],
+    "related": ["phase-time", "transport"]
+  },
+  {
+    "id": "phase-time", "level": "reliability",
+    "steps": ["httpclient.timeMinimum", "httpclient.timeMaximum"],
+    "related": ["total", "service-time"]
+  },
+  {
+    "id": "service-time", "level": "reliability",
+    "steps": ["httpmock.serviceMinimum", "httpmock.serviceMaximum"],
+    "related": ["spacing", "phase-time", "attempts"]
+  },
+  {
+    "id": "spacing", "level": "reliability",
+    "steps": ["httpmock.spacingMinimum", "httpmock.spacingMaximum"],
+    "related": ["service-time", "attempts"]
+  },
+  {
+    "id": "transport", "level": "reliability",
+    "steps": ["httpclient.attempt", "httpclient.cancel", "httpclient.failure", "httpclient.attemptElapsed"],
+    "related": ["attempts", "total"]
+  },
+  {
+    "id": "streams", "level": "specialized",
+    "steps": ["httpclient.openStream", "httpclient.streamHeader", "httpclient.streamEvent", "httpclient.streamRecord", "httpclient.streamField", "httpclient.streamEnd", "httpclient.streamTrailer", "httpclient.cancelStream"],
+    "related": ["history", "downloads"]
+  },
+  {
+    "id": "downloads", "level": "specialized",
+    "steps": ["httpclient.download", "httpclient.downloadBounded", "httpclient.downloadStatus", "httpclient.downloadHeader", "httpclient.downloadSize", "httpclient.downloadDigest", "httpclient.downloadUnavailable"],
+    "related": ["response-size", "history"]
+  },
+  {
+    "id": "forms", "level": "specialized",
+    "steps": ["httpclient.form", "httpclient.multipart", "httpmock.attemptParts"],
+    "related": ["send", "attempts"]
+  },
+  {
+    "id": "metadata", "level": "specialized",
+    "steps": ["httpclient.headerCount", "httpclient.headerAt", "httpclient.headerDifferent", "httpclient.cookie", "httpclient.cookieAttribute"],
+    "related": ["result", "values"]
+  },
+  {
+    "id": "contract", "level": "specialized",
+    "steps": ["httpclient.contract"],
+    "related": ["result", "metadata"]
+  },
+  {
+    "id": "pages", "level": "specialized",
+    "steps": ["httpclient.pages"],
+    "related": ["history", "reports"]
+  },
+  {
+    "id": "reports", "level": "specialized",
+    "steps": ["httpclient.poll"],
+    "related": ["history", "pages"]
+  },
+  {
+    "id": "concurrent", "level": "specialized",
+    "steps": ["httpclient.concurrent", "httpclient.concurrentStatuses", "httpclient.concurrentSelect"],
+    "related": ["history", "result"]
+  }
+]

@@ -6,6 +6,8 @@ which calls reached a provider, when the first body byte arrived or
 whether two simultaneous payment requests triggered just one call to the
 [bank authorisation mock](acceptance/features/concurrency.feature).
 
+[Find an HTTP step by task](docs/en/steps.md) · [Escolha um step HTTP por tarefa](docs/pt-BR/steps.md)
+
 ## Try v0.5.0 without Docker
 
 Start in a full clone with Git, tar, the latest Go 1.26 patch and no
