@@ -6,8 +6,8 @@ requisição duas vezes com a mesma chave. As duas respostas devem identificar
 o mesmo pagamento. A base deve conter um único registro de criação para o
 cliente e o banco deve ter recebido uma única solicitação de autorização.
 
-A [extensão Go](../../postgresql) funciona com a [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0)
-e a [v0.5.0](release-notes.md). A CLI e a [suíte HTTP](payments.md#run)
+A [extensão Go](../../postgresql) funciona com a [v0.5.0](https://github.com/stepport/stepport-go/releases/tag/v0.5.0)
+e a [candidata à v0.6.0](release-notes.md). A CLI e a [suíte HTTP](payments.md#run)
 dispensam banco de dados.
 
 <a id="run"></a>
