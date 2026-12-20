@@ -65,6 +65,16 @@ func TestHTTPTransport(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 		case "/api/slow":
 			<-r.Context().Done()
+		case "/api/short":
+			w.Header().Set("Content-Length", "100")
+			writeResponse(t, w, secret)
+		case "/api/drop":
+			if !r.Close {
+				t.Error("explicit attempt should use a private connection")
+			}
+			panic(http.ErrAbortHandler)
+		case "/api/too-large":
+			writeResponse(t, w, strings.Repeat("x", maxResponseBytes+1))
 		case "/api/loop":
 			http.Redirect(w, r, "/api/loop", http.StatusFound)
 		case "/api/values":
@@ -104,6 +114,9 @@ func TestHTTPTransport(t *testing.T) {
 	}
 
 	const values = "When I send an HTTP request to \"GET /values\"\n"
+	const truncate = `When I attempt an HTTP request to "GET /short" with timeout "2s"
+`
+	const failed = `Then the HTTP attempt should fail with "incomplete body" during "body read"`
 	for _, tc := range []struct{ name, steps, diagnostic string }{
 		{"options", `Given I remove the HTTP request header "authorization"
 And I remove the HTTP request header "Accept-Encoding"
@@ -144,6 +157,41 @@ When I send an HTTP request to "PUT /start" with body
   """
 Then the HTTP response status should be 201`, ""},
 		{"timeout", `When I send an HTTP request to "slow"`, "timed out"},
+		{"ordinary truncation", `When I send an HTTP request to "GET /short"`, "read response"},
+		{"clear the selected response", values + truncate + failed + `
+Then the HTTP response status should be 200`, "no HTTP response"},
+		{"failed attempt not selectable", `Given I name the next HTTP request "interrupted"
+` + truncate + failed + `
+When I select the HTTP response for "interrupted"`, "unknown HTTP request name"},
+		{"explicit selection clears the attempt", `Given I name the next HTTP request "saved"
+` + values + truncate + failed + `
+When I select the HTTP response for "saved"
+Then the HTTP response status should be 200
+And the HTTP attempt should finish within "1s"`, "no current HTTP attempt"},
+		{"send clears the attempt", truncate + failed + "\n" + values + failed, "no current HTTP attempt"},
+		{"connection lost", `When I attempt an HTTP request to "GET /drop" with timeout "2s"
+Then the HTTP attempt should fail with "connection lost" during "before headers"
+And the HTTP attempt should finish within "2s"
+When I send an HTTP request to "item"
+Then the HTTP response status should be 204`, ""},
+		{"configured deadline", `When I attempt an HTTP request to "slow" with timeout "2s"
+Then the HTTP attempt should fail with "timeout" during "before headers"
+And the HTTP attempt should finish within "1500ms"`, ""},
+		{"unsupported redirect loop", `When I attempt an HTTP request to "GET /loop" with timeout "2s"`, "send request"},
+		{"size remains bounded", `When I attempt an HTTP request to "GET /too-large" with timeout "2s"`, "exceeds 1048576 bytes"},
+		{"unknown endpoint", `When I attempt an HTTP request to "unknown" with timeout "2s"`, "unknown HTTP endpoint"},
+		{"wrong phase", truncate + `Then the HTTP attempt should fail with "incomplete body" during "before headers"`, "got incomplete body during body read after"},
+		{"unknown kind", truncate + `Then the HTTP attempt should fail with "reset" during "body read"`, "expected timeout"},
+		{"unknown phase", truncate + `Then the HTTP attempt should fail with "timeout" during "unknown"`, "expected before headers"},
+		{"missing attempt", failed, "no current HTTP attempt"},
+		{"unexpected argument", truncate + failed + `
+  | unexpected |`, "unexpected argument"},
+		{"invalid time limit", truncate + `Then the HTTP attempt should finish within "0s"`, "positive duration"},
+		{"invalid timeout", `When I attempt an HTTP request to "item" with timeout "0s"`, "positive HTTP attempt"},
+		{"invalid cancellation point", `When I attempt an HTTP request to "item" and cancel after 0 body bytes`, "cancellation point"},
+		{"completed response", `When I attempt an HTTP request to "item" and cancel after 1 body bytes
+Then the HTTP response status should be 204
+And the HTTP attempt should fail with "cancelled" during "body read"`, "completed response"},
 		{"loop", `When I send an HTTP request to "GET /loop"`, "send request"},
 		{"multiple headers", values + `Then the HTTP response header "X-Value" should equal "other"`, "expected one value, got 2"},
 		{"missing cookie", values + `Then the HTTP response cookie "missing" should equal "x"`, "expected one value, got 0"},

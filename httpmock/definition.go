@@ -72,6 +72,13 @@ func parseDefinition(value any, providers map[string]provider, sc *stepport.Scen
 	case sc != nil:
 		return d, errors.New("missing response, use a response Doc String or configure a response")
 	}
+	if strings.EqualFold(d.route.Method, http.MethodHead) {
+		for _, reply := range d.replies {
+			if reply.Dribble != nil {
+				return d, errors.New("dribble: HEAD has no response body")
+			}
+		}
+	}
 	return d, nil
 }
 
@@ -179,6 +186,30 @@ func fields(m map[string]any, key string) (map[string]string, error) {
 	return out, nil
 }
 
+// WireMock waits before each write. Bound both work and elapsed time and
+// keep at least one millisecond per chunk after integer division.
+type dribble struct {
+	Chunks   int
+	Duration time.Duration
+}
+
+func parseDribble(value any) (*dribble, error) {
+	m, err := object(value, "chunks", "duration")
+	if err != nil {
+		return nil, err
+	}
+	chunks, err := strconv.Atoi(fmt.Sprint(m["chunks"]))
+	if err != nil || chunks < 2 || chunks > 64 {
+		return nil, errors.New("chunks: expected 2 to 64")
+	}
+	raw, _ := m["duration"].(string)
+	d, err := time.ParseDuration(raw)
+	if err != nil || d%time.Millisecond != 0 || d.Milliseconds() < int64(chunks) || d > 30*time.Second {
+		return nil, errors.New("duration: expected whole milliseconds, at least 1ms per chunk and at most 30s")
+	}
+	return &dribble{Chunks: chunks, Duration: d}, nil
+}
+
 func parseReply(value any, sc *stepport.Scenario) (reply, error) {
 	var r reply
 	if sc != nil {
@@ -188,7 +219,7 @@ func parseReply(value any, sc *stepport.Scenario) (reply, error) {
 		}
 		value = rendered
 	}
-	m, err := object(value, "status", "headers", "cookies", "delay", "fault", "json", "bodyText", "bodyFile")
+	m, err := object(value, "status", "headers", "cookies", "delay", "dribble", "fault", "json", "bodyText", "bodyFile")
 	if err != nil {
 		return r, err
 	}
@@ -216,6 +247,17 @@ func parseReply(value any, sc *stepport.Scenario) (reply, error) {
 	r.Status, err = strconv.Atoi(code)
 	if err != nil || len(code) != 3 || r.Status < 100 || r.Status > 599 {
 		return r, errors.New("status: expected an HTTP status from 100 to 599")
+	}
+	if raw, ok := m["dribble"]; ok {
+		_, hasJSON := m["json"]
+		if m["delay"] != nil || r.Status < 200 || r.Status == 204 || r.Status == 205 || r.Status == 304 ||
+			(!hasJSON && m["bodyFile"] == nil && m["bodyText"] == nil) {
+			return r, errors.New("dribble: expected a response with a body and no fixed delay")
+		}
+		r.Dribble, err = parseDribble(raw)
+		if err != nil {
+			return r, fmt.Errorf("dribble.%w", err)
+		}
 	}
 	headers, err := fields(m, "headers")
 	if err != nil {
@@ -271,6 +313,9 @@ func parseReply(value any, sc *stepport.Scenario) (reply, error) {
 		data, media, err := httpconfig.EncodeBody(body.Format, body.Value)
 		if err != nil {
 			return r, err
+		}
+		if r.Dribble != nil && len(data) < r.Dribble.Chunks {
+			return r, errors.New("dribble: expected at least one body byte per chunk")
 		}
 		text := string(data)
 		r.Body = &text

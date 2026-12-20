@@ -95,7 +95,7 @@ the selected steps without loading their fixtures.
 ## Run against a test service
 
 Use a running test service with the same health contract. To try the
-[Playground](https://github.com/stepport/stepport-playground/blob/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e/docs/en/index.md#run), start its Compose stack in a separate terminal and
+[Playground](https://github.com/stepport/stepport-playground/blob/de2c1cb077ee5003a60b4820e36baf698fe439ac/docs/en/index.md#run), start its Compose stack in a separate terminal and
 leave it running. The disposable payment runner uses temporary ports and
 shuts down after the tests. From the consumer module, use the base URL
 without `/health`. The CLI and Go test each send one request.
@@ -128,7 +128,8 @@ scenarios sequentially. Use the Go suite for custom steps.
 Selectors implement the [documented subsets](assertions.md#selectors). Use dedicated
 WireMock journals for [bounded observations](http-mock.md#waiting).
 
-The 18 [HTTP mock steps](http-observations.md) and 12 [measurement steps](http-measurements.md) require the CLI and
+The 18 [HTTP mock steps](http-observations.md), 12 [measurement steps](http-measurements.md)
+and four [transport failure steps](http-resilience.md) require the CLI and
 library from this checkout. Check for overlaps with your own steps.
 
 The CLI and this HTTP example run without either storage driver. To try
@@ -137,7 +138,7 @@ extension at the same revision as the library. Review
 [compatibility](index.md#compatibility) and keep the
 [v0.3.0 rollback steps](release-notes.md#rollback) with your CI configuration.
 
-This checkout tests [Playground 28fd2ef](https://github.com/stepport/stepport-playground/tree/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e)
+This checkout tests [Playground de2c1cb](https://github.com/stepport/stepport-playground/tree/de2c1cb077ee5003a60b4820e36baf698fe439ac)
 with WireMock 3.13.2-3. The Playground is versioned independently.
-See its [image checks](https://github.com/stepport/stepport-playground/blob/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e/docs/en/release.md#build)
-and [rollback procedure](https://github.com/stepport/stepport-playground/blob/28fd2ef1350cefaf6e47f9d493bf7fd7e6fafc2e/docs/en/release.md#rollback).
+See its [image checks](https://github.com/stepport/stepport-playground/blob/de2c1cb077ee5003a60b4820e36baf698fe439ac/docs/en/release.md#build)
+and [rollback procedure](https://github.com/stepport/stepport-playground/blob/de2c1cb077ee5003a60b4820e36baf698fe439ac/docs/en/release.md#rollback).

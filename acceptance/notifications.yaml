@@ -27,3 +27,14 @@ httpmock:
       provider: notification
       request: {method: POST, path: /notifications}
       response: {status: 204}
+    slow-bank:
+      provider: bank
+      request: {method: POST, path: /authorizations}
+      response: {delay: 2s, status: 200, json: {decision: AUTHORIZED}}
+    slow-body-bank:
+      provider: bank
+      request: {method: POST, path: /authorizations}
+      response:
+        status: 200
+        json: {decision: AUTHORIZED}
+        dribble: {chunks: 6, duration: 1200ms}

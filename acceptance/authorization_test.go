@@ -36,7 +36,8 @@ func TestAuthorization(t *testing.T) {
 		"@P08", "@P09", "@P10", "@P11", "@P12", "@P13",
 		"@P16", "@P17", "@P18", "@P19", "@P20",
 		"@P21", "@P22", "@P23", "@P24", "@P26", "@P28", "@P32",
-		"@P33", "@P34", "@P35",
+		"@P33", "@P34", "@P35", "@P36", "@P37", "@P38", "@P40", "@P41",
+		"@P44", "@P45", "@P46", "@P47", "@P48",
 	} {
 		t.Run(tag, func(t *testing.T) {
 			observed := observation{providers: []string{customer, bank}, before: before}
@@ -48,7 +49,7 @@ func TestAuthorization(t *testing.T) {
 			}
 			calls := observed.calls
 			switch tag {
-			case "@P21", "@P22", "@P23", "@P24", "@P28", "@P33", "@P34", "@P35":
+			case "@P21", "@P22", "@P23", "@P24", "@P28", "@P33", "@P34", "@P35", "@P44", "@P45", "@P46", "@P47", "@P48":
 				if len(calls[0])+len(calls[1]) != 0 || observed.customer != "" || observed.payment != "" {
 					t.Error("transport scenario made a dependency call or inherited payment state")
 				}
@@ -122,7 +123,7 @@ func checkStoredPayment(t *testing.T, tag, id, customer string) string {
 		t.Fatal("expected a payment list")
 	}
 	switch tag {
-	case "@P03", "@P05", "@P06", "@P07", "@P11", "@P12", "@P13", "@P32":
+	case "@P03", "@P05", "@P06", "@P07", "@P11", "@P12", "@P13", "@P32", "@P39", "@P40", "@P41", "@P42":
 		if len(entries) != 0 || id != "" {
 			t.Error("failed creation left a payment behind")
 		}
@@ -138,7 +139,7 @@ func checkStoredPayment(t *testing.T, tag, id, customer string) string {
 		t.Fatal("missing paymentId")
 	}
 	endpoint := base + "/" + url.PathEscape(id)
-	if tag == "@P20" {
+	if tag == "@P20" || tag == "@P36" {
 		var failure struct{ Code string }
 		if err := get(endpoint, token, http.StatusNotFound, &failure); err != nil {
 			t.Fatal(err)
@@ -150,7 +151,7 @@ func checkStoredPayment(t *testing.T, tag, id, customer string) string {
 	}
 	want := payment{ID: id, CustomerID: customer, Status: "AUTHORIZED", Amount: 1250, Currency: "BRL"}
 	switch tag {
-	case "@P02", "@P15":
+	case "@P02", "@P15", "@P38":
 		want.Status = "DECLINED"
 	case "@P18":
 		want.Description = "Order 714"
@@ -222,10 +223,14 @@ func (o *observation) record(ctx context.Context, _ *godog.Scenario, _ error) (c
 type event struct {
 	ID                 string
 	Request            request
-	ResponseDefinition struct{ Status int }
-	StubMapping        struct{ ID string }
-	Timing             struct{ TotalTime *int64 }
-	Response           struct {
+	ResponseDefinition struct {
+		Status                 int
+		FixedDelayMilliseconds int
+		ChunkedDribbleDelay    struct{ NumberOfChunks, TotalDuration int }
+	}
+	StubMapping struct{ ID string }
+	Timing      struct{ TotalTime *int64 }
+	Response    struct {
 		Status      int
 		Body, Fault string
 		Headers     map[string]json.RawMessage
@@ -273,6 +278,8 @@ func (o observation) checkCalls(t *testing.T, tag string) {
 		wantCustomer, wantBank = nil, 0
 	case "@P10":
 		wantCustomer = []int{503, 200}
+	case "@P37":
+		wantCustomer = []int{503, 503, 200}
 	case "@P11":
 		wantCustomer, wantBank = []int{503, 503}, 0
 	}
@@ -292,7 +299,7 @@ func (o observation) checkCalls(t *testing.T, tag string) {
 		if spacing < 50 || spacing > 2000 || service < 50 || service > 2000 || o.createDuration < 50*time.Millisecond {
 			t.Errorf("customer starts %dms apart, first reply %dms, payment step %s", spacing, service, o.createDuration)
 		}
-	case "@P12":
+	case "@P12", "@P42":
 		// Include step overhead in the independent measurement. The 504
 		// must follow the 500ms bank deadline and precede its 2s reply.
 		if o.createDuration < 450*time.Millisecond || o.createDuration > 1750*time.Millisecond {
@@ -329,8 +336,30 @@ func (o observation) checkCalls(t *testing.T, tag string) {
 		return
 	}
 	bank := banks[0].Request
-	if tag == "@P32" && banks[0].Response.Fault != "EMPTY_RESPONSE" {
-		t.Error("bank did not record the connection fault")
+	switch tag {
+	case "@P32", "@P40":
+		want := "EMPTY_RESPONSE"
+		if tag == "@P40" {
+			want = "CONNECTION_RESET_BY_PEER"
+		}
+		if banks[0].Response.Fault != want {
+			t.Error("bank did not record the expected connection fault")
+		}
+	case "@P41":
+		response := banks[0].Response
+		headers := request{Headers: response.Headers}
+		if response.Status != 429 || headers.header("Retry-After") != "1" {
+			t.Error("bank did not return the expected throttle response")
+		}
+	case "@P39":
+		if banks[0].ResponseDefinition.FixedDelayMilliseconds != 2000 {
+			t.Error("missing bank delay for keyed timeout")
+		}
+	case "@P42":
+		delay := banks[0].ResponseDefinition.ChunkedDribbleDelay
+		if delay.NumberOfChunks != 6 || delay.TotalDuration != 1200 {
+			t.Error("expected a bank response delivered over 1200ms in six parts")
+		}
 	}
 	if bank.Method != "POST" || bank.URL != "/authorizations" {
 		t.Error("unexpected bank method or path")

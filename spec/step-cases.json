@@ -83,5 +83,14 @@
   {"text": "the HTTP mock \"bank\" attempt 1 service time should be at most 500ms", "expected": "undefined"},
   {"text": "the HTTP mock \"customer\" attempt -2 should start at least \"1s\" after the previous attempt started", "expected": "undefined"},
   {"text": "the HTTP response time for \"first body byte\" should be at least \"300ms\"", "custom": "the HTTP response time for {string} should be at least {string}", "expected": "ambiguous"},
-  {"text": "the HTTP mock \"probe\" attempt 1 request body should be 67 bytes", "custom": "the HTTP mock {string} attempt {int} request body should be {int} bytes", "expected": "ambiguous"}
+  {"text": "the HTTP mock \"probe\" attempt 1 request body should be 67 bytes", "custom": "the HTTP mock {string} attempt {int} request body should be {int} bytes", "expected": "ambiguous"},
+  {"text": "I attempt an HTTP request to \"GET /test/receipt/stall-body\" with timeout \"500ms\"", "expected": "httpclient.attempt"},
+  {"text": "I attempt an HTTP request to \"GET /test/receipt/stall-prefix\" and cancel after 2 body bytes", "expected": "httpclient.cancel"},
+  {"text": "the HTTP attempt should fail with \"incomplete body\" during \"body read\"", "expected": "httpclient.failure"},
+  {"text": "the HTTP attempt should finish within \"1500ms\"", "expected": "httpclient.attemptElapsed"},
+  {"text": "I attempt an HTTP request to \"item\" with timeout 1s", "expected": "undefined"},
+  {"text": "I attempt an HTTP request to \"item\" and cancel after -1 body bytes", "expected": "undefined"},
+  {"text": "the HTTP attempt should fail with \"timeout\"", "expected": "undefined"},
+  {"text": "the HTTP attempt should finish within 1s", "expected": "undefined"},
+  {"text": "I attempt an HTTP request to \"GET /test/receipt/stall-body\" with timeout \"500ms\"", "custom": "I attempt an HTTP request to {string} with timeout {string}", "expected": "ambiguous"}
 ]

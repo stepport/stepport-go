@@ -64,3 +64,10 @@ httpmock:
     broken-bank:
       provider: bank
       request: {method: POST, path: /authorizations}
+    customer-reopens:
+      provider: customer
+      request: {method: GET, path: "/customers/${customerId}"}
+      responses:
+        - {status: 503}
+        - {status: 503}
+        - {status: 200, json: {id: "${customerId}"}}

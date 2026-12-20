@@ -58,5 +58,9 @@
   {"id": "httpmock.serviceMinimum", "pattern": "the HTTP mock {string} attempt {int} service time should be at least {string}"},
   {"id": "httpmock.serviceMaximum", "pattern": "the HTTP mock {string} attempt {int} service time should be at most {string}"},
   {"id": "httpmock.spacingMinimum", "pattern": "the HTTP mock {string} attempt {int} should start at least {string} after the previous attempt started"},
-  {"id": "httpmock.spacingMaximum", "pattern": "the HTTP mock {string} attempt {int} should start at most {string} after the previous attempt started"}
+  {"id": "httpmock.spacingMaximum", "pattern": "the HTTP mock {string} attempt {int} should start at most {string} after the previous attempt started"},
+  {"id": "httpclient.attempt", "pattern": "I attempt an HTTP request to {string} with timeout {string}"},
+  {"id": "httpclient.cancel", "pattern": "I attempt an HTTP request to {string} and cancel after {int} body bytes"},
+  {"id": "httpclient.failure", "pattern": "the HTTP attempt should fail with {string} during {string}"},
+  {"id": "httpclient.attemptElapsed", "pattern": "the HTTP attempt should finish within {string}"}
 ]

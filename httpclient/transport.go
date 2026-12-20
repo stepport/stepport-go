@@ -116,18 +116,27 @@ func (t target) redirect(next *http.Request, via []*http.Request) error {
 	return nil
 }
 
+type sendMode int
+
+const (
+	withoutBody sendMode = iota
+	withBody
+	attemptWithTimeout
+	cancelAfterPrefix
+)
+
 func (c client) sendEmpty(ctx context.Context, args stepport.Arguments) error {
-	return c.execute(ctx, args, false)
+	return c.execute(ctx, args, withoutBody)
 }
 
 func (c client) send(ctx context.Context, args stepport.Arguments) error {
-	return c.execute(ctx, args, true)
+	return c.execute(ctx, args, withBody)
 }
 
-func (c client) execute(ctx context.Context, args stepport.Arguments, withBody bool) error {
+func (c client) execute(ctx context.Context, args stepport.Arguments, mode sendMode) error {
 	s := ctx.Value(stateKey{}).(*state)
 	options, name := s.pending, s.requestName
-	s.pending, s.requestName, s.last = requestOptions{}, "", response{}
+	s.pending, s.requestName, s.last, s.attempt = requestOptions{}, "", response{}, nil
 	sc, _ := stepport.FromContext(ctx)
 	t, err := c.target(sc, args.Values[0])
 	if err != nil {
@@ -135,7 +144,7 @@ func (c client) execute(ctx context.Context, args stepport.Arguments, withBody b
 	}
 	var body []byte
 	var mediaType string
-	if withBody {
+	if mode == withBody {
 		body, mediaType, err = requestBody(sc, args)
 		if err != nil {
 			return err
@@ -148,7 +157,7 @@ func (c client) execute(ctx context.Context, args stepport.Arguments, withBody b
 		(req.URL.Scheme != "http" && req.URL.Scheme != "https") || strings.ContainsAny(t.address, "#\r\n") {
 		return errors.New("invalid HTTP(S) target or method")
 	}
-	if withBody {
+	if mode == withBody {
 		req.Header.Set("Content-Type", mediaType)
 	}
 	var defaults map[string]string
@@ -158,16 +167,26 @@ func (c client) execute(ctx context.Context, args stepport.Arguments, withBody b
 	if err := options.apply(sc, req, defaults); err != nil {
 		return err
 	}
+	trial, err := t.prepareAttempt(mode, args)
+	if err != nil {
+		return err
+	}
 	client := http.Client{Timeout: t.timeout, CheckRedirect: t.redirect}
-	// The standard transport adds gzip even after Header.Del. Disable
-	// that behaviour for this send without mutating a shared transport.
-	if slices.Contains(options.removed, "Accept-Encoding") {
+	// Use a fresh connection for explicit attempts. The standard transport
+	// can silently retry a GET on a broken reused connection. Also prevent
+	// automatic gzip negotiation when Accept-Encoding was explicitly removed.
+	noGzip := slices.Contains(options.removed, "Accept-Encoding")
+	if trial != nil || noGzip {
 		base, ok := http.DefaultTransport.(*http.Transport)
 		if !ok {
-			return errors.New("removing Accept-Encoding requires the standard HTTP transport")
+			if trial == nil {
+				return errors.New("removing Accept-Encoding requires the standard HTTP transport")
+			}
+			return errors.New("an HTTP attempt requires the standard HTTP transport")
 		}
 		tr := base.Clone()
-		tr.DisableCompression = true
+		tr.DisableCompression = tr.DisableCompression || noGzip
+		tr.DisableKeepAlives = tr.DisableKeepAlives || trial != nil
 		defer tr.CloseIdleConnections()
 		client.Transport = tr
 	}
@@ -175,15 +194,21 @@ func (c client) execute(ctx context.Context, args stepport.Arguments, withBody b
 	if label == "" {
 		label = "direct request"
 	}
-	result, err := exchange(&client, req, label)
+	result, err := exchange(&client, req, label, trial)
 	if err != nil {
 		return err
 	}
-	s.record(name, t.method, t.endpoint, result)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.attempt = trial
+	if result.status != 0 {
+		s.record(name, t.method, t.endpoint, result)
+	}
 	return nil
 }
 
-func exchange(client *http.Client, req *http.Request, label string) (response, error) {
+func exchange(client *http.Client, req *http.Request, label string, trial *attempt) (response, error) {
 	// The trace follows redirects. Keep the first transport signal, which
 	// may be for an informational response. Hooks can run concurrently.
 	var first atomic.Pointer[time.Time]
@@ -191,11 +216,27 @@ func exchange(client *http.Client, req *http.Request, label string) (response, e
 		now := time.Now()
 		first.CompareAndSwap(nil, &now)
 	}}
+	var connected atomic.Bool
+	if trial != nil {
+		// A successful previous hop cannot vouch for a redirect's connection.
+		trace.GetConn = func(string) { connected.Store(false) }
+		trace.GotConn = func(httptrace.GotConnInfo) { connected.Store(true) }
+	}
+	var cancel context.CancelFunc
+	if trial != nil && trial.cancelAfter > 0 {
+		var child context.Context
+		child, cancel = context.WithCancel(req.Context())
+		defer cancel()
+		req = req.WithContext(child)
+	}
 	req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
 	started := time.Now()
 	res, err := client.Do(req)
 	headers := time.Now()
 	if err != nil {
+		if trial != nil && trial.capture(err, beforeHeaders, headers.Sub(started), connected.Load()) {
+			return response{}, nil
+		}
 		return response{}, transportError(label, "send request", err)
 	}
 	defer func() { _ = res.Body.Close() }()
@@ -206,13 +247,32 @@ func exchange(client *http.Client, req *http.Request, label string) (response, e
 	// Measure exactly the bytes exposed to assertions, including transparent
 	// gzip decompression. Never infer a size from Content-Length.
 	body := observedBody{Reader: res.Body}
-	data, err := io.ReadAll(io.LimitReader(&body, maxResponseBytes+1))
-	elapsed := time.Since(started)
-	if err != nil {
-		return response{}, transportError(label, "read response", err)
+	limit := int64(maxResponseBytes + 1)
+	// An HTTP error body can be longer than the signal. A rejected request
+	// must not satisfy a cancellation check just by returning an error page.
+	if cancel != nil && res.StatusCode < 400 && (res.ContentLength < 0 || res.ContentLength > trial.cancelAfter) {
+		limit = trial.cancelAfter
 	}
+	data, err := io.ReadAll(io.LimitReader(&body, limit))
+	elapsed := time.Since(started)
 	if len(data) > maxResponseBytes {
 		return response{}, fmt.Errorf("HTTP response from %q exceeds %d bytes", label, maxResponseBytes)
+	}
+	if err != nil {
+		if trial != nil && trial.capture(err, bodyRead, elapsed, true) {
+			return response{}, nil
+		}
+		return response{}, transportError(label, "read response", err)
+	}
+	if trial != nil {
+		trial.elapsed = elapsed
+		// A completed response, including 4xx and 5xx, remains a response.
+		// Record cancellation only if a read reached the signal before EOF.
+		if cancel != nil && int64(len(data)) == limit && !body.eof {
+			cancel()
+			trial.kind, trial.phase = "cancelled", bodyRead
+			return response{}, nil
+		}
 	}
 	result.body, result.elapsed = data, elapsed
 	if !body.first.IsZero() {
@@ -224,10 +284,12 @@ func exchange(client *http.Client, req *http.Request, label string) (response, e
 type observedBody struct {
 	io.Reader
 	first time.Time
+	eof   bool
 }
 
 func (b *observedBody) Read(p []byte) (int, error) {
 	n, err := b.Reader.Read(p)
+	b.eof = err == io.EOF
 	if n > 0 && b.first.IsZero() {
 		b.first = time.Now()
 	}

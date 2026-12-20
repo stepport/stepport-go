@@ -89,5 +89,8 @@ Escolha a [expectativa](assertions.md) pela extensão da fixture.
   é exata. `xml:space="preserve"` mantém a indentação.
 - Fixtures de texto comparam o conteúdo UTF-8 exato, incluindo quebras de linha.
 
+Use [tentativas explícitas](http-resilience.md#attempts) para verificar timeout,
+cancelamento, desconexão ou leitura incompleta e continuar o cenário.
+
 Use valores sintéticos. Evite segredos literais em features e nomes, pois
 os executores podem exibir o texto original do step.

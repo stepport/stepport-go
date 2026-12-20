@@ -64,13 +64,13 @@ func TestCheckConsumerFeatures(t *testing.T) {
 			name: "base payments",
 			dir:  "../../acceptance",
 			args: []string{"check", "--tags", "~@expected-failure && ~@needs-notifications", "features"},
-			want: "Checked 28 scenarios, 299 steps.\n",
+			want: "Checked 39 scenarios, 411 steps.\n",
 		},
 		{
 			name: "notifications inherit the feature tag",
 			dir:  "../../acceptance",
 			args: []string{"check", "--config", "notifications.yaml", "--tags", "@needs-notifications", "features"},
-			want: "Checked 2 scenarios, 37 steps.\n",
+			want: "Checked 4 scenarios, 66 steps.\n",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

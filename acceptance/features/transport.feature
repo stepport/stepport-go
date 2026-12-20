@@ -83,3 +83,48 @@ Feature: Inspect HTTP behavior independently of payment state
     And the HTTP response time for "first body byte" should be at most "250ms"
     And the HTTP response time for "completion" should be at least "300ms"
     And the HTTP response time for "completion" should be at most "2s"
+
+  @P44
+  Scenario: Recover from a receipt cut short after a valid prefix
+    When I attempt an HTTP request to "GET /test/receipt/truncated" with timeout "500ms"
+    Then the HTTP attempt should fail with "incomplete body" during "body read"
+    And the HTTP attempt should finish within "1500ms"
+    When I send an HTTP request to "GET /test/receipt/fixed"
+    Then the HTTP response status should be 200
+    And the HTTP response body should be 4 bytes
+
+  @P45
+  Scenario: Recover from a timeout before receipt headers
+    When I attempt an HTTP request to "GET /test/receipt/stall-headers" with timeout "500ms"
+    Then the HTTP attempt should fail with "timeout" during "before headers"
+    And the HTTP attempt should finish within "1500ms"
+    When I send an HTTP request to "GET /test/receipt/fixed"
+    Then the HTTP response status should be 200
+    And the HTTP response body should be 4 bytes
+
+  @P46
+  Scenario: Recover from a timeout after receipt headers
+    When I attempt an HTTP request to "GET /test/receipt/stall-body" with timeout "500ms"
+    Then the HTTP attempt should fail with "timeout" during "body read"
+    And the HTTP attempt should finish within "1500ms"
+    When I send an HTTP request to "GET /test/receipt/fixed"
+    Then the HTTP response status should be 200
+    And the HTTP response body should be 4 bytes
+
+  @P47
+  Scenario: Recover from a caller cancellation after two receipt bytes
+    When I attempt an HTTP request to "GET /test/receipt/stall-prefix" and cancel after 2 body bytes
+    Then the HTTP attempt should fail with "cancelled" during "body read"
+    And the HTTP attempt should finish within "1500ms"
+    When I send an HTTP request to "GET /test/receipt/fixed"
+    Then the HTTP response status should be 200
+    And the HTTP response body should be 4 bytes
+
+  @P48
+  Scenario: Recover from a connection lost before any receipt headers
+    When I attempt an HTTP request to "GET /test/receipt/disconnect" with timeout "500ms"
+    Then the HTTP attempt should fail with "connection lost" during "before headers"
+    And the HTTP attempt should finish within "1500ms"
+    When I send an HTTP request to "GET /test/receipt/fixed"
+    Then the HTTP response status should be 200
+    And the HTTP response body should be 4 bytes
