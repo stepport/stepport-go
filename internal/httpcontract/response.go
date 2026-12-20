@@ -75,8 +75,8 @@ func validate(doc object, id string, r Response) error {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	content, _ := def["content"].(object)
 	selected, ok := content[media].(object)
-	if err != nil || len(r.Header.Values("Content-Type")) != 1 || !ok ||
-		(media != "application/json" && !(strings.HasPrefix(media, "application/") && strings.HasSuffix(media, "+json"))) {
+	isJSON := media == "application/json" || (strings.HasPrefix(media, "application/") && strings.HasSuffix(media, "+json"))
+	if err != nil || len(r.Header.Values("Content-Type")) != 1 || !ok || !isJSON {
 		return errors.New("unexpected response media type")
 	}
 	if !only(selected, "schema") {

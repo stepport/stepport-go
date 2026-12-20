@@ -103,7 +103,7 @@ func TestSelectedResponse(t *testing.T) {
 
 func TestSchemaBudgets(t *testing.T) {
 	for _, depth := range []int{5, 65} {
-		var node object = object{"type": "string"}
+		node := object{"type": "string"}
 		for range depth {
 			node = object{"type": "array", "items": node}
 		}
