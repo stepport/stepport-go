@@ -1,0 +1,6 @@
+[
+  ["status", "exactly", "200"],
+  ["header Content-Type", "exactly", "text/plain; charset=utf-8"],
+  ["bytes", "exactly", "4"],
+  ["completion", "at most", "2s"]
+]

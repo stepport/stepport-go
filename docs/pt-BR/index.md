@@ -50,6 +50,11 @@ preserva o ID do pagamento e o instante de expiração original.
 Use a [referência da v0.5.0 e a planilha de comparação](author-baseline.md) para
 comparar o esforço de escrever um teste e os defeitos que ele detecta.
 
+Compare três experimentos restritos aos testes com os steps atuais para
+[tentativas em ordem](pilot-attempts.md), [verificações de resposta](pilot-responses.md)
+e [capturas de mocks](pilot-captures.md). Execute-os separadamente com
+`python3 scripts/run_payment.py --pilots`. O catálogo público permanece inalterado.
+
 Fixe a revisão do StepPort Go no seu módulo. A API pode mudar antes da
 v1.0.0. Ao atualizar, compare a API pública Go, os [padrões dos steps](../../spec/steps.json),
 as configurações YAML, os formatos de fixtures e as regras de comparação.

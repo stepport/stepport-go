@@ -131,7 +131,19 @@ def run_lesson(cli, env):
             subprocess.run([str(cli), action, *selection], cwd=ROOT / "acceptance", env=env, check=True)
 
 
-def run(directory, *, lesson=None):
+def run_pilots(env):
+    # These test-only phrases never enter the public CLI or the payment inventory.
+    # The packages share the same providers, so do not overlap their scenarios.
+    result = subprocess.run(
+        ["go", "test", "-p", "1", "-race", "-count=1", "-json", "-run", "PilotLive$", "./httpmock", "./httpclient"],
+        cwd=ROOT, env={**env, "STEPPORT_PILOTS": "1"}, text=True, stdout=subprocess.PIPE,
+    )
+    completed = [name for name in passed_tests(result) if "/" not in name]
+    if sorted(completed) != ["TestAttemptPilotLive", "TestCapturePilotLive", "TestResponsePilotLive"]:
+        raise RuntimeError("expected all three HTTP pilots exactly once")
+
+
+def run(directory, *, lesson=None, pilots=False):
     project = "stepport-" + uuid.uuid4().hex
     # Local overrides must never redirect this test to a shared environment.
     env = {k: v for k, v in os.environ.items() if not k.startswith("STEPPORT_")}
@@ -172,6 +184,9 @@ def run(directory, *, lesson=None):
 
     try:
         compose("up", "--build", "--wait", "--wait-timeout", "90")
+        if pilots:
+            run_pilots(service_environment())
+            return
         if lesson is not None:
             run_lesson(lesson, service_environment())
             return
@@ -207,13 +222,15 @@ def run(directory, *, lesson=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clone", type=Path, nargs="?", help="local Playground Git clone")
-    parser.add_argument("--lesson", type=Path, metavar="CLI",
-                        help="run only the payment lesson with the supplied StepPort executable")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--lesson", type=Path, metavar="CLI",
+                      help="run only the payment lesson with the supplied StepPort executable")
+    mode.add_argument("--pilots", action="store_true", help="run only the three experimental HTTP comparisons")
     args = parser.parse_args()
     cli = args.lesson.resolve(strict=True) if args.lesson else None
     with tempfile.TemporaryDirectory(prefix="stepport-") as directory:
         checkout(directory, args.clone.resolve(strict=True) if args.clone else PLAYGROUND)
         check_contract_fixtures(directory)
-        if cli is None:
+        if cli is None and not args.pilots:
             check_dependency_failures(directory)
-        run(directory, lesson=cli)
+        run(directory, lesson=cli, pilots=args.pilots)

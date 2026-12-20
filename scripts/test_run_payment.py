@@ -24,6 +24,32 @@ def collision(project, service, port=32772):
 
 
 class PaymentRunnerTest(unittest.TestCase):
+    def test_isolated_pilots_require_all_three_suites(self):
+        pilots = ["TestAttemptPilotLive", "TestCapturePilotLive", "TestResponsePilotLive"]
+        for names in (pilots, pilots[:2], pilots + pilots[:1]):
+            def command(args, *, cwd, env, **kwargs):
+                if args[0] == "docker":
+                    self.assertNotIn("compose.notifications.yaml", args)
+                    return subprocess.CompletedProcess(args, 0, stdout="127.0.0.1:12345")
+                self.assertEqual(args[:5], ["go", "test", "-p", "1", "-race"])
+                self.assertEqual(args[-3:], ["PilotLive$", "./httpmock", "./httpclient"])
+                self.assertEqual(env["STEPPORT_PILOTS"], "1")
+                self.assertEqual(env["APP_URL"], "http://127.0.0.1:12345")
+                self.assertNotIn("STEPPORT_HTTPCLIENT__BASEURL", env)
+                self.assertNotIn("NOTIFICATION_URL", env)
+                events = [json.dumps({"Action": "pass", "Test": name}) for name in names]
+                return subprocess.CompletedProcess(args, 0, stdout="\n".join(events))
+
+            with self.subTest(names=names), patch.dict(os.environ, STEPPORT_HTTPCLIENT__BASEURL="unused",
+                                                       NOTIFICATION_URL="unused"), \
+                    patch("run_payment.subprocess.run", side_effect=command) as process:
+                if names == pilots:
+                    run(Path("playground"), pilots=True)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "three HTTP pilots"):
+                        run(Path("playground"), pilots=True)
+                self.assertIn("down", process.call_args.args[0])
+
     def test_lesson_checks_every_selection_before_running_and_cleans_up(self):
         cli = str(Path("consumer module/bin/stepport").resolve())
         targets = [

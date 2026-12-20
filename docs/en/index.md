@@ -50,6 +50,11 @@ the payment ID and the original expiry.
 Use the [v0.5.0 baseline and comparison sheet](author-baseline.md) to compare
 the work of writing a test and the defects it catches.
 
+Compare three test-only experiments with the existing steps for
+[ordered retries](pilot-attempts.md), [response checks](pilot-responses.md)
+and [mock captures](pilot-captures.md). Run them separately with
+`python3 scripts/run_payment.py --pilots`. The public catalogue stays unchanged.
+
 Pin the StepPort Go revision in your module. The API can change before
 v1.0.0. When upgrading, compare the exported Go API, [step patterns](../../spec/steps.json),
 YAML settings, fixture formats and matching rules. Run your existing features

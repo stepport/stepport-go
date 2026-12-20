@@ -66,6 +66,8 @@ jobs:
       - name: Test the acceptance runner
         run: python3 -B -m unittest discover -s scripts -p 'test_run_payment.py'
       - run: python3 scripts/run_payment.py
+      - name: Compare experimental HTTP assertions on a fresh stack
+        run: python3 scripts/run_payment.py --pilots
 
   postgresql:
     name: PostgreSQL payment acceptance
