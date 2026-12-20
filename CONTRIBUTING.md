@@ -19,6 +19,25 @@ each Markdown heading starting with `#`. Use relative Markdown links and link to
 explicit IDs. Keep examples in English. Read both versions for equivalent
 meaning before checking the translation box in the PR.
 
+## Maintain the HTTP step index
+
+Assign each built-in ID to one family in [the task map](spec/step-families.json).
+Keep the four learning levels and family anchors in order in the [English](docs/en/steps.md)
+and [Brazilian Portuguese](docs/pt-BR/steps.md) guides. Write the explanations
+outside the marked tables. Translate the registered usage in
+[`portuguesePurposes`](cmd/stepport/steps_pt_test.go).
+
+Refresh both tables from the repository root. The test matches each editor
+example and its full argument to a successful payment scenario before writing.
+
+```sh
+go test ./cmd/stepport -run TestSnippetPaymentExamples -args -update-step-index
+```
+
+Review the diff and run the ordinary checks below. Without the update flag
+the Go test checks the committed index offline. The documentation checker
+also verifies internal links and section IDs.
+
 ## Local checks
 
 Use the latest Go 1.26 patch, Git, Python 3.12 and golangci-lint v2.16.0. Refresh

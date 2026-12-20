@@ -8,7 +8,9 @@ inclui uma extensão com configuração tipada e uma suíte Godog existente.
 Dispensa Docker.
 
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
-limpo ou contra um serviço externo. Leia as [notas da versão v0.5.0](release-notes.md)
+limpo ou contra um serviço externo. [Encontre um step por tarefa](steps.md)
+para verificar uma resposta, inspecionar uma nova tentativa ou detectar
+uma notificação duplicada. Leia as [notas da versão v0.5.0](release-notes.md)
 para testar os 63 novos steps HTTP ou [voltar à v0.4.0](release-notes.md#rollback).
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
 [Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.

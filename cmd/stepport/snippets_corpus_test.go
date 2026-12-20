@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -11,6 +12,12 @@ import (
 
 	"github.com/cucumber/godog"
 )
+
+type paymentStep struct {
+	*godog.Step
+	file, scenario, keyword string
+	snippet                 string
+}
 
 func TestSnippetPaymentExamples(t *testing.T) {
 	var out, diag strings.Builder
@@ -30,9 +37,10 @@ func TestSnippetPaymentExamples(t *testing.T) {
 	slot := regexp.MustCompile(`\$\{[1-9][0-9]*:((?:\\[\\$}]|[^\\$}])*)\}`)
 	escape := regexp.MustCompile(`\\[\\$}]|[$\\]`)
 	var feature strings.Builder
+	defaults := make(map[string]string, len(catalogue))
 	feature.WriteString("Feature: Completions\n  Scenario: Insert every step\n")
 	for _, form := range catalogue {
-		body := strings.Join(snippets[form.ID].Body, "\n    ")
+		body := strings.Join(snippets[form.ID].Body, "\n")
 		text := slot.ReplaceAllString(body, "$1")
 		text = escape.ReplaceAllStringFunc(text, func(token string) string {
 			if len(token) == 1 {
@@ -40,10 +48,15 @@ func TestSnippetPaymentExamples(t *testing.T) {
 			}
 			return token[1:]
 		})
-		fmt.Fprintf(&feature, "    Given %s\n", text)
+		defaults[form.ID] = text
+		fmt.Fprintf(&feature, "    Given %s\n", strings.ReplaceAll(text, "\n", "\n    "))
 	}
 
 	payments := passingSteps(t, "../../acceptance/features")
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Chdir(t.TempDir())
 	writeFile(t, "stepport.yaml", "{}")
 	writeFile(t, "defaults.feature", feature.String())
@@ -56,20 +69,26 @@ func TestSnippetPaymentExamples(t *testing.T) {
 	if len(steps) != len(catalogue) {
 		t.Fatalf("expanded %d steps, want %d", len(steps), len(catalogue))
 	}
+	examples := make(map[string]paymentStep, len(steps))
 	for i, step := range steps {
 		form := catalogue[i]
 		if step.Text != form.Example {
-			t.Errorf("%s: got %q, want %q", form.ID, step.Text, form.Example)
+			t.Fatalf("%s: got %q, want %q", form.ID, step.Text, form.Example)
 		}
-		if !slices.ContainsFunc(payments, func(p *godog.Step) bool {
+		match := slices.IndexFunc(payments, func(p paymentStep) bool {
 			return p.Text == step.Text && reflect.DeepEqual(p.Argument, step.Argument)
-		}) {
-			t.Errorf("%s: no successful payment uses this step and argument", form.ID)
+		})
+		if match == -1 || payments[match].scenario == "" {
+			t.Fatalf("%s: no successful payment uses this step and argument", form.ID)
 		}
+		ex := payments[match]
+		ex.snippet = ex.keyword + " " + defaults[form.ID]
+		examples[form.ID] = ex
 	}
+	t.Run("task index", func(t *testing.T) { checkTaskIndex(t, root, catalogue, examples) })
 }
 
-func passingSteps(t *testing.T, path string) []*godog.Step {
+func passingSteps(t *testing.T, path string) []paymentStep {
 	t.Helper()
 	features, err := (godog.TestSuite{Options: &godog.Options{
 		Paths: []string{path}, Tags: "~@expected-failure",
@@ -77,10 +96,26 @@ func passingSteps(t *testing.T, path string) []*godog.Step {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var steps []*godog.Step
+	var steps []paymentStep
+	paymentID := regexp.MustCompile(`^@P[0-9]+$`)
 	for _, feature := range features {
 		for _, scenario := range feature.Pickles {
-			steps = append(steps, scenario.Steps...)
+			var id string
+			for _, tag := range scenario.Tags {
+				if paymentID.MatchString(tag.Name) {
+					if id != "" {
+						t.Fatalf("%s: multiple payment IDs", scenario.Uri)
+					}
+					id = strings.TrimPrefix(tag.Name, "@")
+				}
+			}
+			for _, step := range scenario.Steps {
+				source := feature.FindStep(step.AstNodeIds[0])
+				steps = append(steps, paymentStep{
+					Step: step, file: filepath.Base(scenario.Uri), scenario: id,
+					keyword: strings.TrimSpace(source.Keyword),
+				})
+			}
 		}
 	}
 	return steps
