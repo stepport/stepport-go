@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/stepport/stepport-go/internal/cataloguetest"
 )
 
 type postgresReadCase struct {
@@ -16,8 +18,7 @@ type postgresReadCase struct {
 // Cross-check the portable examples with the HTTP and PostgreSQL fixtures offline.
 func TestPostgreSQLContract(t *testing.T) {
 	var contract struct {
-		Step           Step
-		StepCases      []struct{ Text, Expected string }
+		cataloguetest.Contract
 		IdempotencyKey string
 		Request        map[string]any
 		Responses      []struct {
@@ -42,6 +43,12 @@ func TestPostgreSQLContract(t *testing.T) {
 		Cases []postgresReadCase
 	}
 	readVectors(t, "postgresql.json", &contract)
+	if err := contract.Validate("postgresql"); err != nil {
+		t.Fatal(err)
+	}
+	if contract.Step.ID != "postgresql.row" {
+		t.Fatal("the primary PostgreSQL operation must remain postgresql.row")
+	}
 	sc := newScenario(time.Now, nil)
 	sc.fixtures = "acceptance/fixtures"
 	customer, ok := contract.Request["customerId"].(string)

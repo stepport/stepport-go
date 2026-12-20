@@ -1,8 +1,9 @@
+import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check_scenarios import check, check_corpus, classify, expression
+from check_scenarios import check, check_corpus, classify, expression, extension_forms
 
 
 class MatchingTest(unittest.TestCase):
@@ -53,12 +54,14 @@ Feature: Payments
         self.assertEqual(self.validate(self.feature), 1)
 
     def test_optional_suites_are_independent_and_require_globally_unique_ids(self):
-        pg = {"step": {"id": "postgresql.row", "pattern": "one row"},
+        pg = {"step": {"id": "postgresql.row", "pattern": "one row", "example": "one row"},
               "stepCases": [{"text": "one row", "expected": "postgresql.row"}]}
-        redis = {"step": {"id": "redis.record", "pattern": "one record"},
+        redis = {"step": {"id": "redis.record", "pattern": "one record", "example": "one record"},
                  "stepCases": [{"text": "one record", "expected": "redis.record"}]}
-        replay = self.feature.replace("@P01", "@P30").replace("Created", "Replayed") + "    And one row\n"
-        expiry = self.feature.replace("@P01", "@P31").replace("Created", "Expiry") + "    And one record\n"
+        replay = (self.feature.replace("@P01", "@P30").replace("@needs-bank", "@needs-postgresql")
+                  .replace("Created", "Replayed") + "    And one row\n")
+        expiry = (self.feature.replace("@P01", "@P31").replace("@needs-bank", "@needs-redis")
+                  .replace("Created", "Expiry") + "    And one record\n")
         with TemporaryDirectory() as directory:
             http, database, cache = (Path(directory) / name for name in ("http.feature", "pg.feature", "redis.feature"))
             http.write_text(self.feature, encoding="utf-8")
@@ -90,3 +93,81 @@ Feature: Payments
         ]:
             with self.subTest(new=new), self.assertRaisesRegex(ValueError, error):
                 self.validate(self.feature.replace(old, new))
+
+
+class ExtensionTest(unittest.TestCase):
+    data = Path(__file__).resolve().parents[1] / "internal/cataloguetest/testdata"
+    feature = (data / "multiple.feature").read_text(encoding="utf-8")
+
+    def setUp(self):
+        self.spec = json.loads((self.data / "multiple.json").read_text(encoding="utf-8"))
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.http = Path(directory.name) / "http.feature"
+        self.optional = Path(directory.name) / "optional.feature"
+        self.http.write_text(FeatureTest.feature, encoding="utf-8")
+
+    def validate(self, feature, diagnostics=(), others=()):
+        self.optional.write_text(feature, encoding="utf-8")
+        return check_corpus([self.http], FeatureTest.forms, [], diagnostics, [([self.optional], self.spec), *others])
+
+    def test_shared_multi_step_fixture(self):
+        self.assertEqual([f["id"] for f in extension_forms(self.spec)], ["sample.one", "sample.rows", "sample.body"])
+        self.assertEqual(self.validate(self.feature), 2)
+        self.spec["stepCases"].pop(1)
+        with self.assertRaisesRegex(ValueError, "sample.rows.*missing positive"):
+            self.validate(self.feature)
+
+    def test_only_a_complete_example_in_a_passing_scenario_counts(self):
+        with self.assertRaisesRegex(ValueError, "requires @needs-sample"):
+            self.validate(self.feature.replace("@needs-sample", "@needs-redis"))
+        for old, new in [("sample 1", "sample 2"), ("1250", "1251"),
+                         ('"""json', '"""yaml'), ('"amount":1250', '"amount":1251')]:
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, "without scenarios"):
+                self.validate(self.feature.replace(old, new, 1))
+        failure = "@expected-failure " + self.feature
+        diagnostics = [{"scenario": "P90", "step": "sample.body"}]
+        with self.assertRaisesRegex(ValueError, "without scenarios"):
+            self.validate(failure, diagnostics)
+        passing = self.feature.replace("@P90", "@P91").replace("all three", "the same")
+        second = self.optional.with_name("passing.feature")
+        second.write_text(passing, encoding="utf-8")
+        extensions = [([self.optional, second], self.spec)]
+        self.assertEqual(check_corpus([self.http], FeatureTest.forms, [], diagnostics, extensions), 3)
+
+    def test_optional_shape_and_examples_are_required(self):
+        table, doc = self.spec["additionalSteps"]
+        for changes in [{"steps": []}, {"step": None}, {"additionalSteps": {}}, {"stepCases": []},
+                        {"stepCases": [{"text": "sample 1"}]}, {"step": dict(self.spec["step"], example="")}]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                extension_forms(self.spec | changes)
+        for form in [dict(table, columns=["", "value"]), dict(table, exampleTable=[table["columns"]]),
+                     dict(table, exampleTable=[table["columns"], ["short"]]), dict(table, argument="rows"),
+                     dict(doc, exampleDoc={"content": "no media type"}), dict(doc, columns=[]),
+                     dict(doc, id="another.body")]:
+            with self.subTest(form=form), self.assertRaises(ValueError):
+                extension_forms(self.spec | {"additionalSteps": [form]})
+
+    def test_duplicate_and_unregistered_forms(self):
+        self.spec["additionalSteps"].append(self.spec["step"])
+        with self.assertRaisesRegex(ValueError, "unique"):
+            self.validate(self.feature)
+        self.spec["additionalSteps"].pop()
+        self.spec["additionalSteps"][0]["pattern"] = "sample {int}"
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            self.validate(self.feature)
+        self.spec["additionalSteps"][0]["pattern"] = "sample {invalid}"
+        with self.assertRaisesRegex(ValueError, "unsupported slot"):
+            self.validate(self.feature)
+        self.spec["additionalSteps"][0]["pattern"] = "sample other"
+        with self.assertRaisesRegex(ValueError, "undefined"):
+            self.validate(self.feature)
+
+    def test_overlap_only_visible_in_the_combined_catalogue(self):
+        another = {"step": {"id": "other.id", "pattern": "sample 1", "example": "sample 1"},
+                   "stepCases": [{"text": "sample 1", "expected": "other.id"}]}
+        other = self.http.with_name("another.feature")
+        other.write_text("@needs-other\nFeature: Other\n  @P91\n  Scenario: Also valid\n    Given sample 1\n",
+                         encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            self.validate(self.feature, others=[([other], another)])
