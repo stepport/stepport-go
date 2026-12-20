@@ -76,7 +76,7 @@ Confere os [padrões dos steps](../../spec/steps.json) e exige pelo menos
 uma linha de dados nos steps com tabela. [Formulários multipart](http-forms.md#multipart)
 usam `name`, `type`, `value`, `file`. As demais tabelas usam `name`, `value`. As Doc Strings
 exigem um [identificador de formato](resources.md#formats) aceito. Os steps
-de mock aceitam apenas JSON e YAML. Indica o arquivo e a linha do
+de mock e [requisições concorrentes](http-concurrency.md) aceitam apenas JSON e YAML. Indica o arquivo e a linha do
 primeiro step inválido sem repetir o texto. Evite dados sensíveis em
 nomes de arquivos e chaves.
 

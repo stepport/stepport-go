@@ -62,6 +62,10 @@ Other redirects remain visible as responses. The client stops a redirect
 loop after ten requests. A positive endpoint timeout overrides the suite
 timeout, which defaults to five seconds.
 
+Check [headers, cookies and OpenAPI responses](http-semantics.md),
+[follow cursor pages](http-pages.md), [poll a report](http-reports.md)
+or [send concurrent requests](http-concurrency.md).
+
 <a id="response"></a>
 ## Inspect a response
 

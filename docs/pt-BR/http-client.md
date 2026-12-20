@@ -64,6 +64,10 @@ na URL. Os demais ficam disponíveis como respostas. O cliente interrompe um
 ciclo de redirecionamentos após dez requisições. Um timeout positivo no endpoint
 substitui o da suíte, que por padrão é de cinco segundos.
 
+Confira [cabeçalhos, cookies e respostas OpenAPI](http-semantics.md),
+[percorra páginas](http-pages.md), [acompanhe um relatório](http-reports.md)
+ou [envie requisições concorrentes](http-concurrency.md).
+
 <a id="response"></a>
 ## Inspecione uma resposta
 

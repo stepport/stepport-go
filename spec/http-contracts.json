@@ -1,0 +1,183 @@
+{
+  "schemas": {
+    "Loop": {
+      "$ref": "#/components/schemas/Loop"
+    }
+  },
+  "cases": [
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "data": "{\"id\":1.00}",
+      "error": ""
+    },
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "data": "{\"id\":1.5}",
+      "error": "$.id: expected integer"
+    },
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "data": "{}",
+      "error": "$.id: missing"
+    },
+    {
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "data": "[null,\"example\"]",
+      "error": ""
+    },
+    {
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "data": "[\"ok\",false]",
+      "error": "$[1]: expected string"
+    },
+    {
+      "schema": {
+        "type": "string",
+        "nullable": true
+      },
+      "data": "null",
+      "error": "unsupported keyword"
+    },
+    {
+      "schema": {
+        "type": "number"
+      },
+      "data": "2.5",
+      "error": ""
+    },
+    {
+      "schema": {
+        "type": "boolean"
+      },
+      "data": "true",
+      "error": ""
+    },
+    {
+      "schema": {
+        "type": "null"
+      },
+      "data": "null",
+      "error": ""
+    },
+    {
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          "b"
+        ]
+      },
+      "data": "\"private-value\"",
+      "error": "outside enum"
+    },
+    {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "data": "{\"private-key\":\"private-value\"}",
+      "error": "unexpected field"
+    },
+    {
+      "schema": {
+        "type": "object"
+      },
+      "data": "{\"extra\":true}",
+      "error": ""
+    },
+    {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "optional": {
+            "$ref": "#/components/schemas/Missing"
+          }
+        }
+      },
+      "data": "{}",
+      "error": "missing schema"
+    },
+    {
+      "schema": {
+        "$ref": "#/components/schemas/Loop"
+      },
+      "data": "{}",
+      "error": "cyclic"
+    },
+    {
+      "schema": {
+        "$ref": "https://example.test/schema"
+      },
+      "data": "{}",
+      "error": "local schema"
+    },
+    {
+      "schema": {
+        "$ref": "../other.json"
+      },
+      "data": "{}",
+      "error": "local schema"
+    },
+    {
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        }
+      },
+      "data": "[]",
+      "error": ""
+    },
+    {
+      "schema": {
+        "type": "string",
+        "pattern": "private-value"
+      },
+      "data": "\"x\"",
+      "error": "unsupported keyword"
+    }
+  ]
+}

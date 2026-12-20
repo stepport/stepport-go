@@ -66,3 +66,9 @@ func closeNumber(expected, actual, tolerance json.Number) (bool, error) {
 	difference := new(big.Rat).Sub(want, got)
 	return difference.Abs(difference).Cmp(limit) <= 0, nil
 }
+
+// IsInteger uses the same bounded decimal rules as numeric comparisons.
+func IsInteger(n json.Number) bool {
+	value, err := decimal(n)
+	return err == nil && value.IsInt()
+}

@@ -80,5 +80,16 @@
   {"id": "httpclient.downloadHeader", "pattern": "the HTTP download header {string} should equal {string}"},
   {"id": "httpclient.downloadSize", "pattern": "the HTTP download {string} size should be {int} bytes"},
   {"id": "httpclient.downloadDigest", "pattern": "the HTTP download {string} SHA-256 should equal {string}"},
-  {"id": "httpclient.downloadUnavailable", "pattern": "the HTTP download encoded measurements should be unavailable"}
+  {"id": "httpclient.downloadUnavailable", "pattern": "the HTTP download encoded measurements should be unavailable"},
+  {"id": "httpclient.saveHeader", "pattern": "I save the HTTP response header {string} as {string}"},
+  {"id": "httpclient.headerCount", "pattern": "the HTTP response header {string} value count should be {int}"},
+  {"id": "httpclient.headerAt", "pattern": "the HTTP response header {string} value {int} should equal {string}"},
+  {"id": "httpclient.headerDifferent", "pattern": "the HTTP response header {string} should differ from {string}"},
+  {"id": "httpclient.cookieAttribute", "pattern": "the HTTP response cookie {string} attribute {string} should equal {string}"},
+  {"id": "httpclient.contract", "pattern": "the HTTP response should match operation {string} in {string}"},
+  {"id": "httpclient.pages", "pattern": "I check HTTP pages from {string} against {string} within {string}"},
+  {"id": "httpclient.poll", "pattern": "I poll the HTTP Location until {string} changes from {string} to {string} within {string}"},
+  {"id": "httpclient.concurrent", "pattern": "I send concurrent HTTP requests", "argument": "doc"},
+  {"id": "httpclient.concurrentStatuses", "pattern": "the concurrent HTTP responses should have statuses {string}"},
+  {"id": "httpclient.concurrentSelect", "pattern": "I select the concurrent HTTP response with status {int}"}
 ]

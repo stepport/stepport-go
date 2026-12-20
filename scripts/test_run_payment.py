@@ -33,13 +33,16 @@ class PaymentRunnerTest(unittest.TestCase):
             self.assertEqual(cwd, checkout)
             self.assertEqual(env["GOWORK"], "off")
             self.assertIn("-race", args)
-            self.assertEqual(args[-3:], ["-run", "^(TestCustomerBeforeBank|TestBankBodyFailures)$", "./internal/payments"])
+            self.assertEqual(args[-3:], ["-run", "^(TestCustomerBeforeBank|TestBankBodyFailures|TestPendingReplay)$",
+                                         "./internal/payments"])
             path = next(arg.removeprefix("-overlay=") for arg in args if arg.startswith("-overlay="))
             self.assertEqual(json.loads(Path(path).read_text(encoding="utf-8")), {"Replace": {
                 str(checkout / "internal/payments/stepport_customer_before_bank_test.go"):
                     str(ROOT / "acceptance/testdata/causal/customer_before_bank_test.go"),
                 str(checkout / "internal/payments/stepport_bank_body_test.go"):
-                    str(ROOT / "acceptance/testdata/causal/bank_body_test.go")
+                    str(ROOT / "acceptance/testdata/causal/bank_body_test.go"),
+                str(checkout / "internal/payments/stepport_concurrent_test.go"):
+                    str(ROOT / "acceptance/testdata/causal/concurrent_test.go")
             }})
             events = [json.dumps({"Action": "pass", "Test": test}) for test in completed]
             return subprocess.CompletedProcess(args, 0, stdout="\n".join(events))
@@ -51,6 +54,9 @@ class PaymentRunnerTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "dependency check"):
                 check_dependency_failures(checkout)
             completed.append("TestBankBodyFailures/stalled")
+            with self.assertRaisesRegex(RuntimeError, "dependency check"):
+                check_dependency_failures(checkout)
+            completed.append("TestPendingReplay")
             check_dependency_failures(checkout)
 
     def test_does_not_reuse_the_busy_port_if_the_os_selects_it_again(self):

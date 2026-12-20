@@ -262,7 +262,7 @@ func checkArgument(id string, step *godog.Step) error {
 				return fmt.Errorf("%s requires columns %s in that order", id, strings.Join(columns, ", "))
 			}
 		}
-	case "httpclient.sendInline", "httpmock.enableInline", "httpmock.define":
+	case "httpclient.sendInline", "httpclient.concurrent", "httpmock.enableInline", "httpmock.define":
 		if arg == nil || arg.DocString == nil || strings.TrimSpace(arg.DocString.MediaType) == "" {
 			return fmt.Errorf("%s requires a Doc String with a media type", id)
 		}

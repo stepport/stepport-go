@@ -1,0 +1,120 @@
+{
+  "cookies": [
+    "locale=pt-BR; Path=/; Domain=example.test; Secure; HttpOnly; SameSite=Lax; Expires=Wed, 09 Jun 2027 10:18:14 GMT",
+    "session=private-value; Path=/app; SameSite=Strict"
+  ],
+  "cases": [
+    {
+      "name": "locale",
+      "key": "Secure",
+      "value": "true"
+    },
+    {
+      "name": "locale",
+      "key": "httponly",
+      "value": "true"
+    },
+    {
+      "name": "locale",
+      "key": "SameSite",
+      "value": "Lax"
+    },
+    {
+      "name": "locale",
+      "key": "Path",
+      "value": "/"
+    },
+    {
+      "name": "locale",
+      "key": "domain",
+      "value": "example.test"
+    },
+    {
+      "name": "locale",
+      "key": "Expires",
+      "value": "2027-06-09T10:18:14Z"
+    },
+    {
+      "name": "session",
+      "key": "Path",
+      "value": "/app"
+    },
+    {
+      "name": "session",
+      "key": "SameSite",
+      "value": "Strict"
+    },
+    {
+      "name": "session",
+      "key": "secure",
+      "value": "false"
+    },
+    {
+      "name": "session",
+      "key": "HttpOnly",
+      "value": "false"
+    },
+    {
+      "name": "session",
+      "key": "Domain",
+      "value": null
+    },
+    {
+      "name": "unknown",
+      "key": "Domain",
+      "value": null
+    },
+    {
+      "name": "locale",
+      "key": "Unknown",
+      "value": null
+    }
+  ],
+  "invalid": [
+    [
+      "locale=x",
+      "locale=y; Path=/app"
+    ],
+    [
+      "locale=private; Secure; secure"
+    ],
+    [
+      "locale=private; Secure=1"
+    ],
+    [
+      "bad cookie"
+    ],
+    [
+      "locale=x; Expires=nonsense"
+    ]
+  ],
+  "headers": [
+    {
+      "values": [],
+      "count": 0,
+      "capture": null
+    },
+    {
+      "values": [
+        ""
+      ],
+      "count": 1,
+      "capture": ""
+    },
+    {
+      "values": [
+        "a, b"
+      ],
+      "count": 1,
+      "capture": "a, b"
+    },
+    {
+      "values": [
+        "first",
+        "second"
+      ],
+      "count": 2,
+      "capture": null
+    }
+  ]
+}
