@@ -1,4 +1,4 @@
-// Package postgresql checks one typed row from a registered read-only query.
+// Package postgresql compares typed rows from registered read-only queries.
 package postgresql
 
 import (
@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -42,12 +43,16 @@ type extension struct {
 // New registers queries for a dedicated reader on the primary database.
 // Validation is offline. Each assertion opens and closes its own connection.
 func New(readerURL string, queries ...Query) stepport.Extension {
+	return extension{readerURL, cloneQueries(queries)}
+}
+
+func cloneQueries(queries []Query) []Query {
 	defs := slices.Clone(queries)
 	for i, q := range defs {
 		defs[i].Bindings = slices.Clone(q.Bindings)
 		defs[i].Columns = maps.Clone(q.Columns)
 	}
-	return extension{readerURL, defs}
+	return defs
 }
 
 func (extension) Name() string { return "postgresql" }
@@ -107,14 +112,23 @@ func readerConfig(raw string) (*pgx.ConnConfig, error) {
 	// The extended protocol accepts a single statement and binds values
 	// separately. Its implicit transaction must be read-only on the server.
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeDescribeExec
-	cfg.RuntimeParams["default_transaction_read_only"] = "on"
-	cfg.RuntimeParams["statement_timeout"] = readBudget.String()
+	setParam(cfg, "default_transaction_read_only", "on")
+	setParam(cfg, "statement_timeout", readBudget.String())
 	return cfg, nil
+}
+
+// PostgreSQL setting names are case-insensitive. A URL or environment
+// variable must not leave a competing spelling in the startup packet.
+func setParam(cfg *pgx.ConnConfig, name, value string) {
+	maps.DeleteFunc(cfg.RuntimeParams, func(key, _ string) bool { return strings.EqualFold(key, name) })
+	cfg.RuntimeParams[name] = value
 }
 
 var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,62}$`)
 
-func (q Query) valid() bool {
+func (q Query) valid() bool { return q.validProjection(Type.oid) }
+
+func (q Query) validProjection(oid func(Type) uint32) bool {
 	words := strings.Fields(q.SQL)
 	if !identifier.MatchString(q.Name) || len(words) < 2 || !strings.EqualFold(words[0], "SELECT") || len(q.Columns) == 0 {
 		return false
@@ -125,7 +139,7 @@ func (q Query) valid() bool {
 		}
 	}
 	for name, kind := range q.Columns {
-		if !identifier.MatchString(name) || kind.oid() == 0 {
+		if !identifier.MatchString(name) || oid(kind) == 0 {
 			return false
 		}
 	}
@@ -153,22 +167,16 @@ func (kind Type) value(input any) (any, bool) {
 		}
 	case Text:
 		s, ok := input.(string)
-		return s, ok
+		return s, ok && utf8.ValidString(s) && !strings.ContainsRune(s, 0)
 	}
 	return nil, false
 }
 
 func (q Query) check(ctx context.Context, open connect, fixture any) error {
 	doc, _ := fixture.(map[string]any)
-	params, ok := doc["bindings"].([]any)
-	if len(doc) != 2 || !ok || len(params) != len(q.Bindings) {
+	args, err := q.arguments(doc)
+	if len(doc) != 2 || err != nil {
 		return errors.New("invalid bindings")
-	}
-	args := make([]any, len(params))
-	for i, kind := range q.Bindings {
-		if args[i], ok = kind.value(params[i]); !ok {
-			return errors.New("invalid bindings")
-		}
 	}
 	expected, _ := doc["expected"].(map[string]any)
 	if len(expected) != len(q.Columns) {
@@ -176,9 +184,24 @@ func (q Query) check(ctx context.Context, open connect, fixture any) error {
 	}
 	want := make(map[string]any, len(expected))
 	for name, kind := range q.Columns {
+		var ok bool
 		if want[name], ok = kind.value(expected[name]); !ok {
 			return errors.New("invalid expected row")
 		}
 	}
 	return q.read(ctx, open, args, want)
+}
+
+func (q Query) arguments(doc map[string]any) ([]any, error) {
+	params, ok := doc["bindings"].([]any)
+	if !ok || len(params) != len(q.Bindings) {
+		return nil, errors.New("invalid bindings")
+	}
+	args := make([]any, len(params))
+	for i, kind := range q.Bindings {
+		if args[i], ok = kind.value(params[i]); !ok {
+			return nil, errors.New("invalid bindings")
+		}
+	}
+	return args, nil
 }

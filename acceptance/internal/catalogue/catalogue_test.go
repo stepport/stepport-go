@@ -20,9 +20,12 @@ import (
 // Register the same combinations that the Python corpus checker evaluates.
 // No feature is executed and no database connection is opened.
 func TestSelectedProviders(t *testing.T) {
-	pg := postgresql.New("postgres://reader:synthetic@localhost/payments", postgresql.Query{
-		Name: "example", SQL: "SELECT 1::bigint AS n", Columns: map[string]postgresql.Type{"n": postgresql.BigInt},
-	})
+	one := postgresql.Query{Name: "example", SQL: "SELECT 1::bigint AS n", Columns: map[string]postgresql.Type{"n": postgresql.BigInt}}
+	pg := postgresql.NewResults(postgresql.Reader{
+		URL: "postgres://reader:synthetic@localhost/payments", Queries: []postgresql.Query{one},
+	}, postgresql.Result{Query: postgresql.Query{
+		Name: "paymentHistory", SQL: "SELECT 1::bigint AS n ORDER BY n", Columns: one.Columns,
+	}})
 	replay := redis.Config{
 		Name: "example", Addr: "127.0.0.1:6379", Password: "synthetic",
 		RunID: "22222222-2222-4222-8222-222222222222", BeforeCreate: time.Unix(1700000000, 0),

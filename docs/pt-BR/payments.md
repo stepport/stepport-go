@@ -14,6 +14,7 @@ O [teste de integração P31](redis.md#run) verifica o ID do pagamento e o
 instante de expiração no Redis após cada requisição. Os
 [exemplos offline](redis.md#verification) dispensam um servidor Redis.
 [P78–P81](redis.md#records) verificam o cache de relatórios em outro projeto Redis.
+[P82 e P83](postgresql.md#rows) verificam o histórico completo e uma projeção tipada.
 
 <a id="run"></a>
 ## Execute os testes de aceitação HTTP
@@ -187,6 +188,7 @@ de mocks isolados. Ative o envio de notificações só em P14, P15, P39 e P42.
 | [Diagnósticos](../../acceptance/features/diagnostics.feature) | P25 falhar antes do envio, P26 localizar divergência, P27 ocultar token | P25 e P27 usam um servidor local. P26 usa a [criação de pagamento](https://github.com/stepport/stepport-playground/issues/4). |
 | [Mocks](../../acceptance/features/mocks.feature) | P29 selecionar uma entre duas requisições e extrair o canal e o valor | Chamadas diretas ao WireMock do banco |
 | [PostgreSQL](../../acceptance/postgresql/features/payment.feature) | P30 autorizar e repetir com uma única linha gravada e uma chamada ao banco | [Registro de criação opcional](https://github.com/stepport/stepport-playground/issues/21) |
+| [Resultados do PostgreSQL](../../acceptance/postgresql/features/history.feature) | P82 histórico misto, P83 valores exatos, nulos e linhas repetidas | [Verificação independente do histórico](https://github.com/stepport/stepport-playground/issues/58) |
 | [Redis](../../acceptance/redis/features/payment.feature) | P31 repetir com o ID original do pagamento, a mesma expiração e uma chamada ao banco | [Registro temporário opcional](https://github.com/stepport/stepport-playground/issues/25) |
 | [Relatórios no Redis](../../acceptance/redis/features/reports.feature) | P78–P81 contagem no envio, liberação, falha e expiração inalterada | [Cache opcional de relatórios](https://github.com/stepport/stepport-playground/issues/56) |
 

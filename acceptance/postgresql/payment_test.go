@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,8 @@ import (
 
 // Only the disposable Compose project supplies administrative credentials.
 // The extension receives the separate SELECT-only role.
-func TestPostgreSQLPayment(t *testing.T) {
+func openFixture(t *testing.T) (db *pgx.Conn, reader, unrelated string) {
+	t.Helper()
 	admin, reader := os.Getenv("POSTGRES_ADMIN_URL"), os.Getenv("POSTGRES_READER_URL")
 	if !strings.HasPrefix(admin, "postgres://postgres:") || !strings.HasPrefix(reader, "postgres://payment_reader:") {
 		t.Fatal("run scripts/run_postgresql.py with a disposable database")
@@ -35,15 +37,9 @@ func TestPostgreSQLPayment(t *testing.T) {
 		a.Path != "/payments" || a.Path != r.Path || a.RawQuery != "sslmode=disable" || a.RawQuery != r.RawQuery {
 		t.Fatal("expected two roles on the same disposable database")
 	}
-	suite := stepport.New(stepport.WithConfig("stepport.yaml"))
-	suite.Use(httpclient.New(), httpmock.New(), postgresql.New(reader, paymentQuery()))
-	if err := suite.Validate(); err != nil {
-		t.Fatal("invalid PostgreSQL suite")
-	}
-
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	db, err := pgx.Connect(ctx, admin)
+	db, err = pgx.Connect(ctx, admin)
 	if err != nil {
 		t.Fatal("cannot open fixture connection")
 	}
@@ -54,20 +50,31 @@ func TestPostgreSQLPayment(t *testing.T) {
 			t.Error("cannot close fixture connection")
 		}
 	})
-	var unrelated string
+	var owner string
 	if db.QueryRow(ctx, `INSERT INTO playground.payment_creations
 		VALUES (gen_random_uuid(), gen_random_uuid(), 42, 'BRL', 'DECLINED')
-		RETURNING id::text`).Scan(&unrelated) != nil {
+		RETURNING id::text, customer_id::text`).Scan(&unrelated, &owner) != nil {
 		t.Fatal("cannot seed unrelated payment")
 	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		tag, err := db.Exec(ctx, "DELETE FROM playground.payment_creations WHERE id=$1", unrelated)
+		tag, err := db.Exec(ctx, "DELETE FROM playground.payment_creations WHERE id=$1 AND customer_id=$2", unrelated, owner)
 		if err != nil || tag.RowsAffected() != 1 {
 			t.Error("cannot remove sentinel payment")
 		}
 	})
+
+	return db, reader, unrelated
+}
+
+func TestPostgreSQLPayment(t *testing.T) {
+	db, reader, unrelated := openFixture(t)
+	suite := stepport.New(stepport.WithConfig("stepport.yaml"))
+	suite.Use(httpclient.New(), httpmock.New(), postgresql.New(reader, paymentQuery()))
+	if err := suite.Validate(); err != nil {
+		t.Fatal("invalid PostgreSQL suite")
+	}
 
 	for _, outcome := range []string{"P30", "missing", "duplicate", "mismatch"} {
 		t.Run(outcome, func(t *testing.T) {
@@ -75,16 +82,23 @@ func TestPostgreSQLPayment(t *testing.T) {
 			defer cancel()
 			test := observation{db: db, outcome: outcome}
 			test.run(t, ctx, suite)
-			var isolated bool
-			err := db.QueryRow(ctx, `SELECT NOT EXISTS (
-				SELECT FROM playground.payment_creations WHERE customer_id=$1
-			) AND EXISTS (
-				SELECT FROM playground.payment_creations WHERE id=$2 AND amount=42 AND currency='BRL' AND status='DECLINED'
-			)`, test.customer, unrelated).Scan(&isolated)
-			if err != nil || !isolated || !test.cleaned {
-				t.Error("cleanup must remove only this scenario's creations")
-			}
+			test.checkIsolation(t, unrelated)
 		})
+	}
+}
+
+func (o *observation) checkIsolation(t *testing.T, unrelated string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	var isolated bool
+	err := o.db.QueryRow(ctx, `SELECT NOT EXISTS (
+		SELECT FROM playground.payment_creations WHERE customer_id=$1
+	) AND EXISTS (
+		SELECT FROM playground.payment_creations WHERE id=$2 AND amount=42 AND currency='BRL' AND status='DECLINED'
+	)`, o.customer, unrelated).Scan(&isolated)
+	if err != nil || !isolated || !o.cleaned {
+		t.Error("cleanup must remove only this scenario's creations")
 	}
 }
 
@@ -143,24 +157,12 @@ func (o *observation) run(t *testing.T, ctx context.Context, suite *stepport.Sui
 // Reserve a fresh scope immediately after the feature generates its customer.
 func (o *observation) prepare(ctx context.Context, _ *godog.Step) (context.Context, error) {
 	s, _ := stepport.FromContext(ctx)
-	customer, ok := s.Get("customerId")
-	if !ok || o.customer != "" {
+	if _, ok := s.Get("customerId"); !ok || o.customer != "" {
 		return ctx, nil
 	}
-	o.customer, _ = customer.(string)
-	var count int
-	if o.db.QueryRow(ctx, "SELECT count(*) FROM playground.payment_creations WHERE customer_id=$1", o.customer).Scan(&count) != nil || count != 0 {
-		return ctx, errors.New("expected a fresh customer")
+	if err := o.reserve(ctx, s); err != nil {
+		return ctx, err
 	}
-	s.Cleanup(func(ctx context.Context) error {
-		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		defer cancel()
-		if _, err := o.db.Exec(ctx, "DELETE FROM playground.payment_creations WHERE customer_id=$1", o.customer); err != nil {
-			return errors.New("cannot remove scenario creations")
-		}
-		o.cleaned = true
-		return nil
-	})
 	if o.outcome == "P30" {
 		return ctx, nil
 	}
@@ -186,6 +188,25 @@ func (o *observation) prepare(ctx context.Context, _ *godog.Step) (context.Conte
 	return ctx, nil
 }
 
+func (o *observation) reserve(ctx context.Context, s *stepport.Scenario) error {
+	customer, _ := s.Get("customerId")
+	o.customer, _ = customer.(string)
+	var count int
+	if o.db.QueryRow(ctx, "SELECT count(*) FROM playground.payment_creations WHERE customer_id=$1", o.customer).Scan(&count) != nil || count != 0 {
+		return errors.New("expected a fresh customer")
+	}
+	s.Cleanup(func(ctx context.Context) error {
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		if _, err := o.db.Exec(ctx, "DELETE FROM playground.payment_creations WHERE customer_id=$1", o.customer); err != nil {
+			return errors.New("cannot remove scenario creations")
+		}
+		o.cleaned = true
+		return nil
+	})
+	return nil
+}
+
 func (o *observation) checkReplay(ctx context.Context) error {
 	state, _ := stepport.FromContext(ctx)
 	id, _ := state.Get("paymentId")
@@ -196,38 +217,71 @@ func (o *observation) checkReplay(ctx context.Context) error {
 	if err != nil || !correct {
 		return errors.New("expected one matching creation after replay")
 	}
-	customer, ok := onlyCall(ctx, "CUSTOMER_URL")
-	if !ok || customer.Method != "GET" || customer.URL != "/customers/"+o.customer {
-		return errors.New("expected one matching customer call")
+	return o.checkCalls(ctx, 1250)
+}
+
+// Inspect the complete, unfiltered journals, including any unmatched requests.
+// WireMock does not guarantee chronological order.
+func (o *observation) checkCalls(ctx context.Context, amounts ...int64) error {
+	customers, ok := calls(ctx, "CUSTOMER_URL")
+	if !ok || len(customers) != len(amounts) {
+		return errors.New("unexpected number of customer calls")
 	}
-	bank, ok := onlyCall(ctx, "BANK_URL")
-	var body struct {
-		CustomerID, Currency string
-		Amount               int64
+	for _, customer := range customers {
+		if customer.Method != "GET" || customer.URL != "/customers/"+o.customer {
+			return errors.New("unexpected customer lookup")
+		}
 	}
-	if !ok || bank.Method != "POST" || bank.URL != "/authorizations" ||
-		json.Unmarshal([]byte(bank.Body), &body) != nil || body.CustomerID != o.customer || body.Amount != 1250 || body.Currency != "BRL" {
-		return errors.New("expected one matching bank authorization")
+	bank, ok := calls(ctx, "BANK_URL")
+	if !ok || len(bank) != len(amounts) {
+		return errors.New("unexpected number of bank calls")
+	}
+	var actual []int64
+	for _, authorization := range bank {
+		var body struct {
+			CustomerID, Currency string
+			Amount               int64
+		}
+		if authorization.Method != "POST" || authorization.URL != "/authorizations" ||
+			json.Unmarshal([]byte(authorization.Body), &body) != nil || body.CustomerID != o.customer || body.Currency != "BRL" {
+			return errors.New("unexpected bank authorization")
+		}
+		actual = append(actual, body.Amount)
+	}
+	slices.Sort(actual)
+	if !slices.Equal(actual, amounts) {
+		return errors.New("unexpected authorization amounts")
 	}
 	return nil
 }
 
 type call struct{ Method, URL, Body string }
 
-func onlyCall(ctx context.Context, provider string) (call, bool) {
+func calls(ctx context.Context, provider string) ([]call, bool) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, os.Getenv(provider)+"/__admin/requests", nil)
 	if err != nil {
-		return call{}, false
+		return nil, false
 	}
 	client := http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
-		return call{}, false
+		return nil, false
 	}
 	defer func() { _ = res.Body.Close() }()
-	var journal struct{ Requests []struct{ Request call } }
-	if res.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&journal) != nil || len(journal.Requests) != 1 {
-		return call{}, false
+	var journal struct {
+		Requests               []struct{ Request call }
+		Meta                   struct{ Total *int }
+		RequestJournalDisabled *bool
 	}
-	return journal.Requests[0].Request, true
+	decoder := json.NewDecoder(io.LimitReader(res.Body, 1<<20))
+	if res.StatusCode != http.StatusOK || decoder.Decode(&journal) != nil || decoder.Decode(new(any)) != io.EOF ||
+		journal.RequestJournalDisabled == nil || *journal.RequestJournalDisabled ||
+		journal.Requests == nil || journal.Meta.Total == nil || *journal.Meta.Total != len(journal.Requests) {
+		return nil, false
+	}
+	var result []call
+	for _, event := range journal.Requests {
+		result = append(result, event.Request)
+	}
+	return result, true
 }

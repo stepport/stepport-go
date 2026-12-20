@@ -4,7 +4,18 @@
     "pattern": "the PostgreSQL query {string} should return one row using {string}",
     "example": "the PostgreSQL query \"paymentByCustomer\" should return one row using \"postgresql/payment.json\""
   },
+  "additionalSteps": [
+    {
+      "id": "postgresql.rows",
+      "pattern": "the PostgreSQL query {string} should return rows using {string}",
+      "example": "the PostgreSQL query \"paymentHistory\" should return rows using \"postgresql/history.json\""
+    }
+  ],
   "stepCases": [
+    {"text": "the PostgreSQL query \"paymentHistory\" should return rows using \"postgresql/history.json\"", "expected": "postgresql.rows"},
+    {"text": "the PostgreSQL query \"\" should return rows using \"postgresql/history.json\"", "expected": "undefined"},
+    {"text": "the PostgreSQL query \"paymentHistory\" should return rows using \"\"", "expected": "undefined"},
+    {"text": "the PostgreSQL query \"paymentHistory\" should return rows", "expected": "undefined"},
     {"text": "the PostgreSQL query \"paymentByCustomer\" should return one row using \"postgresql/payment.json\"", "expected": "postgresql.row"},
     {"text": "the PostgreSQL query \"\" should return one row using \"postgresql/payment.json\"", "expected": "undefined"},
     {"text": "the PostgreSQL query \"paymentByCustomer\" should return one row", "expected": "undefined"},

@@ -4,7 +4,8 @@
 Mesmo um pagamento bem-sucedido pode deixar duas linhas de criação ou renovar
 uma chave que deveria expirar. Neste checkout, use [P30](postgresql.md#replay),
 [P31](redis.md#replay) e o [cache de relatórios em P78–P81](redis.md#records).
-O histórico com decisões distintas, as esperas e as capturas de dados persistidos continuam como
+Verifique [históricos mistos e valores tipados em P82–P83](postgresql.md#rows).
+As esperas e capturas de dados persistidos continuam como
 **propostas** do [ciclo 1](https://github.com/stepport/stepport-go/issues/129).
 
 <a id="compatibility"></a>

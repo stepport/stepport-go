@@ -1,0 +1,5 @@
+{
+  "bindings": ["${customerId}"],
+  "order": "ordered",
+  "expected": []
+}

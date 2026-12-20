@@ -14,6 +14,7 @@ The [P31 integration test](redis.md#run) checks the payment ID and absolute
 expiry in Redis after each request. Its [offline examples](redis.md#verification)
 require no Redis server. [P78–P81](redis.md#records) verify the report cache
 in a separate Redis project.
+[P82 and P83](postgresql.md#rows) check the full history and a typed projection.
 
 <a id="run"></a>
 ## Run the HTTP acceptance tests
@@ -177,6 +178,7 @@ Enable notification delivery only for P14, P15, P39 and P42.
 | [Diagnostics](../../acceptance/features/diagnostics.feature) | P25 fail before sending, P26 locate a mismatch, P27 hide a token | P25 and P27 use a local receiver. P26 uses [payment creation](https://github.com/stepport/stepport-playground/issues/4). |
 | [Mocks](../../acceptance/features/mocks.feature) | P29 select one of two requests and capture its channel and amount | Direct calls to the bank WireMock |
 | [PostgreSQL](../../acceptance/postgresql/features/payment.feature) | P30 authorise and replay with one stored row and one bank call | [Optional creation record](https://github.com/stepport/stepport-playground/issues/21) |
+| [PostgreSQL results](../../acceptance/postgresql/features/history.feature) | P82 mixed history, P83 exact values, nulls and duplicate rows | [Independent history check](https://github.com/stepport/stepport-playground/issues/58) |
 | [Redis](../../acceptance/redis/features/payment.feature) | P31 replay with the original payment ID, unchanged expiry and one bank call | [Optional temporary record](https://github.com/stepport/stepport-playground/issues/25) |
 | [Reports in Redis](../../acceptance/redis/features/reports.feature) | P78–P81 submission count, release, failure and unchanged expiry | [Optional report cache](https://github.com/stepport/stepport-playground/issues/56) |
 

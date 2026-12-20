@@ -1,4 +1,4 @@
-"""Run the opt-in payment replay test on a disposable PostgreSQL stack."""
+"""Run payment replay and history acceptance on a disposable PostgreSQL stack."""
 
 import argparse
 import json
@@ -17,8 +17,8 @@ def run(directory):
     project = "stepport-postgres-" + uuid.uuid4().hex
     # Ignore local configuration that could redirect the test to a shared service.
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("STEPPORT_", "PG", "POSTGRES_", "PLAYGROUND_", "COMPOSE_"))
-           and k not in ("APP_URL", "BANK_URL", "CUSTOMER_URL", "NOTIFICATION_URL")}
+           if not k.startswith(("STEPPORT_", "PG", "POSTGRES_", "PLAYGROUND_", "COMPOSE_", "REDIS_"))
+           and k not in ("APP_URL", "BANK_URL", "CUSTOMER_URL", "NOTIFICATION_URL", "REDISCLI_AUTH")}
     env["PLAYGROUND_TOKEN"] = uuid.uuid4().hex
     stack = dict(env, PLAYGROUND_PORT="0", CUSTOMER_PORT="0", BANK_PORT="0", BANK_TIMEOUT="500ms",
                  PLAYGROUND_DB_PASSWORD=uuid.uuid4().hex, PLAYGROUND_WRITER_PASSWORD=uuid.uuid4().hex,
@@ -28,13 +28,22 @@ def run(directory):
     secrets = [stack[key] for key in ("PLAYGROUND_TOKEN", "PLAYGROUND_DB_PASSWORD",
                                      "PLAYGROUND_READER_PASSWORD", "PLAYGROUND_WRITER_PASSWORD")]
 
-    def execute(args, cwd, variables, timeout, stdin=None):
-        result = subprocess.run(args, cwd=cwd, env=variables, text=True, input=stdin,
-                                timeout=timeout, capture_output=True)
-        # Neither Go test output nor Compose diagnostics should expose generated credentials.
+    def redact(text):
         for secret in secrets:
-            result.stdout = result.stdout.replace(secret, "[redacted]")
-            result.stderr = result.stderr.replace(secret, "[redacted]")
+            text = text.replace(secret, "[redacted]")
+        return re.sub(r"127\.0\.0\.1:[0-9]+", "[redacted]", text)
+
+    def execute(args, cwd, variables, timeout, stdin=None):
+        try:
+            result = subprocess.run(args, cwd=cwd, env=variables, text=True, input=stdin,
+                                    timeout=timeout, capture_output=True)
+        except subprocess.TimeoutExpired as error:
+            error.output = error.stderr = None
+            raise
+        # Keep the published ports only for address validation and connection setup.
+        if result.returncode or "port" not in args:
+            result.stdout = redact(result.stdout)
+        result.stderr = redact(result.stderr)
         sys.stderr.write(result.stderr)
         return result
 
@@ -63,13 +72,17 @@ def run(directory):
                    BANK_URL="http://" + address("bank"), POSTGRES_READER_URL=reader, POSTGRES_ADMIN_URL=admin)
         result = execute(
             ["go", "test", "-count=1", "-race", "-json", "-tags=acceptance", "-timeout=60s",
-             "-run", "^TestPostgreSQLPayment$", "./acceptance/postgresql"],
+             "-run", "^TestPostgreSQL(Payment|History)$", "./acceptance/postgresql"],
             ROOT, env, 180,
         )
-        parent = "TestPostgreSQLPayment"
-        expected = [parent] + [f"{parent}/{case}" for case in ("P30", "missing", "duplicate", "mismatch")]
+        suites = {
+            "TestPostgreSQLPayment": ("P30", "missing", "duplicate", "mismatch"),
+            "TestPostgreSQLHistory": ("P82", "P83", "missing", "extra", "swapped", "altered",
+                                      "lostMultiplicity", "null", "wrongType", "emptyType", "denied", "interrupted"),
+        }
+        expected = list(suites) + [f"{name}/{case}" for name, cases in suites.items() for case in cases]
         if sorted(passed_tests(result)) != sorted(expected):
-            raise RuntimeError("expected P30 and each PostgreSQL failure case to run exactly once")
+            raise RuntimeError("expected every PostgreSQL scenario and failure case to run exactly once")
     finally:
         compose("down", "--volumes", "--rmi", "local", timeout=90)
 

@@ -4,7 +4,8 @@
 A successful payment can still leave two creation rows or renew a key
 that should expire. Use [P30](postgresql.md#replay), [P31](redis.md#replay)
 and the [report cache in P78–P81](redis.md#records) in this checkout.
-Mixed histories, storage waits and captures remain **proposals** for
+Check [mixed histories and typed values in P82–P83](postgresql.md#rows).
+Storage waits and captures remain **proposals** for
 [cycle 1](https://github.com/stepport/stepport-go/issues/129).
 
 <a id="compatibility"></a>
