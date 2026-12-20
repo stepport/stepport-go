@@ -8,8 +8,8 @@ inclui uma extensão com configuração tipada e uma suíte Godog existente.
 Dispensa Docker.
 
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
-limpo ou contra um serviço externo. Leia as [notas da candidata v0.4.0](release-notes.md)
-antes de testar a extensão Redis em um projeto que usa a v0.3.0.
+limpo ou contra um serviço externo. Leia as [notas da candidata v0.5.0](release-notes.md)
+para testar os 63 novos steps HTTP ou [voltar à v0.4.0](release-notes.md#rollback).
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
 [Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.
 [Execute os cenários HTTP selecionados](run.md) no seu ambiente de teste.

@@ -7,8 +7,8 @@ the `net/http` security fixes). The example includes a typed extension and
 an existing Godog suite. No Docker environment is required.
 
 [Run your first HTTP scenario](getting-started.md) in a clean Go module
-or against an external service. Read the [v0.4.0 candidate notes](release-notes.md)
-before trying the Redis extension on a v0.3.0 project.
+or against an external service. Read the [v0.5.0 candidate notes](release-notes.md)
+to try the 63 new HTTP steps or [return to v0.4.0](release-notes.md#rollback).
 [Complete Gherkin steps in VS Code](snippets.md) while writing features.
 [Check a selection offline](check.md) before starting services.
 [Run the selected HTTP scenarios](run.md) against your test environment.

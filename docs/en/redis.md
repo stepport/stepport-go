@@ -5,10 +5,9 @@
 payment twice. Both responses must identify the original payment. The Redis
 entry must keep its original expiry and the bank must receive one request.
 
-The [v0.4.0 candidate](release-notes.md) adds the [read-only Go extension](../../redis).
-The published [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0) predates
-this step. The CLI, [HTTP suite](payments.md#run) and
-[PostgreSQL suite](postgresql.md#run) run independently of Redis.
+The [read-only Go extension](../../redis) works with [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0)
+and the [v0.5.0 candidate](release-notes.md). The CLI, [HTTP suite](payments.md#run)
+and [PostgreSQL suite](postgresql.md#run) run independently of Redis.
 
 <a id="run"></a>
 ## Run P31 in isolation
@@ -38,7 +37,7 @@ cleanup. The runner removes its project even after a failure or partial startup.
 ## Register the assertion in Go
 
 In the [quickstart module](getting-started.md#consumer), keep `revision` set
-to the candidate commit. These commands check step matching against P31
+to the same commit or tag as the library. These commands check step matching against P31
 without connecting to Redis.
 
 ```sh

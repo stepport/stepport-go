@@ -30,18 +30,18 @@ The [configuration](../../examples/http/stepport.yaml) maps `health` to
 <a id="consumer"></a>
 ## Install the CLI and library
 
-The [v0.4.0 candidate](release-notes.md) uses the
-[commit that added Redis](https://github.com/stepport/stepport-go/commit/860eb27d08a4df6ab7fd5d1a4670a44168af1691).
-For the published [v0.3.0](https://github.com/stepport/stepport-go/releases/tag/v0.3.0),
-set `revision=v0.3.0` in the first line. Both versions support this HTTP
-example and the PostgreSQL assertion. Redis requires the candidate.
+The [v0.5.0 candidate](release-notes.md) uses the [commit that completed the HTTP work](https://github.com/stepport/stepport-go/commit/3e3318070b2ef6448b3e03dd85fe6321c6cb75df).
+To use the published [v0.4.0](https://github.com/stepport/stepport-go/releases/tag/v0.4.0),
+set `revision=v0.4.0` on the first line. Fetch the tag with
+`git fetch origin tag v0.4.0` if needed. Both revisions support this HTTP
+example and both optional storage extensions.
 
 Start in a full clone. Use the same shell throughout so `revision` and
 `consumer` stay available. The example uses a new module without a local
 `replace`.
 
 ```sh
-revision=860eb27d08a4df6ab7fd5d1a4670a44168af1691
+revision=3e3318070b2ef6448b3e03dd85fe6321c6cb75df
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -58,8 +58,8 @@ go test -count=1 -v ./...
 ```
 
 Compare the StepPort version in the binary's `mod` line with `go list -m`.
-Both should show the same Go pseudo-version ending in `-860eb27d08a4`
-for the candidate, or `v0.3.0` for the published release.
+Both should show the same Go pseudo-version ending in `-3e3318070b2e`
+for the candidate, or `v0.4.0` for the published release.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -121,26 +121,17 @@ Use [HTTP mocks](http-mock.md) to test a payment with external dependencies.
 <a id="candidate"></a>
 ## Compatibility and rollback
 
-The v0.4.0 candidate preserves the v0.3.0 Go API, Godog v0.16.0,
-[step catalogue](../../spec/steps.json), YAML configuration,
-[fixtures and templates](resources.md) and matching rules. Run [HTTP client](http-client.md)
-scenarios sequentially. Use the Go suite for custom steps.
-Selectors implement the [documented subsets](assertions.md#selectors). Use dedicated
-WireMock journals for [bounded observations](http-mock.md#waiting).
+The candidate keeps the 30 built-in steps from v0.4.0 and adds 63 HTTP
+steps. Use the same revision for the CLI and library. From the repository
+root, [check one scenario from each phase](release-notes.md#preview)
+without starting a service. Check your own step patterns for overlaps
+in a [Go suite](core.md#existing). The CLI only knows built-in steps.
 
-The 18 [HTTP mock steps](http-observations.md), 12 [measurement steps](http-measurements.md)
-and four [transport failure steps](http-resilience.md) plus eight [stream steps](http-streams.md),
-seven [download steps](http-downloads.md) and three [form steps](http-forms.md) require the CLI and
-library from this checkout. The same applies to the eleven steps for
-[metadata and contracts](http-semantics.md), [pages](http-pages.md),
-[reports](http-reports.md) and [concurrency](http-concurrency.md).
-Check for overlaps with your own steps.
-
-The CLI and this HTTP example run without either storage driver. To try
-[PostgreSQL](postgresql.md#read) or [Redis](redis.md#register), install the
-extension at the same revision as the library. Review
-[compatibility](index.md#compatibility) and keep the
-[v0.3.0 rollback steps](release-notes.md#rollback) with your CI configuration.
+The HTTP example and CLI work without storage drivers. Install
+[PostgreSQL](postgresql.md#read) or [Redis](redis.md#register) at the
+library revision if you need them. Review the [WireMock changes](release-notes.md#compatibility)
+and keep the [v0.4.0 rollback commands](release-notes.md#rollback) with
+your CI configuration.
 
 This checkout tests [Playground 32356f1](https://github.com/stepport/stepport-playground/tree/32356f1fb97abb5fa043a48d43616f5cdcfe7830)
 with WireMock 3.13.2-3. The Playground is versioned independently.
