@@ -103,6 +103,10 @@ e diferencie campos ausentes, valores nulos e strings.
 | `stock` | Em `warehouse.events`, a propriedade `correlationId` vale `batch-42`. O header de mesmo nome contém `import-8`. | Usar o header no lugar da propriedade ou arredondar a revisão 9007199254740993 causa falha. |
 
 A captura exige exatamente uma entrega verificada e um valor selecionado.
+Se várias entregas já satisfizerem a verificação quando ela passar, o
+recebimento fica comprovado, mas nenhuma entrega é selecionada. Chegadas
+posteriores não substituem uma seleção já feita. Use uma contagem durante
+todo o intervalo para detectar essas duplicatas.
 Resolva uma propriedade, um header tipado ou um [caminho JSON](assertions.md)
 a partir da cópia imutável, sem nova leitura. Por exemplo, use
 `$.body.paymentId` em `GET /payments/{id}` e compare com o resultado HTTP

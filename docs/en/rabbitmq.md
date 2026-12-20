@@ -96,6 +96,9 @@ fields, null and strings.
 | `stock` | On `warehouse.events`, the property `correlationId` is `batch-42`. The header with the same name contains `import-8`. | Substituting the header or rounding revision 9007199254740993 fails. |
 
 Require exactly one verified delivery and one selected value for capture.
+If several deliveries already match when the check succeeds, receipt
+is established but nothing is selected. Later arrivals cannot replace a
+frozen selection. Use a full-window count to detect those duplicates.
 Resolve a property, typed header or [JSON path](assertions.md) from the
 frozen copy, without another read. For example, use `$.body.paymentId`
 in `GET /payments/{id}` and compare it with the original HTTP result.
