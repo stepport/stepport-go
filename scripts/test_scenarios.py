@@ -1,9 +1,13 @@
 import json
 import unittest
 from pathlib import Path
+from shutil import copytree
 from tempfile import TemporaryDirectory
 
-from check_scenarios import check, check_corpus, classify, expression, extension_forms
+from check_scenarios import check, check_corpus, classify, expression, extension_forms, load_extensions
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class MatchingTest(unittest.TestCase):
@@ -89,14 +93,17 @@ Feature: Payments
             ("status 201", "status unknown", "undefined"),
             ("status 201", 'status 201\n      """\n      body\n      """', "unexpected"),
             ("@needs-bank", "", "@needs-"),
+            ("@needs-bank", "@needs-bank @needs-redis", "@needs-"),
             ("@P01", "@P01 @P02", "unique"),
+            ("@P01", "@P100", "unique"),
+            ("@P01", "@P01 @P100", "unique"),
         ]:
             with self.subTest(new=new), self.assertRaisesRegex(ValueError, error):
                 self.validate(self.feature.replace(old, new))
 
 
 class ExtensionTest(unittest.TestCase):
-    data = Path(__file__).resolve().parents[1] / "internal/cataloguetest/testdata"
+    data = ROOT / "internal/cataloguetest/testdata"
     feature = (data / "multiple.feature").read_text(encoding="utf-8")
 
     def setUp(self):
@@ -117,6 +124,59 @@ class ExtensionTest(unittest.TestCase):
         self.spec["stepCases"].pop(1)
         with self.assertRaisesRegex(ValueError, "sample.rows.*missing positive"):
             self.validate(self.feature)
+
+    def test_synthetic_catalogue_alone_and_with_storage(self):
+        root = self.http.parent
+        specs = root / "spec"
+        specs.mkdir()
+        sample = root / "acceptance/sample/features"
+        sample.mkdir(parents=True)
+        # Keep the fixture's P90 available to future payment scenarios.
+        (sample / "multiple.feature").write_text(self.feature.replace("@P90", "@P00"), encoding="utf-8")
+        (specs / "sample.json").write_text(json.dumps(self.spec), encoding="utf-8")
+        manifest = specs / "optional-catalogues.json"
+        manifest.write_text('["sample"]', encoding="utf-8")
+        self.assertEqual(check_corpus([self.http], FeatureTest.forms, [], [], load_extensions(root)), 2)
+
+        for name in ("redis", "postgresql"):
+            filename = f"{name}.json"
+            (specs / filename).write_bytes((ROOT / "spec" / filename).read_bytes())
+            directory = Path("acceptance", name, "features")
+            copytree(ROOT / directory, root / directory)
+        manifest.write_text('["sample", "redis", "postgresql"]', encoding="utf-8")
+        extensions = load_extensions(root)
+        self.assertEqual([spec["step"]["id"].split(".")[0] for _, spec in extensions],
+                         ["postgresql", "redis", "sample"])
+        http = sorted((ROOT / "acceptance/features").glob("*.feature"))
+        forms, cases, diagnostics = (json.loads((ROOT / "spec" / f"{name}.json").read_text(encoding="utf-8"))
+                                     for name in ("steps", "step-cases", "diagnostics"))
+        self.assertEqual(check_corpus(http, forms, cases, diagnostics, extensions), 86)
+
+    def test_optional_catalogue_names_and_ownership(self):
+        root = self.http.parent
+        specs = root / "spec"
+        specs.mkdir()
+        manifest = specs / "optional-catalogues.json"
+        for names in ["sample", [None], ["../sample"], ["sample", "sample"]]:
+            with self.subTest(names=names), self.assertRaisesRegex(ValueError, "distinct"):
+                manifest.write_text(json.dumps(names), encoding="utf-8")
+                load_extensions(root)
+        manifest.write_text('["other"]', encoding="utf-8")
+        (specs / "other.json").write_text(json.dumps(self.spec), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "same extension"):
+            load_extensions(root)
+        manifest.write_text('[]', encoding="utf-8")
+        undeclared = root / "acceptance/rabbitmq/features/nested"
+        undeclared.mkdir(parents=True)
+        (undeclared / "example.feature").write_text(self.feature, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unregistered optional catalogue rabbitmq"):
+            load_extensions(root)
+
+    def test_optional_suite_requires_its_own_tag_even_on_http_only_scenarios(self):
+        feature = self.feature.removeprefix("@needs-sample\n").replace("@P90", "@P90 @needs-sample")
+        extra = "\n  @P91 @needs-redis\n  Scenario: No optional step\n    Then status 201\n"
+        with self.assertRaisesRegex(ValueError, "requires @needs-sample"):
+            self.validate(feature + extra)
 
     def test_only_a_complete_example_in_a_passing_scenario_counts(self):
         with self.assertRaisesRegex(ValueError, "requires @needs-sample"):

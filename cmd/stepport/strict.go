@@ -22,6 +22,7 @@ type strictIssue struct {
 type strictChecker struct {
 	root     string
 	patterns map[string]*regexp.Regexp
+	optional map[string]optionalCheck
 	client   struct {
 		BaseURL         string                    `yaml:"baseURL"`
 		Headers         map[string]string         `stepport:"template"`
@@ -42,8 +43,8 @@ type strictChecker struct {
 
 // Load only after the registered extensions have validated the configuration.
 // Reuse the core's overrides and template escaping without invoking any hooks.
-func newStrictChecker(path string, suite *stepport.Suite) (*strictChecker, error) {
-	c := &strictChecker{patterns: make(map[string]*regexp.Regexp)}
+func newStrictChecker(path string, suite *stepport.Suite, available map[string]catalogueDefinition) (*strictChecker, error) {
+	c := &strictChecker{patterns: make(map[string]*regexp.Regexp), optional: make(map[string]optionalCheck)}
 	cfg, err := config.Load(path)
 	if err != nil || cfg.Decode("httpclient", &c.client) != nil || cfg.Decode("httpmock", &c.mock) != nil {
 		return nil, errors.New("cannot inspect the validated HTTP configuration")
@@ -53,14 +54,19 @@ func newStrictChecker(path string, suite *stepport.Suite) (*strictChecker, error
 	if err != nil {
 		return nil, errors.New("cannot load step patterns")
 	}
+	var usesFixtureOptions bool
 	for _, f := range forms {
 		re, err := pattern.Compile(f.Pattern)
 		if err != nil {
 			return nil, errors.New("invalid step pattern")
 		}
 		c.patterns[f.ID] = re
+		if def, ok := available[f.Owner]; ok {
+			c.optional[f.ID] = def.check
+			usesFixtureOptions = usesFixtureOptions || def.usesFixtureOptions
+		}
 	}
-	if c.patterns["redis.match"] != nil && cfg.Decode("assertions", &c.assertions) != nil {
+	if usesFixtureOptions && cfg.Decode("assertions", &c.assertions) != nil {
 		return nil, errors.New("cannot inspect the validated assertion configuration")
 	}
 	c.reset()
@@ -99,13 +105,8 @@ func (c *strictChecker) check(id string, step *godog.Step) strictIssue {
 		return strictIssue{message: "invalid step arguments"}
 	}
 	c.deferred = false
-	if isStorageStep(id) {
-		issue := checkStorage(id, values, c.root, c.assertions.Fixtures)
-		if issue.deferred && strings.HasSuffix(id, ".capture") {
-			// A later HTTP template can refer to this key. Its value remains unknown.
-			c.keys[values[len(values)-1]] = true
-		}
-		return issue
+	if check := c.optional[id]; check != nil {
+		return check(c, id, values)
 	}
 	if msg := c.limits(id, values); msg != "" {
 		return strictIssue{message: msg}

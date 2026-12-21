@@ -54,10 +54,21 @@ Keep the original `step` object and append new forms to the optional
 Count the original once. Keep one shared `stepCases` array for the extension.
 The [three-form sample](../../internal/cataloguetest/testdata/multiple.json)
 and its [feature](../../internal/cataloguetest/testdata/multiple.feature)
-are test inputs only. Keep the 99 built-in forms independent of the readers.
-When adding a storage form, update the CLI task description, supported
-argument shapes and [offline checks](check.md#storage) together. The CLI
-embeds the portable contracts. It cannot execute storage steps.
+exercise a synthetic owner, `sample`, in Go and Python. They stay outside
+the 99 built-ins and the 12 published optional forms.
+
+For a new extension, add its name to the sorted
+[list of optional catalogues](../../spec/optional-catalogues.json) with
+`spec/<owner>.json`, the Go registration and passing features in the same
+change. Only list implemented owners. Use a lowercase name starting
+with a letter, followed by letters, digits, underscores or hyphens.
+Keep the CLI's [offline definitions](../../cmd/stepport/catalogues.go)
+in sync with that list. Each definition supplies a contract, a task
+family, descriptions and its own checks. The CLI only accepts optional
+forms with pattern slots and no Data Table or Doc String. Add checker and
+editor support before publishing other argument shapes. Execution requires
+the registered Go suite. `spec.StorageCatalogue` remains specific to Redis
+and PostgreSQL.
 
 1. Give each form a unique, owner-qualified `id`, a unique `pattern` and
    a concrete `example` without the Gherkin keyword. Register the same
@@ -69,23 +80,30 @@ embeds the portable contracts. It cannot execute storage steps.
    row. Use strings and the same width for every row. For `argument: doc`,
    supply `exampleDoc` with `mediaType` (empty for an untyped Doc String)
    and `content`.
-3. Put the full example in one passing payment scenario under the provider's
-   `features` directory with its `@needs-redis` or `@needs-postgresql` tag.
+3. Put the full example in a passing payment scenario under
+   `acceptance/<owner>/features/`. Give each scenario exactly one
+   `@needs-<owner>` tag and a globally unique two-digit `@Pnn` tag.
    The compiled text, every cell or the complete Doc String and media type
    must match together. An inherited `@expected-failure` never counts.
    Include new runnable scenarios in the corresponding live acceptance runner.
 
 From the repository root, with the [scenario dependencies](index.md#checks)
-installed, check HTTP alone, each optional catalogue with HTTP and both
-extensions together. These checks use local files and registrations only.
-They need no Docker, reader credentials or network access once dependencies
-are available. They detect conflicts on concrete examples without running
-the handlers or enabling both stores on the service.
+installed, check HTTP alone, each optional catalogue with HTTP and all
+extensions together. Check owner names in alphabetical order and forms
+in contract order. Both languages exercise `sample` alone and alongside
+the real storage catalogues. These checks detect conflicts on concrete
+examples without executing handlers, Docker or network calls. Only P30 and
+P31 also require the original storage check after creation and replay.
+
+The [RabbitMQ directory](../../acceptance/rabbitmq/README.md) is reserved.
+Start future scenarios at P86 with `@needs-rabbitmq`. Keep P99 for
+[empty selections](check.md) and revisit the two-digit limit before
+exhausting P86–P98. The [proposal](rabbitmq.md) registers no catalogue.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios.py'
-go test -count=1 . ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis
+go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis
 ```
 
 <a id="standalone"></a>

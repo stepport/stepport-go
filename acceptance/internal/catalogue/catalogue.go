@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/cucumber/godog"
@@ -16,8 +17,8 @@ import (
 	"github.com/stepport/stepport-go/internal/cataloguetest"
 )
 
-// CheckPayment verifies every published example and keeps the original replay
-// invariant specific to P30 or P31. Later scenarios can use any registered form.
+// CheckPayment verifies every published example. Only the storage suites pass
+// a replay tag (P30 or P31) to require the original creation and replay order.
 func CheckPayment(t *testing.T, ext stepport.Extension, tag string) {
 	t.Helper()
 	owner := ext.Name()
@@ -30,8 +31,14 @@ func CheckPayment(t *testing.T, ext stepport.Extension, tag string) {
 		}
 	}
 	s.Use(ext)
-	if err := check(s, owner, c, "features", tag); err != nil {
+	scenarios := loadScenarios(t, "features")
+	if err := check(s, owner, c, scenarios); err != nil {
 		t.Fatal(err)
+	}
+	if tag != "" {
+		if err := checkReplay(s, c.Step, scenarios, tag); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -48,7 +55,20 @@ func load(t *testing.T, path string) cataloguetest.Contract {
 	return c
 }
 
-func check(s *stepport.Suite, owner string, c cataloguetest.Contract, path, replayTag string) error {
+func loadScenarios(t *testing.T, path string) []*godog.Scenario {
+	t.Helper()
+	features, err := godog.TestSuite{Options: &godog.Options{Paths: []string{path}}}.RetrieveFeatures()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scenarios []*godog.Scenario
+	for _, feature := range features {
+		scenarios = append(scenarios, feature.Pickles...)
+	}
+	return scenarios
+}
+
+func check(s *stepport.Suite, owner string, c cataloguetest.Contract, scenarios []*godog.Scenario) error {
 	if err := c.Validate(owner); err != nil {
 		return err
 	}
@@ -56,23 +76,23 @@ func check(s *stepport.Suite, owner string, c cataloguetest.Contract, path, repl
 	if err != nil {
 		return err
 	}
-	forms := make(map[string]cataloguetest.Form)
-	for _, f := range c.Forms() {
-		forms[f.ID] = f
-	}
-	count := 0
+	ordered := c.Forms()
+	forms := make(map[string]cataloguetest.Form, len(ordered))
 	for _, got := range registered {
 		if got.Owner != owner {
 			continue
 		}
-		count++
-		f, ok := forms[got.ID]
-		if !ok || got.Pattern != f.Pattern || got.Example != f.Example {
+		if len(forms) >= len(ordered) || got.ID != ordered[len(forms)].ID {
+			return fmt.Errorf("%s: registration order differs from the portable grammar", got.ID)
+		}
+		f := ordered[len(forms)]
+		if got.Pattern != f.Pattern || got.Example != f.Example {
 			return fmt.Errorf("%s: registration differs from the portable grammar", got.ID)
 		}
+		forms[f.ID] = f
 	}
-	if count != len(forms) {
-		return fmt.Errorf("%s: expected %d registrations, got %d", owner, len(forms), count)
+	if len(forms) != len(ordered) {
+		return fmt.Errorf("%s: expected %d registrations, got %d", owner, len(ordered), len(forms))
 	}
 	for _, tc := range c.StepCases {
 		got, err := s.Match(tc.Text)
@@ -86,55 +106,73 @@ func check(s *stepport.Suite, owner string, c cataloguetest.Contract, path, repl
 		}
 	}
 
-	features, err := godog.TestSuite{Options: &godog.Options{Paths: []string{path}}}.RetrieveFeatures()
-	if err != nil {
-		return err
-	}
 	covered := make(map[string]bool)
-	var order []string
-	for _, feature := range features {
-		for _, scenario := range feature.Pickles {
-			tags := make(map[string]bool)
-			for _, tag := range scenario.Tags {
-				tags[tag.Name] = true
+	for _, scenario := range scenarios {
+		var needs []string
+		passing := true
+		for _, tag := range scenario.Tags {
+			if strings.HasPrefix(tag.Name, "@needs-") {
+				needs = append(needs, tag.Name)
 			}
-			passing := !tags["@expected-failure"]
-			replay := passing && tags[replayTag] && tags["@needs-"+owner]
-			for _, step := range scenario.Steps {
-				got, err := s.Match(step.Text)
-				if err != nil {
-					return fmt.Errorf("%s: %w", scenario.Name, err)
-				}
-				if replay && (got.ID == "httpclient.sendFile" || got.ID == c.Step.ID) {
-					if got.ID == c.Step.ID && step.Text != c.Step.Example {
-						return fmt.Errorf("%s must use the original %s example", replayTag, got.ID)
-					}
-					order = append(order, got.ID)
-				}
-				f, ok := forms[got.ID]
-				if !ok {
-					continue
-				}
-				if !tags["@needs-"+owner] {
-					return fmt.Errorf("%s: %s requires @needs-%s", scenario.Name, got.ID, owner)
-				}
-				exact, err := f.ExampleMatch(step)
-				if err != nil {
-					return fmt.Errorf("%s: %w", scenario.Name, err)
-				}
-				if passing && exact {
-					covered[f.ID] = true
-				}
+			if tag.Name == "@expected-failure" {
+				passing = false
+			}
+		}
+		if len(needs) != 1 || needs[0] != "@needs-"+owner {
+			return fmt.Errorf("%s requires @needs-%s as its only prerequisite", scenario.Name, owner)
+		}
+		for _, step := range scenario.Steps {
+			got, err := s.Match(step.Text)
+			if err != nil {
+				return fmt.Errorf("%s: %w", scenario.Name, err)
+			}
+			f, ok := forms[got.ID]
+			if !ok {
+				continue
+			}
+			exact, err := f.ExampleMatch(step)
+			if err != nil {
+				return fmt.Errorf("%s: %w", scenario.Name, err)
+			}
+			if passing && exact {
+				covered[f.ID] = true
 			}
 		}
 	}
-	if replayTag != "" && !slices.Equal(order, []string{"httpclient.sendFile", c.Step.ID, "httpclient.sendFile", c.Step.ID}) {
-		return fmt.Errorf("%s must check %s after creation and again after replay", replayTag, c.Step.ID)
-	}
-	for _, f := range c.Forms() {
+	for _, f := range ordered {
 		if !covered[f.ID] {
 			return fmt.Errorf("%s: no passing scenario uses the complete example", f.ID)
 		}
+	}
+	return nil
+}
+
+func checkReplay(s *stepport.Suite, form cataloguetest.Form, scenarios []*godog.Scenario, replayTag string) error {
+	var order []string
+	for _, scenario := range scenarios {
+		var replay, failure bool
+		for _, tag := range scenario.Tags {
+			replay = replay || tag.Name == replayTag
+			failure = failure || tag.Name == "@expected-failure"
+		}
+		if !replay || failure {
+			continue
+		}
+		for _, step := range scenario.Steps {
+			got, err := s.Match(step.Text)
+			if err != nil {
+				return err
+			}
+			if got.ID == form.ID && step.Text != form.Example {
+				return fmt.Errorf("%s must use the original %s example", replayTag, got.ID)
+			}
+			if got.ID == "httpclient.sendFile" || got.ID == form.ID {
+				order = append(order, got.ID)
+			}
+		}
+	}
+	if !slices.Equal(order, []string{"httpclient.sendFile", form.ID, "httpclient.sendFile", form.ID}) {
+		return fmt.Errorf("%s must check %s after creation and again after replay", replayTag, form.ID)
 	}
 	return nil
 }

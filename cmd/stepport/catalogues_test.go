@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"maps"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -18,7 +20,7 @@ func TestCatalogueSelection(t *testing.T) {
 	writeFile(t, "stepport.yaml", "httpclient: [PRIVATE")
 	t.Setenv("STEPPORT_HTTPCLIENT__BASEURL", "PRIVATE")
 	for _, command := range []string{"steps", "snippets", "check"} {
-		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql"} {
+		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql", "sample", "rabbitmq", "rabbitmq-review"} {
 			strictRun(t, 2, "Usage:", command, "--catalogue="+bad)
 		}
 		strictRun(t, 2, "Usage:", command, "--catalogue", "redis", "--catalogue", "redis")
@@ -40,8 +42,26 @@ func TestCatalogueSelection(t *testing.T) {
 }
 
 func TestCatalogueExamples(t *testing.T) {
+	available := optionalCatalogues()
+	data, err := os.ReadFile("../../spec/optional-catalogues.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var owners catalogues
+	if err := json.Unmarshal(data, &owners); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(owners, slices.Sorted(maps.Keys(available))) {
+		t.Fatalf("portable owners %v differ from the installed catalogues or are out of order", owners)
+	}
+	for _, owner := range owners {
+		contract, err := os.ReadFile("../../spec/" + owner + ".json")
+		if err != nil || string(contract) != available[owner].contract {
+			t.Fatalf("%s: offline grammar differs from the design checks: %v", owner, err)
+		}
+	}
 	suite := builtinSuite()
-	if _, err := (catalogues{"postgresql", "redis"}).install(suite); err != nil {
+	if _, err := owners.install(suite, available); err != nil {
 		t.Fatal(err)
 	}
 	var defaults map[string]json.RawMessage
@@ -104,9 +124,78 @@ func TestCatalogueExamples(t *testing.T) {
 	}
 }
 
+func TestNonStorageCatalogue(t *testing.T) {
+	clearOverrides(t)
+	t.Chdir(t.TempDir())
+	writeFile(t, "stepport.yaml", "{}")
+	for _, name := range []string{"sample", "rabbitmq", "unknown"} {
+		if spec.StorageCatalogue(name) != "" {
+			t.Fatalf("%s is not a storage catalogue", name)
+		}
+	}
+	// A test-only, slot-only check. Its numeric argument is deliberately
+	// invalid as a storage name. Only this owner's check may interpret it.
+	available := optionalCatalogues()
+	available["sample"] = catalogueDefinition{
+		contract: `{
+			"step":{"id":"sample.one","pattern":"sample {int}","example":"sample 1"},
+			"stepCases":[{"text":"sample 1","expected":"sample.one"}]
+		}`,
+		family:  stepFamily{ID: "example"},
+		purpose: map[string]string{"sample.one": "Check a number."},
+		check: func(_ *strictChecker, id string, values []string) strictIssue {
+			if id != "sample.one" || !slices.Equal(values, []string{"1"}) {
+				t.Fatalf("unexpected sample values for %s: %v", id, values)
+			}
+			return strictIssue{message: "sample requires execution", deferred: true}
+		},
+	}
+	// Future owners must explicitly provide their own validation policy.
+	incomplete := available["sample"]
+	incomplete.check = nil
+	if _, _, err := incomplete.read("sample"); err == nil {
+		t.Fatal("accepted a catalogue without an offline check")
+	}
+	for _, selection := range []string{"sample", "sample,redis,postgresql", "postgresql,sample,redis"} {
+		var owners catalogues
+		if err := owners.addFrom(selection, available); err != nil {
+			t.Fatal(err)
+		}
+		suite := builtinSuite()
+		families, err := owners.install(suite, available)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"example"}
+		if len(owners) > 1 {
+			want = []string{"query", "cache", "example"}
+		}
+		var got []string
+		for _, family := range families {
+			got = append(got, family.ID)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("family order %v, want %v", got, want)
+		}
+		checker, err := newStrictChecker("stepport.yaml", suite, available)
+		if err != nil {
+			t.Fatal(err)
+		}
+		step := &godog.Step{Text: "sample 1"}
+		id, err := checkStep(suite, step, true)
+		if err != nil || id != "sample.one" {
+			t.Fatalf("sample match = %q, %v", id, err)
+		}
+		if issue := checker.check(id, step); !issue.deferred || issue.message != "sample requires execution" {
+			t.Fatalf("wrong check for %v: %+v", owners, issue)
+		}
+	}
+}
+
 func TestCatalogueConflicts(t *testing.T) {
-	data := strings.Replace(spec.StorageCatalogue("redis"), "redis.present", "redis.absent", 1)
-	if _, _, err := readCatalogue("redis", data, storageGuides()["redis"]); err == nil {
+	def := optionalCatalogues()["redis"]
+	def.contract = strings.Replace(def.contract, "redis.present", "redis.absent", 1)
+	if _, _, err := def.read("redis"); err == nil {
 		t.Fatal("accepted a duplicate ID")
 	}
 	suite := builtinSuite()

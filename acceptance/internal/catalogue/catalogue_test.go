@@ -5,10 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/cucumber/godog"
 	"github.com/stepport/stepport-go"
 	"github.com/stepport/stepport-go/httpclient"
 	"github.com/stepport/stepport-go/httpmock"
@@ -36,24 +38,32 @@ func TestSelectedProviders(t *testing.T) {
 		Name: "reportResult", Prefix: "playground:" + replay.RunID + ":reports:",
 		Bindings: []string{"reportId"}, Format: redis.JSON, TTL: 120 * time.Second,
 	})
-	for _, selected := range [][]stepport.Extension{nil, {pg}, {cache}, {cache, pg}} {
+	contract := load(t, fixture+".json")
+	probe := sample{"sample", contract.Forms()}
+	providers := []struct {
+		ext       stepport.Extension
+		contract  cataloguetest.Contract
+		scenarios []*godog.Scenario
+	}{
+		{pg, load(t, "../../../spec/postgresql.json"), loadScenarios(t, "../../postgresql/features")},
+		{cache, load(t, "../../../spec/redis.json"), loadScenarios(t, "../../redis/features")},
+		{probe, contract, loadScenarios(t, fixture+".feature")},
+	}
+	for _, selected := range [][]stepport.Extension{
+		nil, {pg}, {cache}, {probe}, {cache, pg}, {pg, cache, probe}, {probe, cache, pg},
+	} {
 		s := stepport.New()
 		s.Use(httpclient.New(), httpmock.New())
 		s.Use(selected...)
-		for _, ext := range []stepport.Extension{pg, cache} {
-			owner := ext.Name()
-			c := load(t, "../../../spec/"+owner+".json")
-			enabled := false
-			for _, e := range selected {
-				enabled = enabled || e.Name() == owner
-			}
-			if enabled {
-				if err := check(s, owner, c, "../../"+owner+"/features", ""); err != nil {
-					t.Fatal(err)
+		for _, provider := range providers {
+			owner := provider.ext.Name()
+			if slices.ContainsFunc(selected, func(e stepport.Extension) bool { return e.Name() == owner }) {
+				if err := check(s, owner, provider.contract, provider.scenarios); err != nil {
+					t.Fatalf("%s: %v", owner, err)
 				}
 				continue
 			}
-			for _, f := range c.Forms() {
+			for _, f := range provider.contract.Forms() {
 				if _, err := s.Match(f.Example); !errors.Is(err, stepport.ErrUndefined) {
 					t.Fatalf("unexpected match for unregistered %s: %v", f.ID, err)
 				}
@@ -81,9 +91,10 @@ const fixture = "../../../internal/cataloguetest/testdata/multiple"
 
 func TestMultipleForms(t *testing.T) {
 	c := load(t, fixture+".json")
+	scenarios := loadScenarios(t, fixture+".feature")
 	s := stepport.New()
 	s.Use(sample{"sample", c.Forms()})
-	if err := check(s, "sample", c, fixture+".feature", ""); err != nil {
+	if err := check(s, "sample", c, scenarios); err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,13 +104,17 @@ func TestMultipleForms(t *testing.T) {
 		want string
 	}{
 		{"wrong case", func(c *cataloguetest.Contract) { c.StepCases[3].Expected = c.Step.ID }, "got undefined"},
+		{"duplicate ID", func(c *cataloguetest.Contract) { c.AdditionalSteps[0].ID = c.Step.ID }, "unique"},
+		{"wrong order", func(c *cataloguetest.Contract) {
+			c.AdditionalSteps[0], c.AdditionalSteps[1] = c.AdditionalSteps[1], c.AdditionalSteps[0]
+		}, "registration order"},
 		{"missing form", func(c *cataloguetest.Contract) { c.AdditionalSteps = c.AdditionalSteps[:1] }, "differs"},
 		{"registration drift", func(c *cataloguetest.Contract) { c.Step.Pattern = "sample 1" }, "differs"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			modified := load(t, fixture+".json")
 			tc.edit(&modified)
-			if err := check(s, "sample", modified, fixture+".feature", ""); err == nil || !strings.Contains(err.Error(), tc.want) {
+			if err := check(s, "sample", modified, scenarios); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("expected %q, got %v", tc.want, err)
 			}
 		})
@@ -107,13 +122,13 @@ func TestMultipleForms(t *testing.T) {
 
 	partial := stepport.New()
 	partial.Use(sample{"sample", c.Forms()[:2]})
-	if err := check(partial, "sample", c, fixture+".feature", ""); err == nil || !strings.Contains(err.Error(), "got 2") {
+	if err := check(partial, "sample", c, scenarios); err == nil || !strings.Contains(err.Error(), "got 2") {
 		t.Fatalf("expected a missing registration, got %v", err)
 	}
 
 	// A literal from another provider overlaps the first form's integer slot.
 	s.Use(sample{"other", []cataloguetest.Form{{ID: "other.one", Pattern: "sample 1", Example: "sample 1"}}})
-	if err := check(s, "sample", c, fixture+".feature", ""); !errors.Is(err, stepport.ErrAmbiguous) {
+	if err := check(s, "sample", c, scenarios); !errors.Is(err, stepport.ErrAmbiguous) {
 		t.Fatalf("expected an ambiguous example, got %v", err)
 	}
 }
@@ -134,6 +149,9 @@ func TestPassingExamples(t *testing.T) {
 		{`"amount":1250`, `"amount":9`, "sample.body: no passing"},
 		{"@needs-sample", "@expected-failure @needs-sample", "no passing"},
 		{"@needs-sample", "@needs-redis", "requires @needs-sample"},
+		{"@needs-sample", "", "requires @needs-sample"},
+		{"@P90", "@P90 @needs-redis", "only prerequisite"},
+		{"sample rows", "sample 1", "unexpected argument shape"},
 		{"sample body", "sample 1", "unexpected argument shape"},
 	} {
 		t.Run(tc.to, func(t *testing.T) {
@@ -141,7 +159,7 @@ func TestPassingExamples(t *testing.T) {
 			if err := os.WriteFile(path, []byte(strings.Replace(string(data), tc.from, tc.to, 1)), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := check(s, "sample", c, path, ""); err == nil || !strings.Contains(err.Error(), tc.want) {
+			if err := check(s, "sample", c, loadScenarios(t, path)); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("expected %q, got %v", tc.want, err)
 			}
 		})

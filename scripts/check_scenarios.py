@@ -70,7 +70,7 @@ def check_form(form):
         raise ValueError(f"{form['id']}: unsupported argument or fields")
 
 
-def extension_forms(spec):
+def extension_forms(spec, owner=None):
     """Keep the original step once and append any additional definitions."""
     if not isinstance(spec, dict) or "steps" in spec or not isinstance(spec.get("additionalSteps", []), list):
         raise ValueError("expected step and optional additionalSteps array")
@@ -84,7 +84,6 @@ def extension_forms(spec):
                 or not all(isinstance(value, str) for value in case.values())):
             raise ValueError("expected stepCases with text and expected ID")
         examples.add((case["text"], case["expected"]))
-    owner = None
     for form in forms:
         check_form(form)
         prefix, _, name = form["id"].partition(".")
@@ -94,6 +93,29 @@ def extension_forms(spec):
         if (form["example"], form["id"]) not in examples:
             raise ValueError(f"{form['id']}: missing positive matching case for the published example")
     return forms
+
+
+def load_extensions(root):
+    """Load only registered contracts and reject features without an owner."""
+    directory = root / "spec"
+    owners = json.loads((directory / "optional-catalogues.json").read_text(encoding="utf-8"))
+    if (not isinstance(owners, list)
+            or any(not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*", name) for name in owners)
+            or len(owners) != len(set(owners))):
+        raise ValueError("expected distinct optional catalogue names")
+    features = {name: [] for name in sorted(owners)}
+    acceptance = root / "acceptance"
+    for path in sorted(acceptance.glob("*/features/**/*.feature")):
+        name = path.relative_to(acceptance).parts[0]
+        if name not in features:
+            raise ValueError(f"{path}: unregistered optional catalogue {name}")
+        features[name].append(path)
+    extensions = []
+    for name, paths in features.items():
+        spec = json.loads((directory / f"{name}.json").read_text(encoding="utf-8"))
+        extension_forms(spec, name)
+        extensions.append((paths, spec))
+    return extensions
 
 
 def scenarios(path):
@@ -112,7 +134,7 @@ def scenarios(path):
     return result
 
 
-def check(paths, forms, cases, diagnostics=(), *, subset=False):
+def check(paths, forms, cases, diagnostics=(), *, subset=False, owners=None):
     catalogue = {form["id"]: form for form in forms}
     if len(forms) != len(catalogue) or catalogue.keys() & {"undefined", "ambiguous", "custom"}:
         raise ValueError("expected unique, non-reserved step IDs")
@@ -137,12 +159,15 @@ def check(paths, forms, cases, diagnostics=(), *, subset=False):
                 raise ValueError(f"{source}: expected a unique name and at least one step")
             names.add(name)
             tags = [tag["name"] for tag in scenario["tags"]]
-            keys = [t for t in tags if re.fullmatch(r"@P[0-9]{2}", t)]
-            if len(keys) != 1 or keys[0] in ids:
+            keys = [t for t in tags if re.match(r"@P[0-9]", t)]
+            if len(keys) != 1 or not re.fullmatch(r"@P[0-9]{2}", keys[0]) or keys[0] in ids:
                 raise ValueError(f"{source}: expected one unique @Pnn tag")
             ids.add(keys[0])
-            if len([t for t in tags if re.fullmatch(r"@needs-.+", t)]) != 1:
+            needs = [t for t in tags if t.startswith("@needs-")]
+            if len(needs) != 1 or needs[0] == "@needs-":
                 raise ValueError(f"{source}: expected one @needs-... tag")
+            if owners and path in owners and needs[0] != "@needs-" + owners[path]:
+                raise ValueError(f"{source}: scenario requires @needs-{owners[path]}")
             for step in scenario["steps"]:
                 text = step["text"]
                 key = classify(text, patterns)
@@ -186,7 +211,9 @@ def check_corpus(http, forms, cases, diagnostics, extensions):
     paths, all_forms, all_cases = list(http), list(forms), list(cases)
     for features, spec in extensions:
         optional = extension_forms(spec)
-        check([*http, *features], [*forms, *optional], [*cases, *spec["stepCases"]], diagnostics, subset=True)
+        owner = optional[0]["id"].partition(".")[0]
+        check([*http, *features], [*forms, *optional], [*cases, *spec["stepCases"]], diagnostics,
+              subset=True, owners={path: owner for path in features})
         paths.extend(features)
         all_forms.extend(optional)
         all_cases.extend(spec["stepCases"])
@@ -199,11 +226,7 @@ if __name__ == "__main__":
         cases = json.loads(Path("spec/step-cases.json").read_text(encoding="utf-8"))
         diagnostics = json.loads(Path("spec/diagnostics.json").read_text(encoding="utf-8"))
         http = sorted(Path("acceptance/features").glob("*.feature"))
-        extensions = []
-        for name in ("postgresql", "redis"):
-            features = sorted(Path("acceptance", name, "features").glob("*.feature"))
-            spec = json.loads(Path("spec", name + ".json").read_text(encoding="utf-8"))
-            extensions.append((features, spec))
+        extensions = load_extensions(Path("."))
         count = check_corpus(http, forms, cases, diagnostics, extensions)
     except (OSError, ValueError) as error:
         sys.exit(str(error))
