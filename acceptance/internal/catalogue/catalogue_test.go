@@ -72,6 +72,43 @@ func TestSelectedProviders(t *testing.T) {
 	}
 }
 
+func TestStorageReplayRequiresBothChecks(t *testing.T) {
+	for _, tc := range []struct{ owner, tag string }{{"postgresql", "@P30"}, {"redis", "@P31"}} {
+		t.Run(tc.owner, func(t *testing.T) {
+			c := load(t, "../../../spec/"+tc.owner+".json")
+			s := stepport.New()
+			s.Use(httpclient.New(), httpmock.New(), sample{tc.owner, c.Forms()})
+			scenarios := loadScenarios(t, "../../"+tc.owner+"/features")
+			if err := checkReplay(s, c.Step, scenarios, tc.tag); err != nil {
+				t.Fatal(err)
+			}
+
+			// The first check still covers the example, but cannot prove replay.
+			for _, scenario := range scenarios {
+				var replay bool
+				for _, tag := range scenario.Tags {
+					replay = replay || tag.Name == tc.tag
+				}
+				if !replay {
+					continue
+				}
+				for i, step := range slices.Backward(scenario.Steps) {
+					if step.Text == c.Step.Example {
+						scenario.Steps = slices.Delete(scenario.Steps, i, i+1)
+						break
+					}
+				}
+			}
+			if err := check(s, tc.owner, c, scenarios); err != nil {
+				t.Fatal(err)
+			}
+			if err := checkReplay(s, c.Step, scenarios, tc.tag); err == nil || !strings.Contains(err.Error(), "again after replay") {
+				t.Fatalf("expected missing replay check, got %v", err)
+			}
+		})
+	}
+}
+
 type sample struct {
 	owner string
 	forms []cataloguetest.Form
