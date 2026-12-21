@@ -55,15 +55,15 @@ Count the original once. Keep one shared `stepCases` array for the extension.
 The [three-form sample](../../internal/cataloguetest/testdata/multiple.json)
 and its [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercise a synthetic owner, `sample`, in Go and Python. They stay outside
-the 99 built-ins and the 12 published optional forms.
+the 99 built-ins and the 14 published optional forms.
 
 For a new extension, add its name to the sorted
 [list of optional catalogues](../../spec/optional-catalogues.json) with
 `spec/<owner>.json`, the Go registration and passing features in the same
 change. Only list implemented owners. Use a lowercase name starting
 with a letter, followed by letters, digits, underscores or hyphens.
-Keep the CLI's [offline definitions](../../cmd/stepport/catalogues.go)
-in sync with that list. Each definition supplies a contract, a task
+The CLI's [offline definitions](../../cmd/stepport/catalogues.go)
+currently support the two storage owners. RabbitMQ is available in Go. Each definition supplies a contract, a task
 family, descriptions and its own checks. The CLI only accepts optional
 forms with pattern slots and no Data Table or Doc String. Add checker and
 editor support before publishing other argument shapes. Execution requires
@@ -95,15 +95,15 @@ the real storage catalogues. These checks detect conflicts on concrete
 examples without executing handlers, Docker or network calls. Only P30 and
 P31 also require the original storage check after creation and replay.
 
-The [RabbitMQ directory](../../acceptance/rabbitmq/README.md) is reserved.
-Start future scenarios at P86 with `@needs-rabbitmq`. Keep P99 for
-[empty selections](check.md) and revisit the two-digit limit before
-exhausting P86–P98. The [proposal](rabbitmq.md) registers no catalogue.
+[P86](../../acceptance/rabbitmq/features/payment.feature) uses
+`@needs-rabbitmq` and both [observation forms](rabbitmq.md).
+Keep P99 for [empty selections](check.md) and revisit the two-digit
+limit before exhausting P87–P98.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios.py'
-go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis
+go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis ./acceptance/rabbitmq
 ```
 
 <a id="standalone"></a>

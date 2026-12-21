@@ -1,0 +1,19 @@
+{
+  "exchange": "payment.events",
+  "routingKey": "payment.authorized.v1",
+  "properties": {
+    "messageId": "#{uuid}",
+    "correlationId": "${trace}",
+    "contentType": "application/json",
+    "type": "payment.authorized.v1"
+  },
+  "headers": {
+    "schemaVersion": { "type": "int32", "value": 1 }
+  },
+  "body": {
+    "paymentId": "${paymentId}",
+    "amount": 1250,
+    "currency": "BRL",
+    "status": "AUTHORIZED"
+  }
+}

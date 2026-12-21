@@ -1,72 +1,130 @@
 <a id="overview"></a>
-# Review the proposed RabbitMQ contract
+# Observe RabbitMQ events in a Go suite
 
-Can a second payment event slip through after the first one matches?
-Can a broker accept a refund command that the application never processes?
-Those questions require different evidence.
+An event can arrive before the HTTP response. Register the optional
+[AMQP 0-9-1 extension](../../rabbitmq/rabbitmq.go), start the observer,
+then trigger the application once. The [two steps](../../spec/rabbitmq.json)
+check eventual receipt. One match cannot establish a final count.
 
-This AMQP 0-9-1 proposal adds **no runnable steps**. Review the
-[portable examples](../../spec/rabbitmq-review.json) with the existing
-Go assertions. From the repository root, run the following offline test.
+<a id="registration"></a>
+## Register an observer
+
+Import `github.com/stepport/stepport-go/rabbitmq` in your Go suite.
+Use an isolated vhost and a dedicated observer account. Keep its URL
+in the suite environment. Never put credentials or queue commands in Gherkin.
+
+```go
+suite := stepport.New(stepport.WithConfig("stepport.yaml"))
+suite.Use(httpclient.New(), httpmock.New(), rabbitmq.New(rabbitmq.Config{
+    URL: os.Getenv("RABBITMQ_OBSERVER_URL"),
+    SetupTimeout: 5 * time.Second, CleanupTimeout: 3 * time.Second,
+    MaxWait: 10 * time.Second,
+    MaxDeliveries: 32, MaxBodyBytes: 64 << 10, MaxTotalBytes: 1 << 20,
+}, rabbitmq.Binding{
+    Name: "authorizations", Exchange: "payment.events",
+    Key: "payment.authorized.v1", AdditionalKeys: []string{"payment.authorized.v2"},
+}))
+```
+
+The name is case-sensitive. Validation checks names, duplicate bindings,
+explicit credentials, limits and timeouts without dialing. Use an `amqp` or
+`amqps` URL without query or fragment. The event exchange must be named.
+The observer has no publishing step. Restrict broker permissions to
+server-named queues and authorized event bindings.
+
+<a id="observe"></a>
+## Observe before sending
+
+The [complete P86 scenario](../../acceptance/rabbitmq/features/payment.feature)
+sets the trace and idempotency key and enables both HTTP mocks before
+these steps. The observer waits for binding and consumer registration
+on a dedicated exclusive queue. It retains earlier events while HTTP runs.
+
+```gherkin
+Given I start the RabbitMQ observer "authorizations"
+When I send an HTTP request to "create-payment" using "requests/payment.json"
+Then the HTTP response status should be 201
+And I save the HTTP response field "$.id" as "paymentId"
+And the RabbitMQ observer "authorizations" should receive an event matching "rabbitmq/authorized.json" within "2s"
+```
+
+An exact primary key defines the relevant route. Up to 15 distinct
+additional keys make misrouting visible. Traffic on these other routes
+cannot satisfy the check. With a wildcard primary binding on a topic
+exchange, omit additional keys and check the actual route in the fixture.
+An unbound route is indistinguishable from a missing publication.
+A test binding alone can make a publication routable. Always check the
+application route with an independent subscriber.
+
+The receipt deadline includes rendering and comparison. Earlier caller
+deadlines apply. Setup and cleanup each have an independent positive
+budget of at most one minute. `MaxWait` caps each receipt at one minute
+or less and defaults to 30 seconds. Every delivery, including unrelated
+traffic, counts toward the limits of 1–4096 events, 1 byte–16 MiB per body
+and up to 64 MiB total including retained metadata. Size the total for
+at least one full body and its metadata. These limits apply after AMQP
+assembly. The disposable broker also limits messages to 1 MiB.
+
+<a id="select"></a>
+## Compare one whole delivery
+
+The [authorization fixture](../../acceptance/fixtures/rabbitmq/authorized.json)
+checks the exchange, key, four AMQP properties, typed application headers
+and JSON body together. It compares the original HTTP trace and returned
+payment ID using [templates](resources.md). A fresh message ID must match
+`#{uuid}`. The schema version must be int32. A header cannot replace a
+property with the same name. JSON and YAML expectations use the shared
+[fixture rules](assertions.md), with exact numbers by default. Missing,
+null and string values are distinct. Header wrappers support `longstr`,
+`bool`, `void` and integer widths preserved by the client. Unsupported
+types or malformed JSON on the primary route fail immediately. Otherwise
+the step waits for a whole match and distinguishes silence, unrelated
+traffic and mismatches without printing payloads.
+
+For inventory, register `stock` on `warehouse.events` with key
+`stock.changed.v1`. Use the `messages.stock` object from the
+[portable examples](../../spec/rabbitmq-review.json) as `stock.json`.
+Supply your own action for the middle step. The [offline tests](../../rabbitmq/match_test.go)
+exercise the separate correlation header and exact revision 9007199254740993.
+
+```gherkin
+Given I start the RabbitMQ observer "stock"
+When I receive a warehouse update
+Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "1s"
+```
+
+<a id="run"></a>
+## Run the payment integration
+
+From the repository root, use Go 1.26, Python 3.12 and Docker Compose
+with `--wait`. Only the second command needs Docker.
+
+```sh
+go test -race ./rabbitmq ./acceptance/rabbitmq
+python3 -B scripts/run_rabbitmq.py
+```
+
+The [runner](../../scripts/run_rabbitmq.py) builds [Playground 619eb5c](https://github.com/stepport/stepport-playground/blob/619eb5ca18b1c529278fac3bc82c65d0527bc475/docs/en/rabbitmq-run.md)
+from the shared pin. It verifies the image digest and contract, starts
+fresh projects with disposable credentials, and removes them on exit.
+P86 checks a 201, both downstream calls and an independent copy. Controls
+exercise a wrong key, trace or body, failed setup, a disconnected consumer
+and a late start. A separate project without either binding must report
+a mandatory return. Repeat the command for a second isolated run.
+
+<a id="future"></a>
+## Review future checks separately
+
+The timeline, capture and command examples below are design contracts.
+Only starting observation and checking eventual receipt are executable.
+The [offline review](../../rabbitmq_contract_test.go) uses recorded
+[examples](../../spec/rabbitmq-review.json) without a broker.
 
 ```sh
 go test -count=1 -run '^TestRabbitMQReview$' .
 ```
 
-The [test](../../rabbitmq_contract_test.go) checks typed comparisons, a
-payment ID shared across messages and counts over recorded timelines.
-It uses no broker. The [Playground contract](https://github.com/stepport/stepport-playground/issues/64)
-defines independent HTTP and messaging evidence.
-
-<a id="registration"></a>
-## Decide what a scenario can do
-
-Register the optional extension once per Go suite. A read-only suite can
-observe events without the ability to send commands. Keep registration
-independent of the application and the future step wording.
-
-| Owner | Decision |
-|---|---|
-| Suite | Own the connection settings, scoped credentials, exchange, binding key, payload format, limits and deadlines. Register case-sensitive names. Grant publishing separately for each named destination, with a fixed route and allowed properties and headers. |
-| Feature | Select a registered observer or destination. Provide expectations, typed bindings, [fixtures or templates](resources.md) and a bounded interval. Reuse saved values in later steps. |
-| Provisioner | Create the isolated virtual host, service queues and routes. Give the observer access only to its own queues and the necessary event bindings. Check application routing independently. |
-
-For example, bind `authorizations` to `payment.events` with key
-`payment.authorized.v1`. Only suites that drive a consumer also register
-`refunds` for `payment.commands` with key `payment.refund.v1`.
-Before opening any connection, reject duplicate definitions, unknown
-names, unauthorized sends, invalid budgets and attempts to supply URLs,
-credentials, queue commands or arbitrary topology in a feature. Check
-dynamic values before dispatch. Only a separately approved test fixture may carry an
-unsupported business schema to exercise rejection. All sends must pass
-registration and size checks.
-
-Set finite budgets for setup, observation, sending and cleanup. For a
-small test, allow 32 deliveries, 64 KiB per body and 1 MiB in total,
-including retained metadata. These are example limits. Count all buffered
-deliveries against the limits, including unrelated traffic. Fail on overflow
-without silently dropping history. Bound decoding and reject invalid JSON.
-
-<a id="observe"></a>
-## Start observation before the action
-
-1. Open a dedicated channel and a server-named exclusive queue in the run's
-   scope. Bind and start its consumer. Wait for registration to succeed
-   before the HTTP action. A successful connection alone is insufficient.
-2. Retain immutable copies with monotonic arrival times from readiness.
-   Isolate state per scenario and observer. Keep background work away
-   from scenario variables. Never consume, purge or acknowledge messages
-   from application queues. Never bind an observer to a command route.
-3. Trigger the action once. Only inspect snapshots inside [waits](assertions.md#wait).
-   Count every delivery in the chosen scope, including repeated IDs and
-   arrivals before the HTTP response. Check content separately so a changed
-   trace cannot hide an extra delivery. A binding can only reveal traffic
-   routed to it. Use independent routing checks for missing routes.
-
-**Eventual receipt** can succeed as soon as one delivery matches. It
-cannot establish a final count. For **exact count or absence**, observe
-the full interval from readiness, including the start and excluding
-the end. The examples use 2000 ms. An earlier caller deadline prevails.
+The proposed 2000 ms window starts at readiness and excludes the endpoint.
 
 | Arrival times in ms | Expectation | Decision |
 |---|---|---|
@@ -79,15 +137,6 @@ the end. The examples use 2000 ms. An earlier caller deadline prevails.
 A shorter deadline, cancellation, lost consumer, reconnect gap or history
 overflow invalidates a pending observation. Never turn a broken observer
 into a successful absence. No claim extends beyond the measured interval.
-
-<a id="select"></a>
-## Verify one delivery and capture a value
-
-Compare the exchange, routing key, AMQP properties, typed application
-headers and JSON body on **the same delivery**. In the normalized examples,
-only `body` represents the JSON payload. The typed header wrappers describe
-AMQP field types. Compare JSON numbers exactly and distinguish missing
-fields, null and strings.
 
 | Example | Required evidence | Failure control |
 |---|---|---|
@@ -133,8 +182,6 @@ failure alongside cleanup errors. Report only safe names, counts, elapsed
 time and failure categories. Omit connection strings, credentials, raw
 headers, payloads and captured values from errors, CLI output and JUnit.
 
-Keep [v0.7.0](release-notes.md) registrations and public Go types, the 99
-built-in steps and the 12 optional [storage forms](persistence.md).
-Keep AMQP clients out of the core, HTTP-only suites and default CLI.
-The proposal changes no catalogue, snippet, configuration, execution
-mode or pinned service revision. The current CLI cannot run these examples.
+The core, default CLI and HTTP-only suites do not import the AMQP client.
+The 99 built-ins and 12 [storage forms](persistence.md) remain available.
+Use a registered Go suite for RabbitMQ. CLI authoring is planned separately.

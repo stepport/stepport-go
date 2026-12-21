@@ -99,6 +99,11 @@ For Redis changes, run `python3 -B scripts/run_redis.py` separately.
 [P31](docs/en/redis.md#run) uses the optional [Redis grammar](spec/redis.json)
 and a disposable primary. Keep fixture writes outside the read-only step.
 
+For [RabbitMQ](docs/en/rabbitmq.md#run) changes, run
+`python3 -B scripts/run_rabbitmq.py` twice. Keep the [event grammar](spec/rabbitmq.json)
+aligned with P86, the independent reference subscriber and routing controls.
+Use the same pinned Playground revision for all acceptance suites.
+
 ## Check a release candidate
 
 1. Review changes to the [public contracts](docs/en/index.md#compatibility).

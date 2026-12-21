@@ -50,9 +50,9 @@ Verifique [relatórios](redis.md#records) pelo nome do registro e confira o
 Siga o [guia de adoção da persistência](persistence-adoption.md) para descobrir
 steps opcionais, diagnosticar duas falhas simuladas e voltar à v0.6.0.
 
-Revise a [proposta de contrato do RabbitMQ](rabbitmq.md#overview) para comparar
-a observação de eventos com o processamento de comandos. Os exemplos
-funcionam offline. Ainda não há steps de RabbitMQ registrados.
+[Observe eventos do RabbitMQ](rabbitmq.md#overview) em uma suíte Go.
+O cenário P86 compara a autorização com a resposta HTTP e confirma que
+um assinante independente recebeu sua própria cópia.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade

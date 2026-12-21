@@ -1,13 +1,11 @@
-# RabbitMQ acceptance scenarios
+# RabbitMQ payment acceptance
 
-This directory is reserved for the [proposed RabbitMQ contract](../../docs/en/rabbitmq.md)
-([Português](../../docs/pt-BR/rabbitmq.md)). It contains no runnable scenarios.
-The [review examples](../../spec/rabbitmq-review.json) are offline test inputs.
+Run `python3 -B scripts/run_rabbitmq.py` from the repository root. See the
+[English](../../docs/en/rabbitmq.md#run) and [Brazilian Portuguese](../../docs/pt-BR/rabbitmq.md#run)
+instructions. [P86](features/payment.feature) uses the [registered steps](../../spec/rabbitmq.json)
+and a separate subscriber. The [review examples](../../spec/rabbitmq-review.json)
+also cover future checks that have no executable grammar yet.
 
-When the first implementation is ready, add the versioned grammar, Go
-registration and passing examples under `features/` together. Follow the
-[design checks](../../docs/en/design.md#optional-grammar)
-([Português](../../docs/pt-BR/design.md#optional-grammar)).
-Use one `@needs-rabbitmq` prerequisite and one globally unique two-digit
-payment ID per scenario. Start at P86. Keep P99 available for empty
-selections. Revisit the ID format before exhausting P86–P98.
+Keep `@needs-rabbitmq` as the only prerequisite and assign each new
+scenario a unique two-digit ID. Use P87–P98 next and preserve P99 for
+empty selections.

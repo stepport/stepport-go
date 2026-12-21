@@ -16,6 +16,7 @@ import (
 	"github.com/stepport/stepport-go/httpmock"
 	"github.com/stepport/stepport-go/internal/cataloguetest"
 	"github.com/stepport/stepport-go/postgresql"
+	"github.com/stepport/stepport-go/rabbitmq"
 	"github.com/stepport/stepport-go/redis"
 )
 
@@ -40,6 +41,10 @@ func TestSelectedProviders(t *testing.T) {
 	})
 	contract := load(t, fixture+".json")
 	probe := sample{"sample", contract.Forms()}
+	events := rabbitmq.New(rabbitmq.Config{
+		URL: "amqp://observer:synthetic@localhost/test", SetupTimeout: time.Second, CleanupTimeout: time.Second,
+		MaxDeliveries: 32, MaxBodyBytes: 64 << 10, MaxTotalBytes: 1 << 20,
+	}, rabbitmq.Binding{Name: "authorizations", Exchange: "payment.events", Key: "payment.authorized.v1"})
 	providers := []struct {
 		ext       stepport.Extension
 		contract  cataloguetest.Contract
@@ -47,10 +52,12 @@ func TestSelectedProviders(t *testing.T) {
 	}{
 		{pg, load(t, "../../../spec/postgresql.json"), loadScenarios(t, "../../postgresql/features")},
 		{cache, load(t, "../../../spec/redis.json"), loadScenarios(t, "../../redis/features")},
+		{events, load(t, "../../../spec/rabbitmq.json"), loadScenarios(t, "../../rabbitmq/features")},
 		{probe, contract, loadScenarios(t, fixture+".feature")},
 	}
 	for _, selected := range [][]stepport.Extension{
 		nil, {pg}, {cache}, {probe}, {cache, pg}, {pg, cache, probe}, {probe, cache, pg},
+		{events}, {events, pg, cache}, {cache, pg, events},
 	} {
 		s := stepport.New()
 		s.Use(httpclient.New(), httpmock.New())

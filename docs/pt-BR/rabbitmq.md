@@ -1,78 +1,135 @@
 <a id="overview"></a>
-# Revise a proposta de contrato do RabbitMQ
+# Observe eventos do RabbitMQ em uma suíte Go
 
-Um segundo evento de pagamento pode passar despercebido depois que o
-primeiro satisfaz a verificação? O broker pode aceitar um comando de estorno
-que a aplicação nunca processa? Cada pergunta exige evidências diferentes.
+Um evento pode chegar antes da resposta HTTP. Registre a
+[extensão opcional de AMQP 0-9-1](../../rabbitmq/rabbitmq.go), inicie o
+observador e acione a aplicação uma vez. Os [dois steps](../../spec/rabbitmq.json)
+verificam o recebimento até o prazo. Uma correspondência não prova a contagem final.
 
-Esta proposta de AMQP 0-9-1 **não acrescenta steps executáveis**. Revise os
-[exemplos portáveis](../../spec/rabbitmq-review.json) com as asserções Go
-atuais. Na raiz do repositório, execute o teste offline.
+<a id="registration"></a>
+## Registre um observador
+
+Importe `github.com/stepport/stepport-go/rabbitmq` na suíte Go.
+Use um vhost isolado e uma conta dedicada ao observador. Mantenha a URL
+no ambiente da suíte. Nunca inclua credenciais ou comandos de fila no Gherkin.
+
+```go
+suite := stepport.New(stepport.WithConfig("stepport.yaml"))
+suite.Use(httpclient.New(), httpmock.New(), rabbitmq.New(rabbitmq.Config{
+    URL: os.Getenv("RABBITMQ_OBSERVER_URL"),
+    SetupTimeout: 5 * time.Second, CleanupTimeout: 3 * time.Second,
+    MaxWait: 10 * time.Second,
+    MaxDeliveries: 32, MaxBodyBytes: 64 << 10, MaxTotalBytes: 1 << 20,
+}, rabbitmq.Binding{
+    Name: "authorizations", Exchange: "payment.events",
+    Key: "payment.authorized.v1", AdditionalKeys: []string{"payment.authorized.v2"},
+}))
+```
+
+O nome diferencia maiúsculas de minúsculas. A validação confere nomes,
+vínculos duplicados, credenciais explícitas, limites e prazos sem abrir
+conexões. Use uma URL `amqp` ou `amqps` sem parâmetros nem fragmento.
+Informe o nome da exchange de eventos. O observador não tem step de
+publicação. Restrinja as permissões no broker às filas nomeadas pelo
+servidor e aos vínculos de eventos autorizados.
+
+<a id="observe"></a>
+## Observe antes de enviar
+
+O [cenário P86 completo](../../acceptance/rabbitmq/features/payment.feature)
+define a correlação e a chave de idempotência e ativa os dois mocks HTTP
+antes destes steps. O observador aguarda a criação do vínculo e o registro
+do consumidor em uma fila exclusiva dedicada. Ele preserva os eventos que
+chegam durante a chamada HTTP.
+
+```gherkin
+Given I start the RabbitMQ observer "authorizations"
+When I send an HTTP request to "create-payment" using "requests/payment.json"
+Then the HTTP response status should be 201
+And I save the HTTP response field "$.id" as "paymentId"
+And the RabbitMQ observer "authorizations" should receive an event matching "rabbitmq/authorized.json" within "2s"
+```
+
+Uma chave principal exata define a rota relevante. Até 15 chaves adicionais
+distintas permitem detectar erros de roteamento. Eventos nessas outras rotas
+não satisfazem a verificação. Se a chave principal usar curingas em uma
+exchange do tipo topic, omita as chaves adicionais e confira a rota real
+na fixture. Não é possível distinguir uma rota sem vínculo de uma publicação
+ausente. Um vínculo de teste pode, por si só, tornar uma publicação roteável.
+Verifique sempre a rota da aplicação com um assinante independente.
+
+O prazo do recebimento inclui a resolução da fixture e a comparação.
+Prevalece um prazo anterior do chamador. A preparação e a limpeza têm prazos
+positivos independentes de até um minuto cada. `MaxWait` limita cada espera
+a no máximo um minuto e tem valor padrão de 30 segundos. Todas as entregas,
+inclusive as de outras rotas, contam para os limites de 1 a 4096 eventos,
+1 byte a 16 MiB por corpo e até 64 MiB no total, incluindo metadados retidos.
+Reserve espaço total para pelo menos um corpo completo e seus metadados.
+Os limites valem após a montagem da mensagem AMQP. O broker descartável
+também limita cada mensagem a 1 MiB.
+
+<a id="select"></a>
+## Compare uma entrega completa
+
+A [fixture de autorização](../../acceptance/fixtures/rabbitmq/authorized.json)
+verifica a exchange, a chave, quatro propriedades AMQP, os headers tipados
+da aplicação e o corpo JSON em conjunto. Ela compara a correlação HTTP
+original e o ID de pagamento retornado usando [templates](resources.md).
+O novo ID da mensagem deve satisfazer `#{uuid}`. A versão do esquema deve
+ser int32. Um header não pode substituir uma propriedade de mesmo nome.
+Expectativas JSON e YAML seguem as [regras de fixtures](assertions.md),
+com números exatos por padrão. Ausência, nulo e texto são distintos.
+Os headers aceitam `longstr`, `bool`, `void` e inteiros com largura
+preservada pelo cliente. Tipos incompatíveis ou JSON malformado na rota
+principal causam falha imediata. Nos demais casos o step aguarda uma
+correspondência completa e distingue ausência, tráfego alheio e divergências,
+sem imprimir o conteúdo das mensagens.
+
+Para estoque, registre `stock` em `warehouse.events` com a chave
+`stock.changed.v1`. Use o objeto `messages.stock` dos
+[exemplos portáveis](../../spec/rabbitmq-review.json) como `stock.json`.
+Implemente a ação do segundo step na sua suíte. Os [testes offline](../../rabbitmq/match_test.go)
+verificam o header de correlação separado e a revisão exata 9007199254740993.
+
+```gherkin
+Given I start the RabbitMQ observer "stock"
+When I receive a warehouse update
+Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "1s"
+```
+
+<a id="run"></a>
+## Execute a integração de pagamentos
+
+Na raiz do repositório, use Go 1.26, Python 3.12 e Docker Compose
+com `--wait`. Apenas o segundo comando precisa de Docker.
+
+```sh
+go test -race ./rabbitmq ./acceptance/rabbitmq
+python3 -B scripts/run_rabbitmq.py
+```
+
+O [script](../../scripts/run_rabbitmq.py) compila o [Playground 619eb5c](https://github.com/stepport/stepport-playground/blob/619eb5ca18b1c529278fac3bc82c65d0527bc475/docs/pt-BR/rabbitmq-run.md)
+na revisão compartilhada. Ele confere o digest da imagem e o contrato,
+inicia projetos novos com credenciais descartáveis e os remove ao sair.
+P86 verifica o 201, as duas chamadas externas e uma cópia independente.
+Os controles exercitam chave, correlação ou corpo incorretos, falha na
+preparação, desconexão do consumidor e início tardio. Outro projeto sem
+nenhum dos vínculos deve registrar a devolução da publicação obrigatória.
+Repita o comando para uma segunda execução isolada.
+
+<a id="future"></a>
+## Revise separadamente as verificações futuras
+
+Os exemplos de janelas de observação, captura e comandos abaixo descrevem
+contratos em discussão. Apenas o início da observação e a verificação do
+recebimento são executáveis. A [revisão offline](../../rabbitmq_contract_test.go)
+usa [exemplos gravados](../../spec/rabbitmq-review.json) sem broker.
 
 ```sh
 go test -count=1 -run '^TestRabbitMQReview$' .
 ```
 
-O [teste](../../rabbitmq_contract_test.go) verifica comparações tipadas, um
-ID de pagamento compartilhado entre mensagens e contagens sobre sequências
-de entregas registradas. Dispensa o broker. O [contrato do Playground](https://github.com/stepport/stepport-playground/issues/64)
-define as evidências independentes de HTTP e mensageria.
-
-<a id="registration"></a>
-## Decida o que um cenário pode fazer
-
-Registre a extensão opcional uma vez por suíte Go. Uma suíte de leitura
-pode observar eventos sem permissão para enviar comandos. Mantenha o
-registro independente da aplicação e da redação dos futuros steps.
-
-| Responsável | Decisão |
-|---|---|
-| Suíte | Define a conexão, as credenciais restritas ao ambiente, a exchange, a chave de vínculo, o formato do corpo, os limites e os prazos. Registra nomes sensíveis a maiúsculas e minúsculas. Autoriza a publicação separadamente por destino, com rota fixa e lista de propriedades e headers permitidos. |
-| Feature | Seleciona um observador ou destino registrado. Fornece expectativas, valores tipados, [fixtures ou templates](resources.md) e um intervalo limitado. Usa um valor salvo em outro step. |
-| Responsável pelo ambiente | Cria o virtual host isolado, as filas do serviço e as rotas. Limita o acesso do observador às próprias filas e aos vínculos necessários para eventos. Verifica o roteamento da aplicação de forma independente. |
-
-Por exemplo, vincule `authorizations` a `payment.events` com a chave
-`payment.authorized.v1`. Só as suítes que exercitam um consumidor também
-registram `refunds` para `payment.commands` com a chave `payment.refund.v1`.
-Antes de abrir qualquer conexão, rejeite definições duplicadas, nomes
-desconhecidos, envios sem permissão, limites inválidos e tentativas de
-fornecer URLs, credenciais, comandos de fila ou topologia arbitrária na
-feature. Valide os valores dinâmicos antes do envio. Só uma fixture de
-teste autorizada separadamente pode usar um esquema de negócio sem
-suporte para exercitar a rejeição. Todo envio deve respeitar as regras
-de registro e tamanho.
-
-Estabeleça prazos finitos para preparação, observação, envio e limpeza.
-Para um teste pequeno, permita 32 entregas, 64 KiB por corpo e 1 MiB no
-total, incluindo os metadados retidos. São limites de exemplo. Considere
-todas as entregas armazenadas, inclusive o tráfego alheio ao caso. Falhe
-se exceder os limites, sem descartar parte do histórico silenciosamente.
-Limite a decodificação e rejeite JSON inválido.
-
-<a id="observe"></a>
-## Inicie a observação antes da ação
-
-1. Abra um canal dedicado e uma fila exclusiva com nome gerado pelo servidor
-   no escopo da execução. Vincule a fila e inicie o consumidor. Aguarde
-   a confirmação do registro antes da ação HTTP. A conexão por si só é
-   insuficiente.
-2. Guarde cópias imutáveis com instantes de chegada medidos por um relógio
-   monotônico desde a confirmação. Isole o estado por cenário e observador.
-   Tarefas em segundo plano não devem acessar as variáveis do cenário.
-   Nunca consuma, expurgue ou confirme mensagens das filas da aplicação.
-   Nunca vincule um observador a uma rota de comandos.
-3. Execute a ação uma vez. Nas [esperas](assertions.md#wait), consulte
-   apenas as cópias. Conte cada entrega do escopo escolhido, inclusive IDs
-   repetidos e chegadas anteriores à resposta HTTP. Confira o conteúdo
-   separadamente para que outra correlação não esconda uma entrega extra.
-   Cada vínculo só revela o tráfego que recebe. Verifique rotas ausentes
-   de forma independente.
-
-A **espera por uma entrega** pode terminar no primeiro resultado que
-satisfaz a expectativa. Ela não comprova a contagem final. Para provar
-**contagem exata ou ausência**, observe todo o intervalo a partir da
-confirmação, incluindo o início e excluindo o fim. Os exemplos usam
-2000 ms. Se o prazo do chamador vencer antes, respeite esse limite.
+A janela proposta de 2000 ms começa na prontidão e exclui o instante final.
 
 | Chegadas em ms | Expectativa | Decisão |
 |---|---|---|
@@ -86,15 +143,6 @@ Prazo mais curto, cancelamento, perda do consumidor, lacuna na reconexão
 ou estouro do histórico invalidam uma observação pendente. Uma falha do
 observador nunca comprova ausência. A conclusão vale apenas para o
 intervalo medido.
-
-<a id="select"></a>
-## Verifique uma entrega e capture um valor
-
-Compare a exchange, a chave de roteamento, as propriedades AMQP, os
-headers tipados da aplicação e o corpo JSON **na mesma entrega**. Nos
-exemplos normalizados, apenas `body` representa o corpo JSON. Os objetos
-dos headers indicam os tipos AMQP. Compare números JSON de forma exata
-e diferencie campos ausentes, valores nulos e strings.
 
 | Exemplo | Evidência necessária | Controle de falha |
 |---|---|---|
@@ -143,9 +191,6 @@ seguros, contagens, tempo decorrido e categorias de falha. Omita strings
 de conexão, credenciais, headers brutos, corpos e valores capturados dos
 erros, da saída da CLI e do JUnit.
 
-Preserve os registros e tipos públicos Go da [v0.7.0](release-notes.md),
-os 99 steps integrados e as 12 [formas de persistência](persistence.md)
-opcionais. Mantenha clientes AMQP fora do Core, das suítes que usam apenas
-HTTP e da CLI padrão. A proposta preserva o catálogo, os snippets, a
-configuração, o modo de execução e a revisão fixada do serviço. A CLI
-atual não executa esses exemplos.
+O núcleo, a CLI padrão e as suítes apenas HTTP não importam o cliente AMQP.
+Continuam disponíveis os 99 steps integrados e as 12 [formas de persistência](persistence.md).
+Use uma suíte Go registrada para RabbitMQ. O suporte de autoria pela CLI está previsto para outra etapa.

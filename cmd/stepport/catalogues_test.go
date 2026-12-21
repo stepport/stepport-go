@@ -51,9 +51,15 @@ func TestCatalogueExamples(t *testing.T) {
 	if err := json.Unmarshal(data, &owners); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(owners, slices.Sorted(maps.Keys(available))) {
-		t.Fatalf("portable owners %v differ from the installed catalogues or are out of order", owners)
+	// RabbitMQ has executable Go steps. Offline CLI authoring follows the
+	// full grammar in #165, without linking the provider into the CLI.
+	installed := slices.Sorted(maps.Keys(available))
+	portable := append(slices.Clone(installed), "rabbitmq")
+	slices.Sort(portable)
+	if !slices.Equal(owners, portable) {
+		t.Fatalf("expected portable catalogues %v, got %v", portable, owners)
 	}
+	owners = installed
 	for _, owner := range owners {
 		contract, err := os.ReadFile("../../spec/" + owner + ".json")
 		if err != nil || string(contract) != available[owner].contract {
