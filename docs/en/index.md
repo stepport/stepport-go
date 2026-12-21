@@ -50,6 +50,10 @@ Check [report snapshots](redis.md#records) by name and review the
 Follow the [storage adoption guide](persistence-adoption.md) to discover
 optional steps, diagnose two simulated failures and return to v0.6.0.
 
+Review the [proposed RabbitMQ contract](rabbitmq.md#overview) to compare
+event observation with command processing. The examples run offline.
+No RabbitMQ steps are registered yet.
+
 <a id="compatibility"></a>
 ## Check compatibility
 

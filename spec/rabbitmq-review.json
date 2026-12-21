@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "status": "proposed",
+  "protocol": "AMQP 0-9-1",
+  "messages": {
+    "authorization": {
+      "exchange": "payment.events",
+      "routingKey": "payment.authorized.v1",
+      "properties": {
+        "messageId": "8affdf47-1b3e-42e8-8cc3-3e10cfe3d2fb",
+        "correlationId": "auth-01",
+        "contentType": "application/json",
+        "type": "payment.authorized.v1"
+      },
+      "headers": {
+        "schemaVersion": { "type": "int32", "value": 1 }
+      },
+      "body": {
+        "paymentId": "a5b9c6f0-1dd6-4eb7-98a2-535d6680301d",
+        "amount": 1250,
+        "currency": "BRL",
+        "status": "AUTHORIZED"
+      }
+    },
+    "refund": {
+      "exchange": "payment.commands",
+      "routingKey": "payment.refund.v1",
+      "properties": {
+        "messageId": "24c1d230-5181-4cca-89b1-612dc26b6e5f",
+        "correlationId": "refund-01",
+        "contentType": "application/json",
+        "type": "payment.refund.v1"
+      },
+      "headers": {
+        "schemaVersion": { "type": "int32", "value": 1 }
+      },
+      "body": {
+        "paymentId": "a5b9c6f0-1dd6-4eb7-98a2-535d6680301d"
+      }
+    },
+    "stock": {
+      "exchange": "warehouse.events",
+      "routingKey": "stock.changed.v1",
+      "properties": {
+        "messageId": "stock-change-7",
+        "correlationId": "batch-42",
+        "contentType": "application/json",
+        "type": "stock.changed.v1"
+      },
+      "headers": {
+        "zone": { "type": "longstr", "value": "north" },
+        "correlationId": { "type": "longstr", "value": "import-8" }
+      },
+      "body": {
+        "sku": "book-1",
+        "delta": -2,
+        "revision": 9007199254740993
+      }
+    }
+  },
+  "comparisons": [
+    {"name": "correct exchange", "message": "authorization", "path": "$.exchange", "expected": "payment.events", "match": true},
+    {"name": "wrong route", "message": "authorization", "path": "$.routingKey", "expected": "payment.refund.v1", "match": false},
+    {"name": "original trace", "message": "authorization", "path": "$.properties.correlationId", "expected": "auth-01", "match": true},
+    {"name": "trace from replay", "message": "authorization", "path": "$.properties.correlationId", "expected": "auth-02", "match": false},
+    {"name": "schema header", "message": "authorization", "path": "$.headers.schemaVersion", "expected": {"type": "int32", "value": 1}, "match": true},
+    {"name": "wrong AMQP type", "message": "authorization", "path": "$.headers.schemaVersion", "expected": {"type": "int64", "value": 1}, "match": false},
+    {"name": "amount in cents", "message": "authorization", "path": "$.body.amount", "expected": 1250, "match": true},
+    {"name": "text amount", "message": "authorization", "path": "$.body.amount", "expected": "1250", "match": false},
+    {"name": "refund command", "message": "refund", "path": "$.body", "expected": {"paymentId": "a5b9c6f0-1dd6-4eb7-98a2-535d6680301d"}, "match": true},
+    {"name": "command on event exchange", "message": "refund", "path": "$.exchange", "expected": "payment.events", "match": false},
+    {"name": "wrong command identifier", "message": "refund", "path": "$.properties.messageId", "expected": "8affdf47-1b3e-42e8-8cc3-3e10cfe3d2fb", "match": false},
+    {"name": "stock property", "message": "stock", "path": "$.properties.correlationId", "expected": "batch-42", "match": true},
+    {"name": "header cannot replace property", "message": "stock", "path": "$.properties.correlationId", "expected": "import-8", "match": false},
+    {"name": "stock header", "message": "stock", "path": "$.headers.correlationId", "expected": {"type": "longstr", "value": "import-8"}, "match": true},
+    {"name": "stock delta", "message": "stock", "path": "$.body.delta", "expected": -2, "match": true},
+    {"name": "rounded revision", "message": "stock", "path": "$.body.revision", "expected": 9007199254740992, "match": false}
+  ],
+  "windowMs": 2000,
+  "windows": [
+    {"name": "arrived before HTTP returned", "arrivalsMs": [0], "observedMs": 2000, "count": 1, "outcome": "match"},
+    {"name": "one missing", "arrivalsMs": [], "observedMs": 2000, "count": 1, "outcome": "missing"},
+    {"name": "absence", "arrivalsMs": [], "observedMs": 2000, "count": 0, "outcome": "match"},
+    {"name": "late duplicate", "arrivalsMs": [40,1999], "observedMs": 2000, "count": 1, "outcome": "excess"},
+    {"name": "outside window", "arrivalsMs": [40,2000], "observedMs": 2001, "count": 1, "outcome": "match"},
+    {"name": "short deadline", "arrivalsMs": [40], "observedMs": 1200, "count": 1, "outcome": "incomplete"},
+    {"name": "lost observer", "arrivalsMs": [], "observedMs": 800, "count": 0, "outcome": "incomplete"},
+    {"name": "buffer overflow", "arrivalsMs": [1,2], "observedMs": 2000, "count": 2, "loss": "overflow", "outcome": "incomplete"}
+  ]
+}
