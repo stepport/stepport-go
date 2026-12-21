@@ -55,7 +55,7 @@ Only execution tests access, actual content, deadlines and side effects.
 Use the Go suite for storage steps. `stepport run` accepts built-in steps only.
 
 The two storage runners require Git, Python 3.12 and Docker Compose v2.
-Each builds [Playground 9d4d583](https://github.com/stepport/stepport-playground/commit/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c)
+Each builds [Playground f4162a6](https://github.com/stepport/stepport-playground/commit/f4162a63dbe4e9d558e0e04ba7620a7f850e1cdd)
 in isolated projects. The [independent checks for #59](https://github.com/stepport/stepport-playground/issues/59)
 merged in [059df07](https://github.com/stepport/stepport-playground/commit/059df078742cc2f49640ec37d2bfdfe51604e161)
 without changing the service or Compose profiles.

@@ -1,0 +1,22 @@
+fixtures: ../fixtures
+httpclient:
+  baseURL: "${env.APP_URL}"
+  timeout: 5s
+  headers:
+    Authorization: "Bearer ${env.PLAYGROUND_TOKEN}"
+    X-Correlation-ID: "${uuid()}"
+  endpoints:
+    create-payment: {method: POST, path: /payments}
+httpmock:
+  providers:
+    customer: {type: wiremock, url: "${env.CUSTOMER_URL}"}
+    bank: {type: wiremock, url: "${env.BANK_URL}"}
+  mocks:
+    get-customer: {file: mocks/get-customer.yaml}
+    authorize-payment:
+      provider: bank
+      request: {method: POST, path: /authorizations}
+      response:
+        status: 200
+        headers: {Content-Type: application/json}
+        bodyFile: responses/authorized.json

@@ -1,0 +1,48 @@
+{
+  "step": {
+    "id": "rabbitmq.observe",
+    "pattern": "I start the RabbitMQ observer {string}",
+    "example": "I start the RabbitMQ observer \"authorizations\""
+  },
+  "additionalSteps": [
+    {
+      "id": "rabbitmq.match",
+      "pattern": "the RabbitMQ observer {string} should receive an event matching {string} within {string}",
+      "example": "the RabbitMQ observer \"authorizations\" should receive an event matching \"rabbitmq/authorized.json\" within \"2s\""
+    }
+  ],
+  "stepCases": [
+    {
+      "text": "I start the RabbitMQ observer \"authorizations\"",
+      "expected": "rabbitmq.observe"
+    },
+    {
+      "text": "I start the RabbitMQ observer authorizations",
+      "expected": "undefined"
+    },
+    {
+      "text": "I start the RabbitMQ observer \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" should receive an event matching \"rabbitmq/authorized.json\" within \"2s\"",
+      "expected": "rabbitmq.match"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" should receive an event matching \"rabbitmq/authorized.json\" within 2s",
+      "expected": "undefined"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" should receive an event matching \"rabbitmq/authorized.json\" within \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" should receive an event matching \"\" within \"2s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the RabbitMQ observer \"\" should receive an event matching \"rabbitmq/authorized.json\" within \"2s\"",
+      "expected": "undefined"
+    }
+  ]
+}

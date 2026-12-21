@@ -62,15 +62,15 @@ Conte o original uma única vez. Use um único array `stepCases` para a extensã
 O [exemplo com três formas](../../internal/cataloguetest/testdata/multiple.json)
 e sua [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercitam uma extensão fictícia, `sample`, em Go e Python. Ficam fora
-das 99 formas integradas e das 12 formas opcionais publicadas.
+das 99 formas integradas e das 14 formas opcionais publicadas.
 
 Para uma nova extensão, inclua o nome na
 [lista ordenada de catálogos opcionais](../../spec/optional-catalogues.json)
 junto com `spec/<owner>.json`, o registro Go e as features que passam na
 mesma alteração. Liste apenas extensões implementadas. Use um nome em
 minúsculas que comece com uma letra e permita depois letras, dígitos,
-sublinhados ou hífens. Mantenha as [definições offline](../../cmd/stepport/catalogues.go)
-da CLI alinhadas com essa lista. Cada definição fornece um contrato, uma
+sublinhados ou hífens. As [definições offline](../../cmd/stepport/catalogues.go)
+da CLI cobrem as duas extensões de persistência. RabbitMQ está disponível em Go. Cada definição fornece um contrato, uma
 família de tarefas, descrições e suas próprias verificações. A CLI só aceita
 formas opcionais com parâmetros no padrão e sem Data Table ou Doc String.
 Adicione suporte no verificador e no editor antes de publicar outros formatos
@@ -105,15 +105,15 @@ detectam conflitos em exemplos concretos sem executar handlers, iniciar o
 Docker ou acessar a rede. Apenas P30 e P31 exigem também a verificação de
 persistência original após a criação e a repetição.
 
-O [diretório do RabbitMQ](../../acceptance/rabbitmq/README.md) está reservado.
-Inicie os futuros cenários em P86 com `@needs-rabbitmq`. Mantenha P99 para
-[seleções vazias](check.md) e reveja o limite de dois dígitos antes de
-esgotar P86–P98. A [proposta](rabbitmq.md) não registra um catálogo.
+O [cenário P86](../../acceptance/rabbitmq/features/payment.feature) usa
+`@needs-rabbitmq` e as [duas formas de observação](rabbitmq.md).
+Reserve P99 para [seleções vazias](check.md) e reveja o limite de dois
+dígitos antes de esgotar P87–P98.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios.py'
-go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis
+go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis ./acceptance/rabbitmq
 ```
 
 <a id="standalone"></a>

@@ -66,6 +66,13 @@ Use [guided VS Code snippets](docs/en/snippets.md) to start a scenario.
 request. Add [`--details`](docs/en/run.md#details) to the first `run`
 to get a JSON diagnostic without repeating a payment.
 
+## Observe RabbitMQ events in Go
+
+On this branch, [start an observer before the HTTP request](docs/en/rabbitmq.md)
+and check the route, typed headers, properties and JSON body of one delivery.
+The [payment example](acceptance/rabbitmq/features/payment.feature) needs
+an explicitly registered Go extension. The default CLI stays HTTP-only at runtime.
+
 ## Check Redis and PostgreSQL
 
 With the v0.7.0 CLI, explore all 12 storage forms offline. Two cover
