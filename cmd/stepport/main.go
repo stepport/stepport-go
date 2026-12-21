@@ -208,7 +208,8 @@ type validationOptions struct {
 
 func prepareWithOptions(config, tags string, paths []string, opts validationOptions) (*selection, error) {
 	suite := builtinSuite(stepport.WithConfig(config))
-	if _, err := opts.catalogues.install(suite); err != nil {
+	available := optionalCatalogues()
+	if _, err := opts.catalogues.install(suite, available); err != nil {
 		return nil, errors.New("cannot load optional step catalogues")
 	}
 	if err := suite.Validate(); err != nil {
@@ -224,7 +225,7 @@ func prepareWithOptions(config, tags string, paths []string, opts validationOpti
 	var checker *strictChecker
 	if opts.strict || len(opts.catalogues) != 0 {
 		var err error
-		checker, err = newStrictChecker(config, suite)
+		checker, err = newStrictChecker(config, suite, available)
 		if err != nil {
 			return nil, err
 		}
@@ -292,7 +293,7 @@ func prepareWithOptions(config, tags string, paths []string, opts validationOpti
 					}
 					return nil, fmt.Errorf("%s:%d: %w", feature.Uri, line, err)
 				}
-				if checker != nil && (opts.strict || isStorageStep(id)) {
+				if checker != nil && (opts.strict || checker.optional[id] != nil) {
 					issue := checker.check(id, step)
 					if issue.message != "" {
 						if !issue.deferred {

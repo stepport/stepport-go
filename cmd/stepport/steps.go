@@ -28,7 +28,7 @@ func loadGuide(owners ...string) (stepGuide, error) {
 		return stepGuide{}, err
 	}
 	suite := builtinSuite()
-	extra, err := catalogues(owners).install(suite)
+	extra, err := catalogues(owners).install(suite, optionalCatalogues())
 	if err != nil {
 		return stepGuide{}, err
 	}

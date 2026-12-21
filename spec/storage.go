@@ -11,8 +11,8 @@ var redisContract string
 //go:embed postgresql.json
 var postgresContract string
 
-// StorageCatalogue returns the portable JSON contract for an optional
-// extension, or the empty string for an unknown name.
+// StorageCatalogue returns the portable JSON contract for "redis" or
+// "postgresql". Other names, including non-storage extensions, return "".
 func StorageCatalogue(name string) string {
 	switch name {
 	case "redis":

@@ -61,10 +61,21 @@ Mantenha o objeto `step` original e acrescente novas formas ao array opcional
 Conte o original uma única vez. Use um único array `stepCases` para a extensão.
 O [exemplo com três formas](../../internal/cataloguetest/testdata/multiple.json)
 e sua [feature](../../internal/cataloguetest/testdata/multiple.feature)
-servem apenas aos testes. Mantenha as 99 formas integradas independentes dos leitores.
-Ao acrescentar uma forma de persistência, atualize a descrição da tarefa na CLI,
-os formatos de argumento aceitos e as [verificações offline](check.md#storage).
-A CLI incorpora os contratos portáteis e não executa steps de persistência.
+exercitam uma extensão fictícia, `sample`, em Go e Python. Ficam fora
+das 99 formas integradas e das 12 formas opcionais publicadas.
+
+Para uma nova extensão, inclua o nome na
+[lista ordenada de catálogos opcionais](../../spec/optional-catalogues.json)
+junto com `spec/<owner>.json`, o registro Go e as features que passam na
+mesma alteração. Liste apenas extensões implementadas. Use um nome em
+minúsculas que comece com uma letra e permita depois letras, dígitos,
+sublinhados ou hífens. Mantenha as [definições offline](../../cmd/stepport/catalogues.go)
+da CLI alinhadas com essa lista. Cada definição fornece um contrato, uma
+família de tarefas, descrições e suas próprias verificações. A CLI só aceita
+formas opcionais com parâmetros no padrão e sem Data Table ou Doc String.
+Adicione suporte no verificador e no editor antes de publicar outros formatos
+de argumento. A execução exige o registro na suíte Go. `spec.StorageCatalogue`
+continua específico para Redis e PostgreSQL.
 
 1. Dê a cada forma um `id` único com o prefixo da extensão, um `pattern`
    único e um `example` concreto sem a palavra-chave do Gherkin. Registre
@@ -76,9 +87,10 @@ A CLI incorpora os contratos portáteis e não executa steps de persistência.
    linha de dados. Use strings e a mesma largura em todas as linhas.
    Para `argument: doc`, forneça `exampleDoc` com `mediaType` (vazio para
    uma Doc String sem tipo) e `content`.
-3. Inclua o exemplo completo em um cenário de pagamento bem-sucedido no
-   diretório `features` do provedor com a tag `@needs-redis` ou
-   `@needs-postgresql` correspondente. O texto compilado deve coincidir
+3. Inclua o exemplo completo em um cenário de pagamento bem-sucedido em
+   `acceptance/<owner>/features/`. Atribua a cada cenário exatamente uma
+   tag `@needs-<owner>` e uma tag `@Pnn` de dois dígitos exclusiva em todo
+   o conjunto. O texto compilado deve coincidir
    junto com todas as células ou com a Doc String completa e o tipo de mídia.
    A tag `@expected-failure` exclui o exemplo mesmo quando herdada.
    Inclua os novos cenários executáveis no respectivo executor de aceitação
@@ -86,15 +98,22 @@ A CLI incorpora os contratos portáteis e não executa steps de persistência.
 
 Na raiz do repositório, com as [dependências dos cenários](index.md#checks)
 instaladas, verifique HTTP isoladamente, cada catálogo opcional com HTTP e
-as duas extensões juntas. As verificações usam apenas arquivos e registros
-locais. Com as dependências disponíveis, dispensam Docker, credenciais de
-leitura e acesso à rede. Detectam conflitos em exemplos concretos sem
-executar os handlers nem ativar os dois bancos no serviço.
+todas as extensões juntas. Confira os nomes das extensões em ordem alfabética
+e as formas na ordem do contrato. As duas linguagens exercitam `sample`
+isoladamente e com os catálogos reais de persistência. Essas verificações
+detectam conflitos em exemplos concretos sem executar handlers, iniciar o
+Docker ou acessar a rede. Apenas P30 e P31 exigem também a verificação de
+persistência original após a criação e a repetição.
+
+O [diretório do RabbitMQ](../../acceptance/rabbitmq/README.md) está reservado.
+Inicie os futuros cenários em P86 com `@needs-rabbitmq`. Mantenha P99 para
+[seleções vazias](check.md) e reveja o limite de dois dígitos antes de
+esgotar P86–P98. A [proposta](rabbitmq.md) não registra um catálogo.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios.py'
-go test -count=1 . ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis
+go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis
 ```
 
 <a id="standalone"></a>

@@ -1,5 +1,5 @@
 // Package cataloguetest describes the optional grammar used by offline tooling and tests.
-// It has no dependency on StepPort or a storage driver.
+// It has no dependency on StepPort or a provider driver.
 package cataloguetest
 
 import (
@@ -11,7 +11,7 @@ import (
 	"github.com/stepport/stepport-go/internal/pattern"
 )
 
-// Contract is embedded in each provider's existing read vectors.
+// Contract is the grammar section of an optional owner's portable examples.
 type Contract struct {
 	Step            Form
 	AdditionalSteps []Form

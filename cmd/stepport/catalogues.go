@@ -18,8 +18,12 @@ import (
 type catalogues []string
 
 func (c *catalogues) add(raw string) error {
+	return c.addFrom(raw, optionalCatalogues())
+}
+
+func (c *catalogues) addFrom(raw string, available map[string]catalogueDefinition) error {
 	for owner := range strings.SplitSeq(raw, ",") {
-		if spec.StorageCatalogue(owner) == "" || slices.Contains(*c, owner) {
+		if _, ok := available[owner]; !ok || slices.Contains(*c, owner) {
 			return errors.New("expected distinct optional catalogues")
 		}
 		*c = append(*c, owner)
@@ -50,16 +54,25 @@ func authoringArgs(args []string) ([]string, catalogues, error) {
 	return rest, selected, nil
 }
 
-// Only editorial metadata lives here. IDs, patterns, examples, argument
-// shapes and matching cases come from the same contracts as the readers.
-type storageGuide struct {
-	family  stepFamily
-	purpose map[string]string
+// An offline check sees only validated pattern slots, never a live handler.
+type optionalCheck func(*strictChecker, string, []string) strictIssue
+
+// The contract supplies the grammar. The CLI supplies editorial metadata
+// and the static checks specific to each owner.
+type catalogueDefinition struct {
+	contract           string
+	family             stepFamily
+	purpose            map[string]string
+	check              optionalCheck
+	usesFixtureOptions bool
 }
 
-func storageGuides() map[string]storageGuide {
-	return map[string]storageGuide{
+func optionalCatalogues() map[string]catalogueDefinition {
+	return map[string]catalogueDefinition{
 		"redis": {
+			contract:           spec.StorageCatalogue("redis"),
+			check:              (*strictChecker).storage,
+			usesFixtureOptions: true,
 			family: stepFamily{
 				ID: "cache", Level: "optional", Keywords: "redis key cache expiry ttl report replay",
 				Scope:   "Redis checks run in a registered Go suite. Use redis.New for replay or redis.NewRecords for named records. The CLI only checks offline.",
@@ -77,6 +90,8 @@ func storageGuides() map[string]storageGuide {
 			},
 		},
 		"postgresql": {
+			contract: spec.StorageCatalogue("postgresql"),
+			check:    (*strictChecker).storage,
 			family: stepFamily{
 				ID: "query", Level: "optional", Keywords: "postgresql sql database rows select history",
 				Scope:   "PostgreSQL checks run in a registered Go suite. Use postgresql.New for one row or postgresql.NewResults for complete results. The CLI only checks offline.",
@@ -105,47 +120,43 @@ func (c offlineCatalogue) Name() string { return c.owner }
 func (c offlineCatalogue) Register(r *stepport.Registry) error {
 	for _, form := range c.forms {
 		r.Step(form, func(context.Context, stepport.Arguments) error {
-			return errors.New("offline catalogue requires a registered Go reader to execute")
+			return errors.New("offline catalogue requires a registered Go extension to execute")
 		})
 	}
 	return nil
 }
 
-func readCatalogue(owner, data string, guide storageGuide) (offlineCatalogue, stepFamily, error) {
+func (def catalogueDefinition) read(owner string) (offlineCatalogue, stepFamily, error) {
 	var contract cataloguetest.Contract
-	if err := json.Unmarshal([]byte(data), &contract); err != nil {
+	if err := json.Unmarshal([]byte(def.contract), &contract); err != nil {
 		return offlineCatalogue{}, stepFamily{}, err
 	}
 	if err := contract.Validate(owner); err != nil {
 		return offlineCatalogue{}, stepFamily{}, err
 	}
 	meta := offlineCatalogue{owner: owner}
-	family := guide.family
+	family := def.family
 	for _, f := range contract.Forms() {
-		// All current storage forms take only pattern slots. Fail closed
+		// All installed optional forms take only pattern slots. Fail closed
 		// until the checker and editor support a new argument shape.
-		if f.Argument != "" || guide.purpose[f.ID] == "" {
+		if f.Argument != "" || def.purpose[f.ID] == "" {
 			return offlineCatalogue{}, stepFamily{}, fmt.Errorf("unsupported form %s", f.ID)
 		}
 		family.Steps = append(family.Steps, f.ID)
 		meta.forms = append(meta.forms, stepport.Step{
-			ID: f.ID, Pattern: f.Pattern, Example: f.Example, Usage: guide.purpose[f.ID],
+			ID: f.ID, Pattern: f.Pattern, Example: f.Example, Usage: def.purpose[f.ID],
 		})
 	}
-	if len(family.Steps) != len(guide.purpose) {
-		return offlineCatalogue{}, stepFamily{}, errors.New("incomplete storage catalogue")
+	if def.check == nil || family.ID == "" || len(family.Steps) != len(def.purpose) {
+		return offlineCatalogue{}, stepFamily{}, errors.New("incomplete optional catalogue")
 	}
 	return meta, family, nil
 }
 
-func (c catalogues) install(suite *stepport.Suite) ([]stepFamily, error) {
-	if len(c) == 0 {
-		return nil, nil
-	}
-	guides := storageGuides()
+func (c catalogues) install(suite *stepport.Suite, available map[string]catalogueDefinition) ([]stepFamily, error) {
 	var families []stepFamily
 	for _, owner := range c {
-		ext, family, err := readCatalogue(owner, spec.StorageCatalogue(owner), guides[owner])
+		ext, family, err := available[owner].read(owner)
 		if err != nil {
 			return nil, err
 		}
@@ -153,8 +164,4 @@ func (c catalogues) install(suite *stepport.Suite) ([]stepFamily, error) {
 		families = append(families, family)
 	}
 	return families, nil
-}
-
-func isStorageStep(id string) bool {
-	return strings.HasPrefix(id, "redis.") || strings.HasPrefix(id, "postgresql.")
 }

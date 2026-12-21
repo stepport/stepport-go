@@ -41,6 +41,15 @@ func possibleResultPath(path string) bool {
 	return err == nil && index >= -maxResultRows && index < maxResultRows
 }
 
+func (c *strictChecker) storage(id string, values []string) strictIssue {
+	issue := checkStorage(id, values, c.root, c.assertions.Fixtures)
+	if issue.deferred && strings.HasSuffix(id, ".capture") {
+		// A later HTTP template can refer to this key. Its value remains unknown.
+		c.keys[values[len(values)-1]] = true
+	}
+	return issue
+}
+
 // The selected portable grammar has already verified the argument count.
 func checkStorage(id string, v []string, fixtures string, options map[string]stepport.MatchOptions) strictIssue {
 	if !storageName.MatchString(v[0]) {
