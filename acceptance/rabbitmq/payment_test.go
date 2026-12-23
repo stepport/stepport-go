@@ -151,6 +151,9 @@ func run(t *testing.T, name string) {
 	}}
 	code := runner.Run()
 	expectedActions := 1
+	if name == "P86" {
+		expectedActions = 2 // creation and lookup by the captured event field
+	}
 	if name == "notReady" {
 		expectedActions = 0
 	}

@@ -22,3 +22,8 @@ Feature: Verify payment events independently of the HTTP response
     And the HTTP mock "authorize-payment" should have been called once
     And the RabbitMQ observer "authorizations" should receive an event matching "rabbitmq/authorized.json" within "2s"
     And the RabbitMQ observer "authorizations" delivery count over "2s" should equal 1
+    And I save the RabbitMQ observer "authorizations" field "$.body.paymentId" as "eventPaymentId"
+    When I send an HTTP request to "get-event-payment"
+    Then the HTTP response status should be 200
+    And the HTTP response field "$.id" should equal "${paymentId}"
+    And the HTTP response body should match "responses/payment-created.json"

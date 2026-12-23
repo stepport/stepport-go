@@ -20,6 +20,7 @@ func registerCount(r *stepport.Registry, cfg Config, bindings map[string]Binding
 		if o == nil {
 			return errors.New("RabbitMQ observer is not running")
 		}
+		o.clearSelection()
 		duration, err := time.ParseDuration(args.Values[1])
 		if err != nil || duration <= 0 || duration > cfg.MaxWait || args.Table != nil || args.DocString != nil {
 			return errors.New("expected a valid bounded RabbitMQ window and count")
@@ -38,6 +39,7 @@ func countDeliveries(ctx context.Context, o *observation, b Binding, duration ti
 	end := o.ready.Add(duration)
 	timer := time.NewTimer(time.Until(end))
 	defer timer.Stop()
+	var selected selection
 	seen, count := 0, 0
 	failure := func(reason string) error {
 		return fmt.Errorf("RabbitMQ observer %s primary route: %s (expected %d, observed %d, elapsed %s, window %s)",
@@ -51,16 +53,17 @@ func countDeliveries(ctx context.Context, o *observation, b Binding, duration ti
 		if err != nil {
 			return fmt.Errorf("%w: %w", failure("incomplete observation"), err)
 		}
-		for _, d := range history[seen:] {
+		for ; seen < len(history); seen++ {
+			d := &history[seen]
 			if !d.at.Before(end) || d.exchange != b.Exchange || !primaryRoute(b.Key, d.routingKey) {
 				continue
 			}
 			count++
+			selected.include(d)
 			if count > want {
 				return failure("excess deliveries")
 			}
 		}
-		seen = len(history)
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("%w: %w", failure("incomplete observation"), err)
 		}
@@ -70,6 +73,9 @@ func countDeliveries(ctx context.Context, o *observation, b Binding, duration ti
 		if complete {
 			if count < want {
 				return failure("missing deliveries")
+			}
+			if _, err := o.freeze(ctx, selected, nil); err != nil {
+				return fmt.Errorf("%w: %w", failure("incomplete observation"), err)
 			}
 			return nil
 		}

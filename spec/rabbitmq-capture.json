@@ -1,0 +1,31 @@
+{
+  "event": {
+    "exchange": "warehouse.events",
+    "routingKey": "stock.changed.v1",
+    "properties": {
+      "messageId": "stock-change-7",
+      "correlationId": "batch-42",
+      "contentType": "application/json",
+      "type": "stock.changed.v1"
+    },
+    "headers": {
+      "correlationId": {"type": "longstr", "value": "import-8"},
+      "zone": {"type": "longstr", "value": "north"},
+      "rank": {"type": "int32", "value": 1},
+      "active": {"type": "bool", "value": false}
+    },
+    "body": {"sku": "book-1", "delta": -2, "revision": 9007199254740993.0, "warehouse": null}
+  },
+  "captures": [
+    {"path": "$.properties.correlationId", "expected": "batch-42"},
+    {"path": "$.headers.correlationId.value", "expected": "import-8"},
+    {"path": "$.headers.rank.value", "expected": 1},
+    {"path": "$.headers.active.value", "expected": false},
+    {"path": "$.body.revision", "expected": 9007199254740993.0},
+    {"path": "$.body.sku", "expected": "book-1"},
+    {"path": "$.body.warehouse", "reject": true},
+    {"path": "$.body.missing", "reject": true},
+    {"path": "$.properties.*", "reject": true},
+    {"path": "$..revision", "reject": true}
+  ]
+}

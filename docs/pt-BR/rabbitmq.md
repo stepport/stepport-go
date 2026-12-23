@@ -141,6 +141,41 @@ ou estouro do histórico invalidam uma observação pendente. Uma falha do
 observador nunca comprova ausência. A conclusão vale apenas para o
 intervalo medido.
 
+<a id="capture"></a>
+## Salve um campo do evento verificado
+
+Após conferir a fixture e contar uma entrega, P86 usa o ID do pagamento
+contido no evento no [endpoint GET](../../acceptance/rabbitmq/stepport.yaml).
+A consulta confere o ID da resposta HTTP original. O ID da mensagem AMQP
+identifica o evento e tem outra finalidade.
+
+```gherkin
+And I save the RabbitMQ observer "authorizations" field "$.body.paymentId" as "eventPaymentId"
+When I send an HTTP request to "get-event-payment"
+Then the HTTP response status should be 200
+And the HTTP response field "$.id" should equal "${paymentId}"
+And the HTTP response body should match "responses/payment-created.json"
+```
+
+Cada observador mantém sua própria seleção em cada cenário. O step de
+recebimento seleciona a única entrega do histórico que satisfaz a fixture
+no momento do sucesso. Duas correspondências comprovam o recebimento, mas
+deixam a seleção ambígua. Uma contagem bem-sucedida de uma entrega seleciona
+a única cópia da rota principal na janela. A contagem por si só não verifica
+campos. Contagens de zero ou maiores que um não permitem captura. Iniciar
+qualquer uma dessas verificações limpa a seleção anterior daquele observador,
+mesmo se a nova verificação falhar. A perda de evidência e o fim do cenário
+também a apagam. Chegadas posteriores não substituem a entrega selecionada.
+
+A captura lê apenas essa cópia imutável. Não há espera, pedido de nova
+entrega ao broker ou confirmação de recebimento. Use [JSONPath](assertions.md#selectors)
+no mesmo envelope da fixture. Por exemplo, `$.properties.correlationId`
+seleciona uma string e `$.headers.schemaVersion.value` seleciona um número.
+Um placeholder que ocupa todo o valor preserva o tipo, inclusive booleanos
+e números exatos. O sucesso substitui a variável de cenário. Valores ausentes,
+nulos, múltiplos ou sem suporte mantêm a variável intacta. Veja os
+[casos portáveis](../../spec/rabbitmq-capture.json).
+
 <a id="run"></a>
 ## Execute a integração de pagamentos
 
@@ -177,20 +212,6 @@ go test -count=1 -run '^TestRabbitMQReview$' .
 | `authorization` | Compare `properties.correlationId` com a correlação HTTP original `auth-01`, o header `schemaVersion` com o inteiro 1 do tipo int32 e o corpo com o ID do pagamento retornado, 1250 centavos de BRL e `AUTHORIZED`. | A correlação da repetição, um header int64 ou o valor em texto causam falha. |
 | `refund` | Use o `paymentId` verificado no corpo do comando com um novo ID de mensagem e uma correlação própria. | Reutilizar o ID do evento ou enviar à exchange de eventos causa falha. |
 | `stock` | Em `warehouse.events`, a propriedade `correlationId` vale `batch-42`. O header de mesmo nome contém `import-8`. | Usar o header no lugar da propriedade ou arredondar a revisão 9007199254740993 causa falha. |
-
-A captura exige exatamente uma entrega verificada e um valor selecionado.
-Se várias entregas já satisfizerem a verificação quando ela passar, o
-recebimento fica comprovado, mas nenhuma entrega é selecionada. Chegadas
-posteriores não substituem uma seleção já feita. Use uma contagem durante
-todo o intervalo para detectar essas duplicatas.
-Resolva uma propriedade, um header tipado ou um [caminho JSON](assertions.md)
-a partir da cópia imutável, sem nova leitura. Por exemplo, use
-`$.body.paymentId` em `GET /payments/{id}` e compare com o resultado HTTP
-original. Rejeite valores ambíguos, ausentes, nulos ou sem suporte sem
-alterar uma variável existente. Limpe a seleção antes de cada nova
-verificação naquele observador, em caso de perda de evidência e ao final
-do cenário. Uma falha não permite reutilizar o resultado anterior.
-As variáveis já salvas continuam válidas durante o cenário.
 
 <a id="send"></a>
 ## Separe publicação de processamento

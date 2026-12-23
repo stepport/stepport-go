@@ -38,6 +38,7 @@ func receive(ctx context.Context, o *observation, b Binding, name string, durati
 // Run the predicate on the scenario goroutine, once per candidate. A change
 // notification and its snapshot are acquired together, even for early events.
 func await(ctx context.Context, o *observation, b Binding, match predicate) error {
+	var selected selection
 	seen := 0
 	reason := "no deliveries"
 	deadline, _ := ctx.Deadline()
@@ -72,17 +73,16 @@ func await(ctx context.Context, o *observation, b Binding, match predicate) erro
 				reason = "no matching event on the observed route"
 				continue
 			}
-			// Loss of evidence or expiration while comparing invalidates the match.
-			if _, _, err := o.snapshot(); err != nil {
+			selected.include(&deliveries[seen])
+			if selected.ambiguous {
+				break
+			}
+		}
+		if selected.only != nil || selected.ambiguous {
+			if done, err := o.freeze(ctx, selected, changed); done || err != nil {
 				return err
 			}
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			if !time.Now().Before(deadline) {
-				return context.DeadlineExceeded
-			}
-			return nil
+			continue
 		}
 		select {
 		case <-changed:

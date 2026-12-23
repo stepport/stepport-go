@@ -133,6 +133,40 @@ A shorter deadline, cancellation, lost consumer, reconnect gap or history
 overflow invalidates a pending observation. Never turn a broken observer
 into a successful absence. No claim extends beyond the measured interval.
 
+<a id="capture"></a>
+## Save one verified event field
+
+After checking the fixture and counting one delivery, P86 uses the event's
+payment ID in [the GET endpoint](../../acceptance/rabbitmq/stepport.yaml).
+The lookup checks the ID from the original HTTP response. The AMQP message
+ID identifies the event and has a different purpose.
+
+```gherkin
+And I save the RabbitMQ observer "authorizations" field "$.body.paymentId" as "eventPaymentId"
+When I send an HTTP request to "get-event-payment"
+Then the HTTP response status should be 200
+And the HTTP response field "$.id" should equal "${paymentId}"
+And the HTTP response body should match "responses/payment-created.json"
+```
+
+Each observer has its own selection in each scenario. A successful receipt
+selects the sole matching delivery in history when the check succeeds. Two
+matches establish receipt but leave the selection ambiguous. A successful
+count selects the sole primary-route delivery in its window if the count is
+one. Counting alone checks no fields. Zero and higher counts cannot supply
+a capture. Starting either check clears that observer's previous selection,
+even if the new check fails. Losing evidence or ending the scenario clears it
+too. Later arrivals cannot replace a frozen delivery.
+
+Capture reads only that immutable copy. It never waits, asks the broker for
+another delivery or acknowledges anything. Use [JSONPath](assertions.md#selectors)
+on the same envelope as the fixture. For example, `$.properties.correlationId`
+selects a string and `$.headers.schemaVersion.value` selects a number.
+A whole placeholder preserves the value's type, including booleans and exact
+numbers. A successful save replaces the scenario variable. Missing, null,
+multiple or unsupported values leave it untouched. See the
+[portable cases](../../spec/rabbitmq-capture.json).
+
 <a id="run"></a>
 ## Run the payment integration
 
@@ -168,18 +202,6 @@ go test -count=1 -run '^TestRabbitMQReview$' .
 | `authorization` | Match `properties.correlationId` to the original HTTP trace `auth-01`, header `schemaVersion` to int32 1, and the body to the returned payment ID, 1250 BRL cents and `AUTHORIZED`. | A replay trace, int64 header or string amount fails. |
 | `refund` | Use the verified `paymentId` in the command body with a fresh message ID and its own trace. | Reusing the event ID or sending to the event exchange fails. |
 | `stock` | On `warehouse.events`, the property `correlationId` is `batch-42`. The header with the same name contains `import-8`. | Substituting the header or rounding revision 9007199254740993 fails. |
-
-Require exactly one verified delivery and one selected value for capture.
-If several deliveries already match when the check succeeds, receipt
-is established but nothing is selected. Later arrivals cannot replace a
-frozen selection. Use a full-window count to detect those duplicates.
-Resolve a property, typed header or [JSON path](assertions.md) from the
-frozen copy, without another read. For example, use `$.body.paymentId`
-in `GET /payments/{id}` and compare it with the original HTTP result.
-Reject ambiguous, missing, null or unsupported values without changing an
-existing variable. Clear the selection before each new check on that
-observer, on evidence loss and at scenario end. A failed check cannot
-reuse a previous match. Saved variables retain their scenario lifetime.
 
 <a id="send"></a>
 ## Separate publishing from processing

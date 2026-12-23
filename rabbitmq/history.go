@@ -26,6 +26,7 @@ type observation struct {
 	maxDeliveries, maxBody, remaining int
 	mu                                sync.Mutex
 	history                           []delivery
+	selected                          selection
 	changed                           chan struct{}
 	terminal                          error
 
@@ -62,6 +63,7 @@ func (o *observation) failLocked(err error) error {
 	if o.terminal == nil {
 		o.terminal = err
 		o.history = nil
+		o.selected = selection{}
 		close(o.changed)
 	}
 	return o.terminal

@@ -14,6 +14,11 @@
       "id": "rabbitmq.count",
       "pattern": "the RabbitMQ observer {string} delivery count over {string} should equal {int}",
       "example": "the RabbitMQ observer \"authorizations\" delivery count over \"2s\" should equal 1"
+    },
+    {
+      "id": "rabbitmq.capture",
+      "pattern": "I save the RabbitMQ observer {string} field {string} as {string}",
+      "example": "I save the RabbitMQ observer \"authorizations\" field \"$.body.paymentId\" as \"eventPaymentId\""
     }
   ],
   "stepCases": [
@@ -79,6 +84,26 @@
     },
     {
       "text": "the RabbitMQ observer \"\" delivery count over \"2s\" should equal 1",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"authorizations\" field \"$.body.paymentId\" as \"eventPaymentId\"",
+      "expected": "rabbitmq.capture"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"\" field \"$.body.paymentId\" as \"eventPaymentId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"authorizations\" field \"\" as \"eventPaymentId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"authorizations\" field \"$.body.paymentId\" as \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"authorizations\" field $.body.paymentId as \"eventPaymentId\"",
       "expected": "undefined"
     }
   ]

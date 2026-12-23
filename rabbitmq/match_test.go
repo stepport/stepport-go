@@ -47,19 +47,20 @@ func TestRegistration(t *testing.T) {
 
 func changed() delivery {
 	return delivery{exchange: stock.Exchange, routingKey: stock.Key, messageID: "stock-change-7", correlationID: "batch-42",
-		contentType: "application/json", typ: stock.Key, headers: map[string]any{"correlationId": "import-8", "zone": "north", "rank": int32(1)},
+		contentType: "application/json", typ: stock.Key, headers: map[string]any{"correlationId": "import-8", "zone": "north", "rank": int32(1), "active": false},
 		body: []byte(`{"sku":"book-1","delta":-2,"revision":9007199254740993,"warehouse":null}`)}
 }
 
 const expectedStock = `{
  "exchange":"warehouse.events","routingKey":"stock.changed.v1",
  "properties":{"messageId":"stock-change-7","correlationId":"${batch}","contentType":"application/json","type":"stock.changed.v1"},
- "headers":{"correlationId":{"type":"longstr","value":"import-8"},"zone":{"type":"longstr","value":"north"},"rank":{"type":"int32","value":1}},
+ "headers":{"correlationId":{"type":"longstr","value":"import-8"},"zone":{"type":"longstr","value":"north"},"rank":{"type":"int32","value":1},"active":{"type":"bool","value":false}},
  "body":{"sku":"book-1","delta":-2,"revision":9007199254740993,"warehouse":null}
 }`
 
 const begin = `Given I start the RabbitMQ observer "stock"`
-const checkStock = `Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "100ms"`
+const stockReceipt = `Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within `
+const checkStock = stockReceipt + `"100ms"`
 
 func TestObservedEvent(t *testing.T) {
 	wrongProperty := changed()
@@ -126,6 +127,11 @@ func TestObserverUsage(t *testing.T) {
 
 func exercise(t *testing.T, steps, want string, events ...delivery) {
 	t.Helper()
+	probeSteps(t, steps, want, nil, events...)
+}
+
+func probeSteps(t *testing.T, steps, want string, after func(context.Context, *godog.Step, error), events ...delivery) *stepport.Scenario {
+	t.Helper()
 	dir := t.TempDir()
 	t.Chdir(dir)
 	for file, data := range map[string]string{"suite.yaml": "fixtures: .\n", "stock.json": expectedStock} {
@@ -133,14 +139,20 @@ func exercise(t *testing.T, steps, want string, events ...delivery) {
 			t.Fatal(err)
 		}
 	}
-	e := New(transportConfig(), stock).(extension)
-	var opened *observation
-	e.open = func(_ context.Context, c Config, _ Binding) (*observation, error) {
-		if opened != nil {
+	other := stock
+	other.Name = "other"
+	e := New(transportConfig(), stock, other).(extension)
+	active := observers{}
+	e.open = func(_ context.Context, c Config, b Binding) (*observation, error) {
+		if active[b.Name] != nil {
 			t.Fatal("opened twice")
 		}
-		opened = newObservation(c)
+		opened := newObservation(c)
+		active[b.Name] = opened
 		for _, d := range events {
+			if b.Name == "other" {
+				d.messageID = "other-id"
+			}
 			if err := opened.add(d); err != nil {
 				break
 			}
@@ -153,14 +165,21 @@ func exercise(t *testing.T, steps, want string, events ...delivery) {
 		t.Fatal(err)
 	}
 	var failure error
+	var state *stepport.Scenario
 	opts := &godog.Options{Strict: true, Output: io.Discard, Format: "progress", Concurrency: 1,
 		FeatureContents: []godog.Feature{{Name: "inventory.feature", Contents: []byte("Feature: Stock\n Scenario: Test\n" + steps)}}}
 	runner := godog.TestSuite{Name: "stock", Options: opts, ScenarioInitializer: func(sc *godog.ScenarioContext) {
 		s.Register(sc)
 		sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
-			state, _ := stepport.FromContext(ctx)
+			state, _ = stepport.FromContext(ctx)
 			return ctx, state.Set("batch", "batch-42")
 		})
+		if after != nil {
+			sc.StepContext().After(func(ctx context.Context, step *godog.Step, _ godog.StepResultStatus, err error) (context.Context, error) {
+				after(ctx, step, err)
+				return ctx, nil
+			})
+		}
 		sc.After(func(ctx context.Context, _ *godog.Scenario, err error) (context.Context, error) {
 			failure = err
 			return ctx, nil
@@ -168,17 +187,18 @@ func exercise(t *testing.T, steps, want string, events ...delivery) {
 	}}
 	status := runner.Run()
 	if want == "" {
-		if status != 0 || failure != nil || opened == nil {
+		if status != 0 || failure != nil || len(active) == 0 {
 			t.Fatalf("expected receipt, got %v", failure)
 		}
 	} else if status == 0 || failure == nil || !strings.Contains(failure.Error(), want) || strings.Contains(failure.Error(), "PRIVATE") {
 		t.Fatalf("expected %q, got %v", want, failure)
 	}
-	if opened != nil {
-		if _, _, err := opened.snapshot(); err == nil {
+	for _, opened := range active {
+		if _, _, err := opened.snapshot(); err == nil || opened.selected != (selection{}) {
 			t.Fatal("missing scenario cleanup")
 		}
 	}
+	return state
 }
 
 func TestIndependentScenarios(t *testing.T) {
