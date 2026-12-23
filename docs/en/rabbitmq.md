@@ -3,8 +3,8 @@
 
 An event can arrive before the HTTP response. Register the optional
 [AMQP 0-9-1 extension](../../rabbitmq/rabbitmq.go), start the observer,
-then trigger the application once. The [two steps](../../spec/rabbitmq.json)
-check eventual receipt. One match cannot establish a final count.
+then trigger the application once. Use the [observation steps](../../spec/rabbitmq.json)
+to check eventual receipt and count deliveries over a full interval.
 
 <a id="registration"></a>
 ## Register an observer
@@ -58,7 +58,7 @@ application route with an independent subscriber.
 
 The receipt deadline includes rendering and comparison. Earlier caller
 deadlines apply. Setup and cleanup each have an independent positive
-budget of at most one minute. `MaxWait` caps each receipt at one minute
+budget of at most one minute. `MaxWait` caps each receipt or count window at one minute
 or less and defaults to 30 seconds. Every delivery, including unrelated
 traffic, counts toward the limits of 1–4096 events, 1 byte–16 MiB per body
 and up to 64 MiB total including retained metadata. Size the total for
@@ -93,38 +93,33 @@ When I receive a warehouse update
 Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "1s"
 ```
 
-<a id="run"></a>
-## Run the payment integration
+<a id="count"></a>
+## Detect missing or duplicate deliveries
 
-From the repository root, use Go 1.26, Python 3.12 and Docker Compose
-with `--wait`. Only the second command needs Docker.
+P86 also checks the delivery count. Use zero for sustained absence or
+an integer up to `MaxDeliveries` for the expected number of copies.
 
-```sh
-go test -race ./rabbitmq ./acceptance/rabbitmq
-python3 -B scripts/run_rabbitmq.py
+```gherkin
+And the RabbitMQ observer "authorizations" delivery count over "2s" should equal 1
 ```
 
-The [runner](../../scripts/run_rabbitmq.py) builds [Playground 619eb5c](https://github.com/stepport/stepport-playground/blob/619eb5ca18b1c529278fac3bc82c65d0527bc475/docs/en/rabbitmq-run.md)
-from the shared pin. It verifies the image digest and contract, starts
-fresh projects with disposable credentials, and removes them on exit.
-P86 checks a 201, both downstream calls and an independent copy. Controls
-exercise a wrong key, trace or body, failed setup, a disconnected consumer
-and a late start. A separate project without either binding must report
-a mandatory return. Repeat the command for a second isolated run.
+The count starts at consumer readiness, including deliveries recorded
+during the HTTP action. The end is exclusive. The clock measures when the
+observer records a copy locally. Publishing, broker queueing and transport
+can precede that instant. A later assertion reads the same history and
+waits only for the remaining time. Size the window to cover every action
+of interest and allow time for delivery.
 
-<a id="future"></a>
-## Review future checks separately
+Count all copies on the primary route, including repeated IDs, changed
+traces and malformed bodies. A wildcard includes the entire subscription.
+Isolate the route or vhost for each test. Check field expectations with
+the separate receipt step, whose own timeout starts when that step runs.
+Its match can occur outside the count interval. Neither check resends
+a request, publishes or removes a delivery from history.
 
-The timeline, capture and command examples below are design contracts.
-Only starting observation and checking eventual receipt are executable.
-The [offline review](../../rabbitmq_contract_test.go) uses recorded
-[examples](../../spec/rabbitmq-review.json) without a broker.
-
-```sh
-go test -count=1 -run '^TestRabbitMQReview$' .
-```
-
-The proposed 2000 ms window starts at readiness and excludes the endpoint.
+An excess fails immediately. Success and missing deliveries require a
+complete window. The [portable timelines](../../spec/rabbitmq-review.json)
+run against the [counter with a virtual clock](../../rabbitmq/count_test.go).
 
 | Arrival times in ms | Expectation | Decision |
 |---|---|---|
@@ -138,23 +133,103 @@ A shorter deadline, cancellation, lost consumer, reconnect gap or history
 overflow invalidates a pending observation. Never turn a broken observer
 into a successful absence. No claim extends beyond the measured interval.
 
+<a id="capture"></a>
+## Save one verified event field
+
+After checking the fixture and counting one delivery, P86 uses the event's
+payment ID in [the GET endpoint](../../acceptance/rabbitmq/stepport.yaml).
+The lookup checks the ID from the original HTTP response. The AMQP message
+ID identifies the event and has a different purpose.
+
+```gherkin
+And I save the RabbitMQ observer "authorizations" field "$.body.paymentId" as "eventPaymentId"
+When I send an HTTP request to "get-event-payment"
+Then the HTTP response status should be 200
+And the HTTP response field "$.id" should equal "${paymentId}"
+And the HTTP response body should match "responses/payment-created.json"
+```
+
+Each observer has its own selection in each scenario. A successful receipt
+selects the sole matching delivery in history when the check succeeds. Two
+matches establish receipt but leave the selection ambiguous. A successful
+count selects the sole primary-route delivery in its window if the count is
+one. Counting alone checks no fields. Zero and higher counts cannot supply
+a capture. Starting either check clears that observer's previous selection,
+even if the new check fails. Losing evidence or ending the scenario clears it
+too. Later arrivals cannot replace a frozen delivery.
+
+Capture reads only that immutable copy. It never waits, asks the broker for
+another delivery or acknowledges anything. Use [JSONPath](assertions.md#selectors)
+on the same envelope as the fixture. For example, `$.properties.correlationId`
+selects a string and `$.headers.schemaVersion.value` selects a number.
+A whole placeholder preserves the value's type, including booleans and exact
+numbers. A successful save replaces the scenario variable. Missing, null,
+multiple or unsupported values leave it untouched. See the
+[portable cases](../../spec/rabbitmq-capture.json).
+
+<a id="run"></a>
+## Run the payment integration
+
+From the repository root, use Go 1.26, Python 3.12 and Docker Compose
+with `--wait`. Only the second command needs Docker.
+
+```sh
+go test -race ./rabbitmq ./acceptance/rabbitmq
+python3 -B scripts/run_rabbitmq.py
+```
+
+The [runner](../../scripts/run_rabbitmq.py) builds [Playground 9108f82](https://github.com/stepport/stepport-playground/blob/9108f8257d5f71f4b6b2bfbf515434d863a353bd/docs/en/rabbitmq-run.md)
+from the shared pin. It verifies the image digest and contract, starts
+fresh projects with disposable credentials, and removes them on exit.
+P86 checks a 201, both downstream calls and an independent copy. Controls
+exercise a wrong key, trace or body, failed setup, a disconnected consumer
+and a late start. A separate project without either binding must report
+a mandatory return. Repeat the command for a second isolated run.
+
+<a id="replay"></a>
+## Verify a replay through the end of the window
+
+Run the [payment scenarios](../../acceptance/rabbitmq/features/replay.feature)
+with the command above. Each scenario arms a new observer before the first
+POST. The [test harness](../../acceptance/rabbitmq/replay_test.go) counts
+requests at a loopback proxy. Replaying a POST inside an assertion would
+otherwise be invisible in both mock journals.
+
+| Case | HTTP evidence | Customer / bank calls | Deliveries in two seconds |
+|---|---|---|---|
+| P87 | Creation and replay return 201 with the same ID and their own traces. Changing the amount returns 409. GET by the event's payment ID verifies the original ID. | 1 / 1 | 1 with the original trace |
+| P88 | Both concurrent requests return 201 with the same ID. Each echoes its own trace. | 1 / 1 | 1 with the trace seen by both mocks, whichever request won |
+| P89 | Two keys yield different payment IDs for one customer. | 2 / 2 | 2, checked separately by ID and trace |
+| P90 | 201 with a declined decision | 1 / 1 | 0 |
+| P91 | 400 for an invalid amount | 0 / 0 | 0 |
+
+The runner requires each negative control to fail for the expected reason.
+Expecting an authorization for a decline reports a missing delivery. A
+delivery on the additional route leaves the primary count at zero and
+fails the receipt check. After the first match in P87 a test publisher
+waits 500 ms and copies the reference delivery. Both an identical copy
+and one with a new message ID and trace cause an excess count. Capturing
+after counting two payments fails as ambiguous. The separate disconnect
+control rejects a zero count after losing the observer. These checks
+cover local deliveries inside a bounded interval. They cannot establish
+that the service will never publish again.
+
+<a id="future"></a>
+## Review future checks separately
+
+The command examples below are design contracts. The
+[offline review](../../rabbitmq_contract_test.go) uses recorded
+[examples](../../spec/rabbitmq-review.json) without a broker.
+
+```sh
+go test -count=1 -run '^TestRabbitMQReview$' .
+```
+
 | Example | Required evidence | Failure control |
 |---|---|---|
 | `authorization` | Match `properties.correlationId` to the original HTTP trace `auth-01`, header `schemaVersion` to int32 1, and the body to the returned payment ID, 1250 BRL cents and `AUTHORIZED`. | A replay trace, int64 header or string amount fails. |
 | `refund` | Use the verified `paymentId` in the command body with a fresh message ID and its own trace. | Reusing the event ID or sending to the event exchange fails. |
 | `stock` | On `warehouse.events`, the property `correlationId` is `batch-42`. The header with the same name contains `import-8`. | Substituting the header or rounding revision 9007199254740993 fails. |
-
-Require exactly one verified delivery and one selected value for capture.
-If several deliveries already match when the check succeeds, receipt
-is established but nothing is selected. Later arrivals cannot replace a
-frozen selection. Use a full-window count to detect those duplicates.
-Resolve a property, typed header or [JSON path](assertions.md) from the
-frozen copy, without another read. For example, use `$.body.paymentId`
-in `GET /payments/{id}` and compare it with the original HTTP result.
-Reject ambiguous, missing, null or unsupported values without changing an
-existing variable. Clear the selection before each new check on that
-observer, on evidence loss and at scenario end. A failed check cannot
-reuse a previous match. Saved variables retain their scenario lifetime.
 
 <a id="send"></a>
 ## Separate publishing from processing

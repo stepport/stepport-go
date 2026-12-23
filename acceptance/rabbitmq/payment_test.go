@@ -23,6 +23,7 @@ import (
 
 const (
 	startStep = `I start the RabbitMQ observer "authorizations"`
+	countStep = `the RabbitMQ observer "authorizations" delivery count over "2s" should equal 1`
 	matchStep = `the RabbitMQ observer "authorizations" should receive an event matching "rabbitmq/authorized.json" within "2s"`
 )
 
@@ -65,7 +66,8 @@ func run(t *testing.T, name string) {
 		t.Fatal(err)
 	}
 	text := string(feature)
-	if strings.Count(text, startStep) != 1 || strings.Count(text, matchStep) != 1 || strings.Index(text, startStep) > strings.Index(text, "When I send") {
+	if strings.Count(text, startStep) != 1 || strings.Count(text, matchStep) != 1 ||
+		strings.Count(text, countStep) != 1 || strings.Index(text, startStep) > strings.Index(text, "When I send") {
 		t.Fatal("P86 must arm one observer before the request")
 	}
 	var reference <-chan amqp.Delivery
@@ -87,7 +89,8 @@ func run(t *testing.T, name string) {
 			suffix = "    And " + startStep + "\n    And " + strings.Replace(matchStep, "2s", "200ms", 1)
 			want = "no deliveries"
 		}
-		text = strings.Replace(text, "    And "+matchStep, suffix, 1)
+		text, _, _ = strings.Cut(text, "    And "+matchStep)
+		text += suffix
 	default:
 		text = `Feature: Controlled event
  Scenario: Reject invalid evidence
@@ -133,7 +136,7 @@ func run(t *testing.T, name string) {
 				return ctx, inject(ctx, publisher, state, name)
 			}
 			if step.Text == matchStep && reference != nil {
-				if err := verifyReference(ctx, reference, state); err != nil {
+				if _, err := readReference(ctx, reference, state); err != nil {
 					return ctx, err
 				}
 				verified = true
@@ -148,6 +151,9 @@ func run(t *testing.T, name string) {
 	}}
 	code := runner.Run()
 	expectedActions := 1
+	if name == "P86" {
+		expectedActions = 2 // creation and lookup by the captured event field
+	}
 	if name == "notReady" {
 		expectedActions = 0
 	}
@@ -196,10 +202,10 @@ func inject(ctx context.Context, ch *amqp.Channel, s *stepport.Scenario, name st
 	return nil
 }
 
-func verifyReference(ctx context.Context, reference <-chan amqp.Delivery, s *stepport.Scenario) error {
+func readReference(ctx context.Context, reference <-chan amqp.Delivery, s *stepport.Scenario) (amqp.Delivery, error) {
 	select {
 	case <-ctx.Done():
-		return errors.New("no independent authorization")
+		return amqp.Delivery{}, errors.New("no independent authorization")
 	case msg, ok := <-reference:
 		trace, _ := s.Get("trace")
 		id, _ := s.Get("paymentId")
@@ -207,12 +213,12 @@ func verifyReference(ctx context.Context, reference <-chan amqp.Delivery, s *ste
 		if !ok || err != nil || messageID.String() != msg.MessageId || msg.MessageId == id || msg.MessageId == trace ||
 			msg.Exchange != "payment.events" || msg.RoutingKey != "payment.authorized.v1" || msg.Type != msg.RoutingKey ||
 			msg.ContentType != "application/json" || msg.CorrelationId != trace || msg.Headers["schemaVersion"] != int32(1) {
-			return errors.New("independent event metadata mismatch")
+			return amqp.Delivery{}, errors.New("independent event metadata mismatch")
 		}
 		var body map[string]any
 		if json.Unmarshal(msg.Body, &body) != nil || len(body) != 4 || body["paymentId"] != id || body["amount"] != float64(1250) || body["currency"] != "BRL" || body["status"] != "AUTHORIZED" {
-			return errors.New("independent event payload mismatch")
+			return amqp.Delivery{}, errors.New("independent event payload mismatch")
 		}
+		return msg, nil
 	}
-	return nil
 }

@@ -70,8 +70,10 @@ to get a JSON diagnostic without repeating a payment.
 
 On this branch, [start an observer before the HTTP request](docs/en/rabbitmq.md)
 and check the route, typed headers, properties and JSON body of one delivery.
-The [payment example](acceptance/rabbitmq/features/payment.feature) needs
-an explicitly registered Go extension. The default CLI stays HTTP-only at runtime.
+[Count deliveries through the full window](docs/en/rabbitmq.md#count)
+and save a verified event field for the next request. The [payment
+examples](acceptance/rabbitmq/features) need an explicitly registered Go
+extension. The default CLI stays HTTP-only at runtime.
 
 ## Check Redis and PostgreSQL
 

@@ -9,6 +9,16 @@
       "id": "rabbitmq.match",
       "pattern": "the RabbitMQ observer {string} should receive an event matching {string} within {string}",
       "example": "the RabbitMQ observer \"authorizations\" should receive an event matching \"rabbitmq/authorized.json\" within \"2s\""
+    },
+    {
+      "id": "rabbitmq.count",
+      "pattern": "the RabbitMQ observer {string} delivery count over {string} should equal {int}",
+      "example": "the RabbitMQ observer \"authorizations\" delivery count over \"2s\" should equal 1"
+    },
+    {
+      "id": "rabbitmq.capture",
+      "pattern": "I save the RabbitMQ observer {string} field {string} as {string}",
+      "example": "I save the RabbitMQ observer \"authorizations\" field \"$.body.paymentId\" as \"eventPaymentId\""
     }
   ],
   "stepCases": [
@@ -42,6 +52,58 @@
     },
     {
       "text": "the RabbitMQ observer \"\" should receive an event matching \"rabbitmq/authorized.json\" within \"2s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" delivery count over \"2s\" should equal 1",
+      "expected": "rabbitmq.count"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" delivery count over \"2s\" should equal 0",
+      "expected": "rabbitmq.count"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" delivery count over \"2s\" should equal 2",
+      "expected": "rabbitmq.count"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" delivery count over \"2s\" should equal \"1\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" delivery count over \"2s\" should equal -1",
+      "expected": "undefined"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" delivery count over 2s should equal 1",
+      "expected": "undefined"
+    },
+    {
+      "text": "the RabbitMQ observer \"authorizations\" delivery count over \"\" should equal 1",
+      "expected": "undefined"
+    },
+    {
+      "text": "the RabbitMQ observer \"\" delivery count over \"2s\" should equal 1",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"authorizations\" field \"$.body.paymentId\" as \"eventPaymentId\"",
+      "expected": "rabbitmq.capture"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"\" field \"$.body.paymentId\" as \"eventPaymentId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"authorizations\" field \"\" as \"eventPaymentId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"authorizations\" field \"$.body.paymentId\" as \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the RabbitMQ observer \"authorizations\" field $.body.paymentId as \"eventPaymentId\"",
       "expected": "undefined"
     }
   ]

@@ -12,7 +12,7 @@ import (
 )
 
 // Config holds suite-owned connection details and finite budgets per observation.
-// MaxWait limits each eventual receipt step (zero defaults to 30 seconds).
+// MaxWait limits each receipt or count window (zero defaults to 30 seconds).
 // Body bytes are bounded separately from the total retained history.
 type Config struct {
 	URL                                        string
@@ -106,11 +106,18 @@ func (e extension) Register(r *stepport.Registry) error {
 		if o == nil {
 			return errors.New("RabbitMQ observer is not running")
 		}
+		o.clearSelection()
 		duration, err := time.ParseDuration(args.Values[2])
 		if err != nil || duration <= 0 || duration > e.cfg.MaxWait || args.Table != nil || args.DocString != nil {
 			return errors.New("expected a RabbitMQ event fixture and a valid bounded duration")
 		}
 		return receive(ctx, o, bindings[args.Values[0]], args.Values[1], duration)
 	})
+	registerCount(r, e.cfg, bindings)
+	r.Step(stepport.Step{
+		ID: "rabbitmq.capture", Pattern: "I save the RabbitMQ observer {string} field {string} as {string}",
+		Example: `I save the RabbitMQ observer "authorizations" field "$.body.paymentId" as "eventPaymentId"`,
+		Usage:   "Save one non-null field from this observer's uniquely verified delivery.",
+	}, capture)
 	return nil
 }

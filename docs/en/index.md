@@ -52,7 +52,9 @@ optional steps, diagnose two simulated failures and return to v0.6.0.
 
 [Observe RabbitMQ events](rabbitmq.md#overview) in a Go suite. P86
 matches the authorization against the HTTP response and verifies that
-an independent subscriber received its own copy.
+an independent subscriber received its own copy. [P87–P91](rabbitmq.md#replay)
+count deliveries during replay and concurrent requests and check the
+payment by the ID saved from its event.
 
 <a id="compatibility"></a>
 ## Check compatibility

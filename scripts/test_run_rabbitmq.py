@@ -18,6 +18,12 @@ ENTRY = "rabbitmq authorization payment_id=76392685-759b-4f98-a75f-15cdb9eba1b6 
 
 def events(name, failure):
     results = [{"Action": "pass", "Test": name, "Output": "127.0.0.1:3013"}]
+    if name == "TestReplay":
+        for case in ("P87", "P88", "P89", "P90", "P91", "missing", "unrelated",
+                     "duplicate", "changed", "ambiguous"):
+            results.append({"Action": "pass", "Test": name + "/" + case})
+        if failure == "missing-control":
+            results.pop()
     if name == "TestPaymentEvents":
         for case in ("P86", "wrongRoute", "wrongTrace", "wrongPayload", "notReady", "late"):
             results.append({"Action": "pass", "Test": name + "/" + case})
@@ -67,7 +73,7 @@ class RabbitMQRunnerTest(unittest.TestCase):
             self.assertEqual(stack["PLAYGROUND_RABBITMQ_REFERENCE"], "on" if reference else "off")
             for service in PORTS:
                 self.assertEqual(stack[service.upper() + "_PORT"], "0")
-            self.assertEqual(list(tests), ["TestIndependentBroker", "TestPaymentEvents"] if reference
+            self.assertEqual(list(tests), ["TestIndependentBroker", "TestReplay", "TestPaymentEvents"] if reference
                              else ["TestNoBinding"])
             token = stack["PLAYGROUND_TOKEN"]
             secrets.update((token, run_id))
@@ -82,13 +88,15 @@ class RabbitMQRunnerTest(unittest.TestCase):
                 self.assertEqual(tests["TestIndependentBroker"], expected)
             expected.update(APP_URL="http://127.0.0.1:3010", BANK_URL="http://127.0.0.1:3011",
                             CUSTOMER_URL="http://127.0.0.1:3012")
+            if reference:
+                self.assertEqual(tests["TestReplay"], expected)
             self.assertEqual(tests["TestPaymentEvents" if reference else "TestNoBinding"], expected)
         self.assertEqual(len(projects), 3)
         self.assertEqual(len(secrets), 21)
 
     def test_cleanup_redaction_and_exact_results(self):
         for failure in ("up", "start-timeout", "go-timeout", "interrupt", "go", "token", "url",
-                        "missing", "duplicate", "extra", "skip", "leftovers", "external", "multiple", "out-of-range"):
+                        "missing", "missing-control", "duplicate", "extra", "skip", "leftovers", "external", "multiple", "out-of-range"):
             with self.subTest(failure=failure):
                 self.exercise(True, failure)
         for failure in ("missing-log", "duplicate-log", "mixed-log", "go-timeout"):

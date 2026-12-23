@@ -26,6 +26,7 @@ type observation struct {
 	maxDeliveries, maxBody, remaining int
 	mu                                sync.Mutex
 	history                           []delivery
+	selected                          selection
 	changed                           chan struct{}
 	terminal                          error
 
@@ -62,6 +63,7 @@ func (o *observation) failLocked(err error) error {
 	if o.terminal == nil {
 		o.terminal = err
 		o.history = nil
+		o.selected = selection{}
 		close(o.changed)
 	}
 	return o.terminal
@@ -73,6 +75,9 @@ func (o *observation) add(d delivery) error {
 	if o.terminal != nil {
 		return o.terminal
 	}
+	// Assign arrival under the snapshot lock. A delayed append cannot
+	// introduce a pre-boundary delivery after a window's final read.
+	d.at = time.Now()
 	if len(o.history) >= o.maxDeliveries {
 		return o.failLocked(errors.New("RabbitMQ observer delivery limit exceeded"))
 	}

@@ -3,8 +3,8 @@
 
 Um evento pode chegar antes da resposta HTTP. Registre a
 [extensão opcional de AMQP 0-9-1](../../rabbitmq/rabbitmq.go), inicie o
-observador e acione a aplicação uma vez. Os [dois steps](../../spec/rabbitmq.json)
-verificam o recebimento até o prazo. Uma correspondência não prova a contagem final.
+observador e acione a aplicação uma vez. Use os [steps de observação](../../spec/rabbitmq.json)
+para verificar o recebimento até o prazo e contar as entregas no intervalo completo.
 
 <a id="registration"></a>
 ## Registre um observador
@@ -97,39 +97,36 @@ When I receive a warehouse update
 Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "1s"
 ```
 
-<a id="run"></a>
-## Execute a integração de pagamentos
+<a id="count"></a>
+## Detecte entregas ausentes ou duplicadas
 
-Na raiz do repositório, use Go 1.26, Python 3.12 e Docker Compose
-com `--wait`. Apenas o segundo comando precisa de Docker.
+P86 também verifica a contagem de entregas. Use zero para exigir ausência
+durante todo o intervalo ou um inteiro até `MaxDeliveries` para indicar o
+número esperado de cópias.
 
-```sh
-go test -race ./rabbitmq ./acceptance/rabbitmq
-python3 -B scripts/run_rabbitmq.py
+```gherkin
+And the RabbitMQ observer "authorizations" delivery count over "2s" should equal 1
 ```
 
-O [script](../../scripts/run_rabbitmq.py) compila o [Playground 619eb5c](https://github.com/stepport/stepport-playground/blob/619eb5ca18b1c529278fac3bc82c65d0527bc475/docs/pt-BR/rabbitmq-run.md)
-na revisão compartilhada. Ele confere o digest da imagem e o contrato,
-inicia projetos novos com credenciais descartáveis e os remove ao sair.
-P86 verifica o 201, as duas chamadas externas e uma cópia independente.
-Os controles exercitam chave, correlação ou corpo incorretos, falha na
-preparação, desconexão do consumidor e início tardio. Outro projeto sem
-nenhum dos vínculos deve registrar a devolução da publicação obrigatória.
-Repita o comando para uma segunda execução isolada.
+A contagem começa na confirmação de prontidão do consumidor e inclui as
+entregas registradas durante a ação HTTP. O instante final é exclusivo.
+O relógio mede o momento em que o observador registra a cópia localmente.
+A publicação, a entrada na fila do broker e o transporte podem ocorrer
+antes desse instante. Uma verificação posterior lê o mesmo histórico e
+aguarda apenas o tempo restante. Dimensione a janela para cobrir todas as
+ações de interesse e dar tempo para a entrega.
 
-<a id="future"></a>
-## Revise separadamente as verificações futuras
+Conte todas as cópias na rota principal, inclusive IDs repetidos,
+correlações alteradas e corpos malformados. Um curinga inclui toda a
+assinatura. Isole a rota ou o vhost para cada teste. Verifique os campos
+com o step de recebimento separado, cujo prazo começa na execução do
+próprio step. A correspondência pode ocorrer fora da janela de contagem.
+Nenhum dos steps reenvia a requisição, publica mensagens ou remove
+entregas do histórico.
 
-Os exemplos de janelas de observação, captura e comandos abaixo descrevem
-contratos em discussão. Apenas o início da observação e a verificação do
-recebimento são executáveis. A [revisão offline](../../rabbitmq_contract_test.go)
-usa [exemplos gravados](../../spec/rabbitmq-review.json) sem broker.
-
-```sh
-go test -count=1 -run '^TestRabbitMQReview$' .
-```
-
-A janela proposta de 2000 ms começa na prontidão e exclui o instante final.
+O excesso causa falha imediata. O sucesso e a constatação de entregas
+ausentes exigem uma janela completa. Os [exemplos portáveis](../../spec/rabbitmq-review.json)
+exercitam o [contador com relógio virtual](../../rabbitmq/count_test.go).
 
 | Chegadas em ms | Expectativa | Decisão |
 |---|---|---|
@@ -144,25 +141,106 @@ ou estouro do histórico invalidam uma observação pendente. Uma falha do
 observador nunca comprova ausência. A conclusão vale apenas para o
 intervalo medido.
 
+<a id="capture"></a>
+## Salve um campo do evento verificado
+
+Após conferir a fixture e contar uma entrega, P86 usa o ID do pagamento
+contido no evento no [endpoint GET](../../acceptance/rabbitmq/stepport.yaml).
+A consulta confere o ID da resposta HTTP original. O ID da mensagem AMQP
+identifica o evento e tem outra finalidade.
+
+```gherkin
+And I save the RabbitMQ observer "authorizations" field "$.body.paymentId" as "eventPaymentId"
+When I send an HTTP request to "get-event-payment"
+Then the HTTP response status should be 200
+And the HTTP response field "$.id" should equal "${paymentId}"
+And the HTTP response body should match "responses/payment-created.json"
+```
+
+Cada observador mantém sua própria seleção em cada cenário. O step de
+recebimento seleciona a única entrega do histórico que satisfaz a fixture
+no momento do sucesso. Duas correspondências comprovam o recebimento, mas
+deixam a seleção ambígua. Uma contagem bem-sucedida de uma entrega seleciona
+a única cópia da rota principal na janela. A contagem por si só não verifica
+campos. Contagens de zero ou maiores que um não permitem captura. Iniciar
+qualquer uma dessas verificações limpa a seleção anterior daquele observador,
+mesmo se a nova verificação falhar. A perda de evidência e o fim do cenário
+também a apagam. Chegadas posteriores não substituem a entrega selecionada.
+
+A captura lê apenas essa cópia imutável. Não há espera, pedido de nova
+entrega ao broker ou confirmação de recebimento. Use [JSONPath](assertions.md#selectors)
+no mesmo envelope da fixture. Por exemplo, `$.properties.correlationId`
+seleciona uma string e `$.headers.schemaVersion.value` seleciona um número.
+Um placeholder que ocupa todo o valor preserva o tipo, inclusive booleanos
+e números exatos. O sucesso substitui a variável de cenário. Valores ausentes,
+nulos, múltiplos ou sem suporte mantêm a variável intacta. Veja os
+[casos portáveis](../../spec/rabbitmq-capture.json).
+
+<a id="run"></a>
+## Execute a integração de pagamentos
+
+Na raiz do repositório, use Go 1.26, Python 3.12 e Docker Compose
+com `--wait`. Apenas o segundo comando precisa de Docker.
+
+```sh
+go test -race ./rabbitmq ./acceptance/rabbitmq
+python3 -B scripts/run_rabbitmq.py
+```
+
+O [script](../../scripts/run_rabbitmq.py) compila o [Playground 9108f82](https://github.com/stepport/stepport-playground/blob/9108f8257d5f71f4b6b2bfbf515434d863a353bd/docs/pt-BR/rabbitmq-run.md)
+na revisão compartilhada. Ele confere o digest da imagem e o contrato,
+inicia projetos novos com credenciais descartáveis e os remove ao sair.
+P86 verifica o 201, as duas chamadas externas e uma cópia independente.
+Os controles exercitam chave, correlação ou corpo incorretos, falha na
+preparação, desconexão do consumidor e início tardio. Outro projeto sem
+nenhum dos vínculos deve registrar a devolução da publicação obrigatória.
+Repita o comando para uma segunda execução isolada.
+
+<a id="replay"></a>
+## Verifique a repetição até o fim do intervalo
+
+Execute os [cenários de pagamento](../../acceptance/rabbitmq/features/replay.feature)
+com o comando acima. Cada cenário inicia um observador novo antes do primeiro
+POST. O [teste](../../acceptance/rabbitmq/replay_test.go) conta as requisições
+em um proxy local. Assim detecta um POST repetido por uma asserção mesmo
+quando a idempotência oculta essa repetição nos dois históricos dos mocks.
+
+| Caso | Evidência HTTP | Chamadas ao cliente / banco | Entregas em dois segundos |
+|---|---|---|---|
+| P87 | Criação e repetição devolvem 201 com o mesmo ID e suas próprias correlações. Alterar o valor resulta em 409. O GET pelo ID do pagamento no evento confirma o ID original. | 1 / 1 | 1 com a correlação original |
+| P88 | As duas requisições concorrentes devolvem 201 com o mesmo ID. Cada uma devolve sua própria correlação. | 1 / 1 | 1 com a correlação vista pelos dois mocks, seja qual for a vencedora |
+| P89 | Duas chaves geram IDs de pagamento distintos para o mesmo cliente. | 2 / 2 | 2, verificadas separadamente por ID e correlação |
+| P90 | 201 com decisão de recusa | 1 / 1 | 0 |
+| P91 | 400 para um valor inválido | 0 / 0 | 0 |
+
+O script exige que cada controle negativo falhe pelo motivo esperado.
+Esperar uma autorização para uma recusa indica uma entrega ausente. Uma
+entrega na rota adicional mantém a contagem da rota principal em zero e
+falha na verificação de recebimento. Após a primeira correspondência em
+P87, um publicador de teste aguarda 500 ms e copia a entrega de referência.
+Tanto a cópia idêntica quanto uma com novo ID de mensagem e outra correlação
+causam excesso na contagem. A captura após a contagem de dois pagamentos
+falha por ambiguidade. O controle separado de desconexão rejeita a contagem
+zero após a perda do observador. As verificações cobrem entregas locais
+dentro de um intervalo limitado. Elas não garantem que o serviço nunca
+voltará a publicar.
+
+<a id="future"></a>
+## Revise separadamente as verificações futuras
+
+Os exemplos de comandos abaixo descrevem contratos em discussão.
+A [revisão offline](../../rabbitmq_contract_test.go)
+usa [exemplos gravados](../../spec/rabbitmq-review.json) sem broker.
+
+```sh
+go test -count=1 -run '^TestRabbitMQReview$' .
+```
+
 | Exemplo | Evidência necessária | Controle de falha |
 |---|---|---|
 | `authorization` | Compare `properties.correlationId` com a correlação HTTP original `auth-01`, o header `schemaVersion` com o inteiro 1 do tipo int32 e o corpo com o ID do pagamento retornado, 1250 centavos de BRL e `AUTHORIZED`. | A correlação da repetição, um header int64 ou o valor em texto causam falha. |
 | `refund` | Use o `paymentId` verificado no corpo do comando com um novo ID de mensagem e uma correlação própria. | Reutilizar o ID do evento ou enviar à exchange de eventos causa falha. |
 | `stock` | Em `warehouse.events`, a propriedade `correlationId` vale `batch-42`. O header de mesmo nome contém `import-8`. | Usar o header no lugar da propriedade ou arredondar a revisão 9007199254740993 causa falha. |
-
-A captura exige exatamente uma entrega verificada e um valor selecionado.
-Se várias entregas já satisfizerem a verificação quando ela passar, o
-recebimento fica comprovado, mas nenhuma entrega é selecionada. Chegadas
-posteriores não substituem uma seleção já feita. Use uma contagem durante
-todo o intervalo para detectar essas duplicatas.
-Resolva uma propriedade, um header tipado ou um [caminho JSON](assertions.md)
-a partir da cópia imutável, sem nova leitura. Por exemplo, use
-`$.body.paymentId` em `GET /payments/{id}` e compare com o resultado HTTP
-original. Rejeite valores ambíguos, ausentes, nulos ou sem suporte sem
-alterar uma variável existente. Limpe a seleção antes de cada nova
-verificação naquele observador, em caso de perda de evidência e ao final
-do cenário. Uma falha não permite reutilizar o resultado anterior.
-As variáveis já salvas continuam válidas durante o cenário.
 
 <a id="send"></a>
 ## Separe publicação de processamento

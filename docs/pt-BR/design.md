@@ -106,9 +106,9 @@ Docker ou acessar a rede. Apenas P30 e P31 exigem também a verificação de
 persistência original após a criação e a repetição.
 
 O [cenário P86](../../acceptance/rabbitmq/features/payment.feature) usa
-`@needs-rabbitmq` e as [duas formas de observação](rabbitmq.md).
+`@needs-rabbitmq` e as [formas de observação](rabbitmq.md).
 Reserve P99 para [seleções vazias](check.md) e reveja o limite de dois
-dígitos antes de esgotar P87–P98.
+dígitos antes de esgotar P92–P98.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py
