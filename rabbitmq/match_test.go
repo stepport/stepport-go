@@ -185,7 +185,12 @@ func probeSteps(t *testing.T, steps, want string, after func(context.Context, *g
 			return ctx, nil
 		})
 	}}
-	status := runner.Run()
+	// This suite uses only recorded deliveries. Let time advance when
+	// observation blocks, independently of scheduler and filesystem load.
+	var status int
+	synctest.Test(t, func(*testing.T) {
+		status = runner.Run()
+	})
 	if want == "" {
 		if status != 0 || failure != nil || len(active) == 0 {
 			t.Fatalf("expected receipt, got %v", failure)
