@@ -237,3 +237,54 @@ func TestBoundedCleanup(t *testing.T) {
 		}
 	})
 }
+
+func TestBrokerConnectionCloseDeadline(t *testing.T) {
+	for _, mode := range []string{"healthy", "stalled"} {
+		t.Run(mode, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				start := time.Now()
+				deadline := start.Add(time.Second)
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				socketClosed := make(chan struct{})
+				abort := func() { close(socketClosed) }
+				c := brokerConnection{
+					abort: abort, detach: context.AfterFunc(ctx, abort),
+					closeDriver: func(got time.Time) error {
+						if got != deadline {
+							t.Fatal("cleanup deadline changed")
+						}
+						cancel() // cleanup is independent of the original request
+						if mode == "stalled" {
+							// A driver that keeps renewing its read deadline can only be
+							// unblocked by closing the underlying socket.
+							select {
+							case <-socketClosed:
+								return io.ErrClosedPipe
+							case <-time.After(2 * time.Second):
+								t.Fatal("driver outlived cleanup")
+							}
+						}
+						return nil
+					},
+				}
+				err := c.CloseDeadline(deadline)
+				if mode == "stalled" {
+					if !errors.Is(err, context.DeadlineExceeded) || !time.Now().Equal(deadline) {
+						t.Fatalf("wrong timeout at %s: %v", time.Since(start), err)
+					}
+				} else {
+					time.Sleep(2 * time.Second)
+					if err != nil {
+						t.Fatal(err)
+					}
+					select {
+					case <-socketClosed:
+						t.Fatal("cleanup left its socket timer armed")
+					default:
+					}
+				}
+			})
+		})
+	}
+}

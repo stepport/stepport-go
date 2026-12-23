@@ -54,7 +54,8 @@ optional steps, diagnose two simulated failures and return to v0.6.0.
 matches the authorization against the HTTP response and verifies that
 an independent subscriber received its own copy. [P87–P91](rabbitmq.md#replay)
 count deliveries during replay and concurrent requests and check the
-payment by the ID saved from its event.
+payment by the ID saved from its event. [P92–P98](rabbitmq.md#refunds) send refund
+commands and distinguish replays, redelivery and rejection.
 
 <a id="compatibility"></a>
 ## Check compatibility

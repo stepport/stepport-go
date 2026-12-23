@@ -1,0 +1,12 @@
+{
+  "commandId": "${commandId}",
+  "effects": 0,
+  "attempts": [
+    {
+      "sequence": 1,
+      "redelivered": false,
+      "result": "NOT_AUTHORIZED",
+      "paymentId": "${eventPaymentId}"
+    }
+  ]
+}

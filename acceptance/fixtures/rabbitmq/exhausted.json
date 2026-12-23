@@ -1,0 +1,18 @@
+{
+  "commandId": "${commandId}",
+  "effects": 0,
+  "attempts": [
+    {
+      "sequence": 1,
+      "redelivered": false,
+      "result": "RETRY",
+      "paymentId": "${eventPaymentId}"
+    },
+    {
+      "sequence": 2,
+      "redelivered": true,
+      "result": "EXHAUSTED",
+      "paymentId": "${eventPaymentId}"
+    }
+  ]
+}

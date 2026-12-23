@@ -1,5 +1,5 @@
 <a id="overview"></a>
-# Observe eventos do RabbitMQ em uma suíte Go
+# Observe eventos e envie comandos pelo RabbitMQ em uma suíte Go
 
 Um evento pode chegar antes da resposta HTTP. Registre a
 [extensão opcional de AMQP 0-9-1](../../rabbitmq/rabbitmq.go), inicie o
@@ -187,7 +187,7 @@ go test -race ./rabbitmq ./acceptance/rabbitmq
 python3 -B scripts/run_rabbitmq.py
 ```
 
-O [script](../../scripts/run_rabbitmq.py) compila o [Playground 9108f82](https://github.com/stepport/stepport-playground/blob/9108f8257d5f71f4b6b2bfbf515434d863a353bd/docs/pt-BR/rabbitmq-run.md)
+O [script](../../scripts/run_rabbitmq.py) compila o [Playground 4220d2e](https://github.com/stepport/stepport-playground/blob/4220d2ea71cbbce58b5f55363d85df8b3dcf598f/docs/pt-BR/rabbitmq-run.md)
 na revisão compartilhada. Ele confere o digest da imagem e o contrato,
 inicia projetos novos com credenciais descartáveis e os remove ao sair.
 P86 verifica o 201, as duas chamadas externas e uma cópia independente.
@@ -226,9 +226,8 @@ dentro de um intervalo limitado. Elas não garantem que o serviço nunca
 voltará a publicar.
 
 <a id="future"></a>
-## Revise separadamente as verificações futuras
+## Revise os exemplos portáveis
 
-Os exemplos de comandos abaixo descrevem contratos em discussão.
 A [revisão offline](../../rabbitmq_contract_test.go)
 usa [exemplos gravados](../../spec/rabbitmq-review.json) sem broker.
 
@@ -245,18 +244,131 @@ go test -count=1 -run '^TestRabbitMQReview$' .
 <a id="send"></a>
 ## Separe publicação de processamento
 
-Envie uma vez por ação explícita. Combine devoluções com `mandatory` e
-[confirmações de publicação](https://www.rabbitmq.com/docs/confirms)
-sob um único prazo. Uma devolução indica falta de rota mesmo com uma
-confirmação positiva. Informe a confirmação negativa separadamente.
-O cancelamento antes do envio impede a publicação. A perda da confirmação
-após o envio deixa o resultado incerto. Nunca republique automaticamente.
+Ative o [publicador](../../rabbitmq/publisher.go) explicitamente. A suíte
+define os nomes e as rotas de destino. Provisione as filas fora do Gherkin.
+Conceda à conta de comandos permissão de escrita apenas na exchange necessária.
+
+```go
+publisher := rabbitmq.NewPublisher(rabbitmq.PublisherConfig{
+    URL: os.Getenv("RABBITMQ_COMMAND_URL"),
+    Timeout: 3 * time.Second, CleanupTimeout: time.Second,
+    MaxBodyBytes: 64 << 10,
+}, rabbitmq.Destination{
+    Name: "refunds", Exchange: "payment.commands", Key: "payment.refund.v1",
+})
+suite.Use(publisher.WithObserver(observerConfig, authorizations))
+```
+
+Passe a configuração e o vínculo do observador da seção de [registro](#registration)
+a `WithObserver` para combinar as duas capacidades em um registro. Para enviar
+apenas, use `suite.Use(publisher)`. O observador isolado continua restrito à
+leitura. A exchange de comandos deve ter um segmento `commands` no nome
+separado por pontos. Os observadores excluem essas exchanges para evitar que
+um vínculo de teste oculte uma rota de comando ausente. Use uma chave de
+roteamento exata e um nome único que diferencie maiúsculas de minúsculas.
+
+No [P92](../../acceptance/rabbitmq/features/refund.feature), gere
+`commandId` e `commandTrace` uma vez e capture `eventPaymentId` de uma
+autorização verificada. Use a [fixture de estorno](../../acceptance/fixtures/rabbitmq/refund.json)
+em uma ação explícita fora de qualquer espera.
+
+```gherkin
+When I send a RabbitMQ command to "refunds" using "rabbitmq/refund.json"
+```
+
+Forneça um [template](resources.md) JSON ou YAML com exatamente três objetos.
+Destinos desconhecidos e entradas inválidas causam falha antes da conexão.
+
+| Objeto | Regras após a expansão |
+|---|---|
+| `properties` | Defina `contentType` como `application/json`. Informe `messageId`, `correlationId` e `type` como strings UTF-8 não vazias de até 255 bytes cada, sem NUL, CR ou LF e com pelo menos um caractere que não seja espaço em branco. |
+| `headers` | Até 16 nomes no formato `[A-Za-z_][A-Za-z0-9_-]{0,62}`, sem o prefixo `x-` em maiúscula ou minúscula. Use `type` e `value` em cada header. Escolha `longstr`, `bool`, `void` com null ou um inteiro com sinal do tipo `int8`, `int16`, `int32` ou `int64`. A tabela codificada tem limite de 2 KiB. |
+| `body` | Apenas esse objeto forma o corpo JSON. Configure `MaxBodyBytes` entre 2 bytes e 16 MiB, respeitando o limite do broker. |
+
+Cada ação faz uma publicação obrigatória em uma conexão dedicada. A expansão,
+a abertura da conexão e a [confirmação de publicação](https://www.rabbitmq.com/docs/confirms)
+compartilham um prazo. Prazos menores do chamador prevalecem. A limpeza tem
+prazo próprio, inclusive após cancelamento. Ambos os prazos devem ser positivos
+e de no máximo um minuto. Uma devolução indica falta de rota mesmo com
+confirmação positiva. A confirmação negativa indica rejeição. Há diagnósticos
+distintos para acesso negado e cancelamento antes do envio. A perda da
+confirmação após o envio deixa o resultado incerto. O publicador nunca
+repete o envio automaticamente.
+
+Experimente a reserva de estoque nos [casos portáveis](../../spec/rabbitmq-send.json).
+Os [testes com o broker](../../rabbitmq/publisher_acceptance_test.go) interrompem
+as respostas enquanto uma fila separada recebe o comando. Confira o efeito
+no consumidor de forma independente mesmo após a confirmação positiva.
 
 | Pergunta | Verificação independente |
 |---|---|
 | O estorno foi aplicado? | Repita apenas a consulta HTTP até obter `REFUNDED`. Confira uma transição aplicada no histórico restrito do serviço e nenhuma chamada extra ao cliente ou ao banco. A confirmação da publicação por si só não comprova o processamento. |
 | Houve reentrega do comando? | Após o efeito, interrompa o consumidor antes da confirmação. Exija um envio, duas tentativas do consumidor com o mesmo ID, a segunda marcada como reentrega, e uma transição. Compare com dois envios explícitos. O indicador do próprio observador só descreve a sua cópia. |
 | O comando inválido foi rejeitado? | Confira zero efeitos. Na exchange de mensagens rejeitadas, verifique a identidade original e a [entrada de rejeição](https://www.rabbitmq.com/docs/dlx) da fila `payment.refunds` com motivo `rejected`. A contagem mede os encaminhamentos por rejeição. Use o ambiente de teste do serviço para confirmar de forma independente a chegada a `payment.refunds.dead`. |
+
+<a id="refunds"></a>
+## Verifique o consumidor de forma independente
+
+O script cria um terceiro projeto para comandos, com novas credenciais
+para os controles do consumidor. Compara a revisão compartilhada do
+Playground com o [contrato dos comandos](../../spec/rabbitmq-review.json)
+e o [registro de tentativas](../../acceptance/fixtures/rabbitmq/redelivered.json).
+Execute o [mesmo comando](#run) duas vezes. A [suíte de aceitação](../../acceptance/rabbitmq/commands_test.go)
+conta as escritas HTTP em um proxy local. Apenas o GET entra na verificação
+`Eventually` de dois segundos. Os steps HTTP seguintes conferem a resposta
+novamente.
+
+Cada caso cria um pagamento e exige exatamente uma consulta ao cliente
+e uma chamada ao banco. Comece com um evento verificado, exceto em
+[P94](../../acceptance/rabbitmq/features/ineligible.feature), cujo pagamento
+recusado não gera autorização. Compare o ID e o estado via HTTP com a
+sequência de tentativas e o número de transições aplicadas pelo comando.
+
+| Caso | Resultado esperado nos [cenários](../../acceptance/rabbitmq/features/refund.feature) |
+|---|---|
+| P92 | Um envio, um `APPLIED`, um efeito. O mesmo pagamento passa a `REFUNDED`. Um estorno posterior via HTTP retorna 409 `ALREADY_REFUNDED`. |
+| P93 | Dois envios explícitos com o mesmo ID geram `APPLIED` e `DUPLICATE`, ambos com indicador de reentrega falso. Mudar o destino gera `ID_CONFLICT`. Um novo ID de comando gera `ALREADY_REFUNDED` e zero efeitos. |
+| P94 | O consumidor registra `NOT_AUTHORIZED` e zero efeitos. O pagamento permanece `DECLINED`. |
+| P95 | Interrompa o consumidor uma vez entre a transição e a confirmação. Um envio gera duas tentativas com o mesmo ID e a segunda sinaliza reentrega. Confira um efeito e zero mensagens rejeitadas em dois segundos. |
+| P96, P98 | Uma versão incompatível ou a ausência de `paymentId` gera `INVALID_COMMAND`. Confira zero efeitos e a autorização inalterada. O cliente independente do Playground também envia JSON inválido. |
+| P97 | Devolva à fila uma vez e depois rejeite. Confira `RETRY`, `EXHAUSTED`, zero efeitos e uma mensagem rejeitada. Um novo ID permite estornar o mesmo pagamento. |
+
+O indicador sugere reentrega da cópia do **consumidor**. Combine a
+interrupção controlada, o número de envios e a sequência de tentativas
+daquele comando. A evidência em memória expira com a instância. Reiniciar
+o serviço descarta a deduplicação e exige um novo teste.
+
+<a id="deaths"></a>
+## Confira a rota original e a atual
+
+Vincule um observador dedicado a `payment.dead` antes do envio. Compare a
+[entrega](../../acceptance/fixtures/rabbitmq/rejected.json) na rota
+`payment.refund.rejected.v1` com o ID, a correlação e o corpo originais.
+O observador nunca consome as filas do serviço. O script verifica o
+tamanho delas separadamente. Os testes do Playground na revisão fixada
+também leem a fila real `payment.refunds.dead` com credencial exclusiva
+para comprovar o recebimento. Um vínculo de teste pode ocultar a ausência
+da rota da aplicação.
+
+Use o step de recebimento existente com uma fixture que permita campos
+extras para os demais metadados do broker. A [projeção](../../rabbitmq/death.go)
+exige um array `x-death` não vazio com até 256 tabelas. Cada entrada é
+indexada pela fila de origem e pelo motivo. Exija uma contagem positiva
+do tipo AMQP int64, a exchange original e um array não vazio de chaves de
+roteamento. Pares duplicados, entradas malformadas e tipos incorretos
+invalidam a evidência. A contagem mede os encaminhamentos daquele par
+para a fila de rejeitadas. Pode valer um após duas tentativas de
+processamento. Veja o [exemplo de estoque](../../spec/rabbitmq-death.json)
+e os [testes](../../rabbitmq/death_test.go) com outras entradas no início.
+
+Se a publicação for confirmada e o pagamento continuar autorizado, confira
+a saúde do consumidor e a chave de destino. Uma rota exclusiva de referência
+reproduz essa falha. Um observador sem o vínculo correto informa ausência
+de entregas, um motivo incorreto gera divergência e uma desconexão invalida
+a observação. Outros controles injetam um efeito extra ou uma terceira
+tentativa na resposta HTTP real e exigem que a comparação exata falhe.
+O script rejeita controles ausentes ou ignorados, verifica se houve exposição
+de dados privados e remove cada projeto após sucesso, falha ou cancelamento.
 
 <a id="compatibility"></a>
 ## Encerre com segurança e preserve as suítes atuais

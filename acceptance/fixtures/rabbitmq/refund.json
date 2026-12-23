@@ -1,0 +1,17 @@
+{
+  "properties": {
+    "messageId": "${commandId}",
+    "correlationId": "${commandTrace}",
+    "contentType": "application/json",
+    "type": "payment.refund.v1"
+  },
+  "headers": {
+    "schemaVersion": {
+      "type": "int32",
+      "value": 1
+    }
+  },
+  "body": {
+    "paymentId": "${eventPaymentId}"
+  }
+}

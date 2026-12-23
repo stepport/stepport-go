@@ -12,16 +12,23 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-func validateConfig(c Config) error {
-	u, err := url.Parse(c.URL)
+func validURL(raw string) bool {
+	u, err := url.Parse(raw)
 	if err != nil || u.Hostname() == "" || u.User == nil || u.User.Username() == "" ||
-		strings.ContainsAny(c.URL, "?#") || strings.HasSuffix(u.Host, ":") {
-		return errors.New("invalid RabbitMQ observer URL")
+		strings.ContainsAny(raw, "?#") || strings.HasSuffix(u.Host, ":") {
+		return false
 	}
 	p, _ := u.User.Password()
-	uri, err := amqp.ParseURI(c.URL)
+	uri, err := amqp.ParseURI(raw)
 	if err != nil || p == "" || uri.Port < 1 || uri.Port > 65535 ||
 		len(uri.Vhost) > 255 || strings.ContainsAny(uri.Vhost+uri.Username+p, "\x00\r\n") {
+		return false
+	}
+	return true
+}
+
+func validateConfig(c Config) error {
+	if !validURL(c.URL) {
 		return errors.New("invalid RabbitMQ observer URL")
 	}
 	if c.SetupTimeout <= 0 || c.SetupTimeout > time.Minute ||
@@ -36,23 +43,34 @@ func validateConfig(c Config) error {
 
 var segment = regexp.MustCompile("^[A-Za-z0-9_-]+$")
 
-func validRoute(s string, exchange bool) bool {
+func validRoute(s string, exact bool) bool {
 	if s == "" || len(s) > 255 {
 		return false
 	}
 	for part := range strings.SplitSeq(s, ".") {
-		if !exchange && (part == "*" || part == "#") {
+		if !exact && (part == "*" || part == "#") {
 			continue
 		}
-		if !segment.MatchString(part) || (exchange && strings.EqualFold(part, "commands")) {
+		if !segment.MatchString(part) {
 			return false
 		}
 	}
 	return true
 }
 
+// Partition exchange names so a test observer cannot make a missing
+// command queue appear routable to a mandatory publisher.
+func commandExchange(exchange string) bool {
+	for part := range strings.SplitSeq(exchange, ".") {
+		if strings.EqualFold(part, "commands") {
+			return true
+		}
+	}
+	return false
+}
+
 func validateBinding(b Binding) error {
-	if !validRoute(b.Exchange, true) || !validRoute(b.Key, false) || len(b.AdditionalKeys) > 15 {
+	if commandExchange(b.Exchange) || !validRoute(b.Exchange, true) || !validRoute(b.Key, false) || len(b.AdditionalKeys) > 15 {
 		return errors.New("invalid RabbitMQ event binding")
 	}
 	// AMQP reports the routing key, not which binding matched. With a
@@ -70,25 +88,59 @@ func validateBinding(b Binding) error {
 	return nil
 }
 
+type brokerConnection struct {
+	channel     func() (*amqp.Channel, error)
+	closeDriver func(time.Time) error
+	abort       func()
+	detach      func() bool
+}
+
+// The driver's heartbeat reader can refresh a socket read deadline while
+// waiting for connection.close-ok. Keep a separate hard stop on the original
+// socket, even when the caller's context has already been detached.
+func (c *brokerConnection) CloseDeadline(deadline time.Time) error {
+	c.detach()
+	timer := time.AfterFunc(time.Until(deadline), c.abort)
+	err := c.closeDriver(deadline)
+	if !timer.Stop() || !time.Now().Before(deadline) {
+		return context.DeadlineExceeded
+	}
+	return err
+}
+
+func dial(ctx context.Context, raw string) (*brokerConnection, error) {
+	// Keep cancellation active through TLS, AMQP setup and all synchronous
+	// channel RPCs. The driver clears socket deadlines after the handshake.
+	c := new(brokerConnection)
+	conn, err := amqp.DialConfig(raw, amqp.Config{
+		Heartbeat: 5 * time.Second,
+		Dial: func(network, addr string) (net.Conn, error) {
+			socket, err := new(net.Dialer).DialContext(ctx, network, addr)
+			if err == nil {
+				c.abort = func() { _ = socket.Close() }
+				c.detach = context.AfterFunc(ctx, c.abort)
+			}
+			return socket, err
+		},
+	})
+	if err != nil {
+		if c.detach != nil {
+			c.detach()
+		}
+		return nil, err
+	}
+	c.channel = conn.Channel
+	c.closeDriver = conn.CloseDeadline
+	return c, nil
+}
+
 func start(parent context.Context, c Config, b Binding) (*observation, error) {
 	if err := parent.Err(); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(parent, c.SetupTimeout)
 	defer cancel()
-	// Keep cancellation active through TLS, AMQP setup and all synchronous
-	// channel RPCs. The driver clears socket deadlines after the handshake.
-	var interrupt func() bool
-	conn, err := amqp.DialConfig(c.URL, amqp.Config{
-		Heartbeat: 5 * time.Second,
-		Dial: func(network, addr string) (net.Conn, error) {
-			socket, err := new(net.Dialer).DialContext(ctx, network, addr)
-			if err == nil {
-				interrupt = context.AfterFunc(ctx, func() { _ = socket.Close() })
-			}
-			return socket, err
-		},
-	})
+	conn, err := dial(ctx, c.URL)
 	if err != nil {
 		return nil, errors.Join(ctx.Err(), errors.New("RabbitMQ observer connection failed"))
 	}
@@ -98,7 +150,7 @@ func start(parent context.Context, c Config, b Binding) (*observation, error) {
 	o := newObservation(c)
 	o.connection = conn
 	events, err := subscribe(conn, b)
-	interrupt()
+	conn.detach()
 	if err = errors.Join(ctx.Err(), err); err != nil {
 		return nil, errors.Join(err, o.close(context.WithoutCancel(parent)))
 	}
@@ -114,9 +166,9 @@ type subscription struct {
 	closed     <-chan *amqp.Error
 }
 
-func subscribe(conn *amqp.Connection, b Binding) (subscription, error) {
+func subscribe(conn *brokerConnection, b Binding) (subscription, error) {
 	var s subscription
-	ch, err := conn.Channel()
+	ch, err := conn.channel()
 	if err != nil {
 		return s, errors.New("RabbitMQ observer channel setup failed")
 	}

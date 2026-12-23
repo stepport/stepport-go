@@ -19,6 +19,11 @@
       "id": "rabbitmq.capture",
       "pattern": "I save the RabbitMQ observer {string} field {string} as {string}",
       "example": "I save the RabbitMQ observer \"authorizations\" field \"$.body.paymentId\" as \"eventPaymentId\""
+    },
+    {
+      "id": "rabbitmq.send",
+      "pattern": "I send a RabbitMQ command to {string} using {string}",
+      "example": "I send a RabbitMQ command to \"refunds\" using \"rabbitmq/refund.json\""
     }
   ],
   "stepCases": [
@@ -104,6 +109,38 @@
     },
     {
       "text": "I save the RabbitMQ observer \"authorizations\" field $.body.paymentId as \"eventPaymentId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I send a RabbitMQ command to \"refunds\" using \"rabbitmq/refund.json\"",
+      "expected": "rabbitmq.send"
+    },
+    {
+      "text": "I send a RabbitMQ command to refunds using \"rabbitmq/refund.json\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I send a RabbitMQ command to \"\" using \"rabbitmq/refund.json\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I send a RabbitMQ command to \"refunds\" using \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I send a RabbitMQ command to \"refunds\" using rabbitmq/refund.json",
+      "expected": "undefined"
+    },
+    {
+      "text": "I send a RabbitMQ command to \"refunds\" using \"rabbitmq/refund.json\" within \"1s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I send a RabbitMQ command to exchange \"payment.commands\" using \"rabbitmq/refund.json\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I purge the RabbitMQ queue \"payment.refunds\"",
       "expected": "undefined"
     }
   ]

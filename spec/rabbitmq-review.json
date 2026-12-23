@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "proposed",
+  "status": "implemented",
   "protocol": "AMQP 0-9-1",
   "messages": {
     "authorization": {

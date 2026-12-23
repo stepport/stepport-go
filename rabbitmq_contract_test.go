@@ -26,8 +26,8 @@ func TestRabbitMQReview(t *testing.T) {
 		}
 	}
 	readVectors(t, "rabbitmq-review.json", &review)
-	if review.Version != 1 || review.Status != "proposed" || review.Protocol != "AMQP 0-9-1" {
-		t.Fatal("expected the proposed AMQP 0-9-1 review contract, version 1")
+	if review.Version != 1 || review.Status != "implemented" || review.Protocol != "AMQP 0-9-1" {
+		t.Fatal("expected the implemented AMQP 0-9-1 review contract, version 1")
 	}
 
 	sc := newScenario(time.Now, nil)

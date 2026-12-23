@@ -31,7 +31,7 @@ type observation struct {
 	terminal                          error
 
 	cleanupTimeout time.Duration
-	connection     *amqp.Connection
+	connection     *brokerConnection
 	stop, done     chan struct{}
 	closeOnce      sync.Once
 	closeErr       error

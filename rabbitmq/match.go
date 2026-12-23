@@ -106,6 +106,14 @@ func envelope(d delivery) (map[string]any, error) {
 	}
 	headers := make(map[string]any, len(d.headers))
 	for name, v := range d.headers {
+		if name == "x-death" {
+			history, err := deathHistory(v)
+			if err != nil {
+				return nil, err
+			}
+			headers[name] = history
+			continue
+		}
 		kind, value, ok := header(v)
 		if !ok || !utf8.ValidString(name) {
 			return nil, errors.New("unsupported RabbitMQ application header")
