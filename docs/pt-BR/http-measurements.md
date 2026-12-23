@@ -5,7 +5,7 @@ Um recibo pode enviar os headers de imediato e só depois entregar o primeiro
 byte do corpo. Uma nova tentativa pode começar tarde porque a consulta
 anterior demorou. Escolha onde observar cada evento.
 [Execute a suíte de pagamentos](payments.md#run) com os
-[perfis de recibo](https://github.com/stepport/stepport-playground/blob/fb39caacf9dd9b6a56965ebde46f200e30714b92/docs/pt-BR/index.md#receipt)
+[perfis de recibo](https://github.com/stepport/stepport-playground/blob/682cc09b80abaf48136e41c13637a134e32ac482/docs/pt-BR/index.md#receipt)
 da revisão fixada. Todos os limites abaixo são inclusivos. Quando uma
 verificação falha, ela informa o limite esperado e a medida, se disponível.
 
