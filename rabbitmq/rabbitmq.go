@@ -1,4 +1,4 @@
-// Package rabbitmq observes AMQP 0-9-1 events from dedicated queues in Go suites.
+// Package rabbitmq observes AMQP 0-9-1 events and sends optional commands in Go suites.
 package rabbitmq
 
 import (

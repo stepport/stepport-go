@@ -39,7 +39,7 @@ chaves de configuração.
 <a id="payment"></a>
 ## Autorize um pagamento
 
-Inicie um [ambiente novo do Playground](https://github.com/stepport/stepport-playground/blob/9108f8257d5f71f4b6b2bfbf515434d863a353bd/docs/pt-BR/index.md#run)
+Inicie um [ambiente novo do Playground](https://github.com/stepport/stepport-playground/blob/601958a2927990a4e23d19d641000dc63aaab009/docs/pt-BR/index.md#run)
 em outro terminal com as portas padrão, o token sintético e as notificações
 desativadas. Mantenha o ambiente ativo. Na raiz do StepPort Go, use o mesmo
 binário e um terminal sem sobrescritas `STEPPORT_` herdadas. Essas variáveis

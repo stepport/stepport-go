@@ -136,3 +136,33 @@ func TestIndependentBroker(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// An observer that disappears after registration cannot prove that no
+// command was dead-lettered. This control never reads the application DLQ.
+func TestDeadLetterLoss(t *testing.T) {
+	c := transportConfig()
+	c.URL = os.Getenv("RABBITMQ_OBSERVER_URL")
+	b := Binding{Name: "dead", Exchange: "payment.dead", Key: "payment.refund.rejected.v1"}
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	o, err := start(ctx, c, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := o.close(context.WithoutCancel(ctx)); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := o.connection.CloseDeadline(time.Now().Add(c.CleanupTimeout)); err != nil {
+		t.Fatal("could not close dead-letter observer")
+	}
+	select {
+	case <-o.done:
+	case <-ctx.Done():
+		t.Fatal("observer did not stop")
+	}
+	if err := countDeliveries(ctx, o, b, time.Second, 0); err == nil || !strings.Contains(err.Error(), "incomplete observation") {
+		t.Fatal("lost dead-letter observation did not invalidate absence")
+	}
+}

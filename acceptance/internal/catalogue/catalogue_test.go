@@ -41,7 +41,10 @@ func TestSelectedProviders(t *testing.T) {
 	})
 	contract := load(t, fixture+".json")
 	probe := sample{"sample", contract.Forms()}
-	events := rabbitmq.New(rabbitmq.Config{
+	commands := rabbitmq.NewPublisher(rabbitmq.PublisherConfig{
+		URL: "amqp://command:synthetic@localhost/test", Timeout: time.Second, CleanupTimeout: time.Second, MaxBodyBytes: 65536,
+	}, rabbitmq.Destination{Name: "refunds", Exchange: "payment.commands", Key: "payment.refund.v1"})
+	events := commands.WithObserver(rabbitmq.Config{
 		URL: "amqp://observer:synthetic@localhost/test", SetupTimeout: time.Second, CleanupTimeout: time.Second,
 		MaxDeliveries: 32, MaxBodyBytes: 64 << 10, MaxTotalBytes: 1 << 20,
 	}, rabbitmq.Binding{Name: "authorizations", Exchange: "payment.events", Key: "payment.authorized.v1"})

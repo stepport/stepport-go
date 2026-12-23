@@ -1,4 +1,4 @@
-"""Verify authorization counts, replay and mandatory returns in isolated RabbitMQ projects."""
+"""Verify events, command delivery and independent payment effects in isolated RabbitMQ projects."""
 
 import argparse
 import json
@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,7 @@ from run_payment import PLAYGROUND, ROOT, check_contract_fixtures, checkout, pas
 
 BROKER = "rabbitmq:4.4.2-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151"
 PREFIX = "PLAYGROUND_RABBITMQ_"
-ROLES = ("APP", "OBSERVER", "REFERENCE", "COMMAND", "PROVISIONER")
+ROLES = ("APP", "OBSERVER", "REFERENCE", "COMMAND", "PROVISIONER", "DEAD")
 
 
 def verify_inputs(directory, root=ROOT):
@@ -24,11 +25,17 @@ def verify_inputs(directory, root=ROOT):
         raise RuntimeError("unexpected RabbitMQ image")
     remote = json.loads((directory / "contracts/rabbitmq-examples.json").read_bytes())
     local = json.loads((root / "spec/rabbitmq-review.json").read_bytes())
-    if remote["protocol"] != local["protocol"] or remote["authorization"] != local["messages"]["authorization"]:
-        raise RuntimeError("authorization contract differs from pinned Playground")
+    if (any(remote.get(key) != local[key] for key in ("version", "status", "protocol"))
+            or any(remote.get(key) != local["messages"][key] for key in ("authorization", "refund"))):
+        raise RuntimeError("RabbitMQ contract differs from pinned Playground")
+    record = (root / "acceptance/fixtures/rabbitmq/redelivered.json").read_text(encoding="utf-8")
+    expected = json.loads(record.replace("${commandId}", remote["refund"]["properties"]["messageId"])
+                          .replace("${eventPaymentId}", remote["refund"]["body"]["paymentId"]))
+    if remote.get("redelivery") != expected:
+        raise RuntimeError("RabbitMQ redelivery contract differs from pinned Playground")
 
 
-def run_project(directory, *, reference):
+def run_project(directory, *, reference, commands=False):
     run_id = secrets.token_hex(16)
     project = "stepport-rabbit-" + secrets.token_hex(16)
     env = {k: v for k, v in os.environ.items()
@@ -38,6 +45,8 @@ def run_project(directory, *, reference):
     stack = dict(env, PLAYGROUND_PORT="0", CUSTOMER_PORT="0", BANK_PORT="0", RABBITMQ_PORT="0", BANK_TIMEOUT="2s")
     stack[PREFIX + "RUN_ID"] = run_id
     stack[PREFIX + "REFERENCE"] = "on" if reference else "off"
+    if commands:
+        stack[PREFIX + "TEST_TOKEN"] = secrets.token_hex(32)
     passwords = {role: secrets.token_hex(32) for role in ROLES}
     for role, password in passwords.items():
         stack[PREFIX + role + "_PASSWORD"] = password
@@ -67,7 +76,7 @@ def run_project(directory, *, reference):
         result = invoke(["go", "test", "-count=1", "-race", "-json", "-tags=acceptance", "-timeout=75s",
                          "-run", f"^{name}$", "./" + package], ROOT, settings, 240)
         output = result.stdout + result.stderr
-        if any(secret in output for secret in [token, run_id, "amqp://", *passwords.values()]):
+        if any(secret in output for secret in [token, run_id, "amqp://", stack.get(PREFIX + "TEST_TOKEN", token), *passwords.values()]):
             raise RuntimeError("sensitive output from RabbitMQ tests")
         result.stdout = re.sub(r"127\.0\.0\.1:[0-9]+", "[redacted]", result.stdout)
         result.stderr = re.sub(r"127\.0\.0\.1:[0-9]+", "[redacted]", result.stderr)
@@ -80,12 +89,32 @@ def run_project(directory, *, reference):
         compose("up", "--build", "--wait", "--wait-timeout", "120", timeout=360)
         if reference:
             broker = address("rabbitmq", "5672")
-            for role in ("APP", "OBSERVER", "REFERENCE"):
+            roles = ("COMMAND", "OBSERVER", "REFERENCE") if commands else ("APP", "OBSERVER", "REFERENCE")
+            for role in roles:
                 env[f"RABBITMQ_{role}_URL"] = f"amqp://{role.lower()}:{passwords[role]}@{broker}/run-{run_id}"
-            test("rabbitmq", "TestIndependentBroker", [], env)
+            if commands:
+                test("rabbitmq", "TestPublishOutcome", ["timeout", "loss"], env)
+                test("rabbitmq", "TestDeadLetterLoss", [], env)
+            else:
+                test("rabbitmq", "TestIndependentBroker", [], env)
         env.update(APP_URL="http://" + address("playground"), CUSTOMER_URL="http://" + address("customer"),
                    BANK_URL="http://" + address("bank"))
-        if reference:
+        if commands:
+            test("acceptance/rabbitmq", "TestPublisher", ["stock", "unbound", "denied"], env)
+            env[PREFIX + "TEST_TOKEN"] = stack[PREFIX + "TEST_TOKEN"]
+            test("acceptance/rabbitmq", "TestRefunds",
+                 ["P92", "P93", "P94", "P95", "P96", "P97", "P98", "ineffective", "extraEffect",
+                  "wrongReason", "missingBinding", "runaway"], env)
+            # No consumer on the real DLQ here. Six business rejections and
+            # three negative controls each add one, even with no observer.
+            queues = compose("exec", "-T", "rabbitmq", "sh", "-ec",
+                             'rabbitmqctl --quiet list_queues -p "run-$PLAYGROUND_RABBITMQ_RUN_ID" '
+                             '--formatter=json name messages consumers')
+            counts = {q["name"]: (q["messages"], q["consumers"]) for q in json.loads(queues)}
+            if (counts.get("payment.refunds.dead") != (9, 0) or counts.get("payment.refunds") != (0, 1)
+                    or counts.get("payment.command.reference") != (1, 0)):
+                raise RuntimeError("unexpected independent RabbitMQ queue counts")
+        elif reference:
             # The replay cases compare each reference copy. Run before the
             # synthetic routing controls, which leave reference traffic.
             test("acceptance/rabbitmq", "TestReplay",
@@ -109,9 +138,15 @@ def run(directory):
     verify_inputs(directory)
     run_project(directory, reference=True)
     run_project(directory, reference=False)
+    run_project(directory, reference=True, commands=True)
+
+
+def cancel_run(signum, frame):
+    raise KeyboardInterrupt
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, cancel_run)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clone", type=Path, nargs="?", help="local Playground Git clone")
     args = parser.parse_args()

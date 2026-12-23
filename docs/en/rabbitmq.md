@@ -1,5 +1,5 @@
 <a id="overview"></a>
-# Observe RabbitMQ events in a Go suite
+# Observe events and send RabbitMQ commands in a Go suite
 
 An event can arrive before the HTTP response. Register the optional
 [AMQP 0-9-1 extension](../../rabbitmq/rabbitmq.go), start the observer,
@@ -178,7 +178,7 @@ go test -race ./rabbitmq ./acceptance/rabbitmq
 python3 -B scripts/run_rabbitmq.py
 ```
 
-The [runner](../../scripts/run_rabbitmq.py) builds [Playground 9108f82](https://github.com/stepport/stepport-playground/blob/9108f8257d5f71f4b6b2bfbf515434d863a353bd/docs/en/rabbitmq-run.md)
+The [runner](../../scripts/run_rabbitmq.py) builds [Playground 601958a](https://github.com/stepport/stepport-playground/blob/601958a2927990a4e23d19d641000dc63aaab009/docs/en/rabbitmq-run.md)
 from the shared pin. It verifies the image digest and contract, starts
 fresh projects with disposable credentials, and removes them on exit.
 P86 checks a 201, both downstream calls and an independent copy. Controls
@@ -215,10 +215,9 @@ cover local deliveries inside a bounded interval. They cannot establish
 that the service will never publish again.
 
 <a id="future"></a>
-## Review future checks separately
+## Review the portable examples
 
-The command examples below are design contracts. The
-[offline review](../../rabbitmq_contract_test.go) uses recorded
+The [offline review](../../rabbitmq_contract_test.go) uses recorded
 [examples](../../spec/rabbitmq-review.json) without a broker.
 
 ```sh
@@ -234,18 +233,125 @@ go test -count=1 -run '^TestRabbitMQReview$' .
 <a id="send"></a>
 ## Separate publishing from processing
 
-Send once per explicit action. Combine mandatory returns and
-[publisher confirms](https://www.rabbitmq.com/docs/confirms) under one
-deadline. A return means unroutable even with a positive confirm. Report
-a negative confirm separately. Cancellation before dispatch means no send.
-A lost confirmation after dispatch leaves an unknown outcome. Never
-republish automatically.
+Enable the [publisher](../../rabbitmq/publisher.go) explicitly. The suite
+owns the destination names and routes. Provision queues outside Gherkin.
+Give the command account write access only to the required exchange.
+
+```go
+publisher := rabbitmq.NewPublisher(rabbitmq.PublisherConfig{
+    URL: os.Getenv("RABBITMQ_COMMAND_URL"),
+    Timeout: 3 * time.Second, CleanupTimeout: time.Second,
+    MaxBodyBytes: 64 << 10,
+}, rabbitmq.Destination{
+    Name: "refunds", Exchange: "payment.commands", Key: "payment.refund.v1",
+})
+suite.Use(publisher.WithObserver(observerConfig, authorizations))
+```
+
+Pass the observer configuration and binding from [registration](#registration)
+to `WithObserver` for a single combined registration. For sending alone
+use `suite.Use(publisher)`. The observer alone remains read-only. A command
+exchange must have a dot-separated `commands` segment. Observer bindings
+exclude these exchanges so they cannot mask a missing command route.
+Use an exact routing key and a unique case-sensitive name.
+
+In [P92](../../acceptance/rabbitmq/features/refund.feature), generate
+`commandId` and `commandTrace` once and capture `eventPaymentId` from a
+verified authorization. Use the [refund fixture](../../acceptance/fixtures/rabbitmq/refund.json)
+in an explicit action outside any wait.
+
+```gherkin
+When I send a RabbitMQ command to "refunds" using "rabbitmq/refund.json"
+```
+
+Provide a JSON or YAML [template](resources.md) with exactly three objects.
+Unknown destinations and invalid input fail before connecting.
+
+| Object | Rules after rendering |
+|---|---|
+| `properties` | Set `contentType` to `application/json`. Supply `messageId`, `correlationId` and `type` as nonblank UTF-8 strings of at most 255 bytes each, without NUL, CR or LF. |
+| `headers` | Up to 16 names, matching `[A-Za-z_][A-Za-z0-9_-]{0,62}` excluding `x-` in either case. Use a `type` and a `value` for each. Choose `longstr`, `bool`, `void` with null, or a signed integer of type `int8`, `int16`, `int32` or `int64`. The encoded table limit is 2 KiB. |
+| `body` | Only this object becomes the JSON payload. Set `MaxBodyBytes` between 2 bytes and 16 MiB within the broker's limit. |
+
+Each action makes one mandatory publish on a dedicated connection. Rendering,
+connection setup and [publisher confirmation](https://www.rabbitmq.com/docs/confirms)
+share one timeout. Earlier caller deadlines apply. Cleanup has a separate
+budget, even after cancellation. Both budgets must be positive and at most
+one minute. A return means unroutable even with a positive confirmation.
+A negative confirmation means rejected. Permission denial and cancellation
+before dispatch have separate diagnostics. A lost confirmation after dispatch
+leaves the outcome unknown. The sender never retries automatically.
+
+Try the inventory reservation in the [portable cases](../../spec/rabbitmq-send.json).
+The [broker checks](../../rabbitmq/publisher_acceptance_test.go) interrupt
+replies while a separate queue receives the command. Check the consumer's
+effect independently even after a successful confirmation.
 
 | Question | Independent check |
 |---|---|
 | Was the refund applied? | Poll only the HTTP lookup for `REFUNDED`. Check one applied transition in the service's scoped record and no extra customer or bank calls. A confirm alone cannot prove processing. |
 | Was the command redelivered? | After the effect, interrupt the worker before acknowledgement. Require one send, two worker attempts for the same ID, the second marked as redelivered, and one transition. Compare with two explicit sends. The observer's own flag describes only its copy. |
 | Was an invalid command rejected? | Check zero effects. On the dead-letter exchange, inspect the original identity and the [death entry](https://www.rabbitmq.com/docs/dlx) for `payment.refunds` and reason `rejected`. Its count measures dead-lettering. Verify actual arrival in `payment.refunds.dead` independently through the service fixture. |
+
+<a id="refunds"></a>
+## Verify the worker independently
+
+The runner builds a third project for commands, with fresh credentials
+for the worker controls. It checks the shared Playground pin against the
+[command contract](../../spec/rabbitmq-review.json) and the
+[attempt record](../../acceptance/fixtures/rabbitmq/redelivered.json).
+Run the [same command](#run) twice. The [acceptance harness](../../acceptance/rabbitmq/commands_test.go)
+counts HTTP writes at a loopback proxy. Only GET runs inside a two-second
+`Eventually` check. The following HTTP steps verify the response again.
+
+Every case creates one payment and checks exactly one customer and one
+bank call. Start with a verified event except for [P94](../../acceptance/rabbitmq/features/ineligible.feature),
+whose declined payment has no authorization. Compare the HTTP identity and
+status with the command's ordered attempts and applied transition count.
+
+| Case | Expected result in the [scenarios](../../acceptance/rabbitmq/features/refund.feature) |
+|---|---|
+| P92 | One send, one `APPLIED`, one effect. The same payment becomes `REFUNDED`. A later HTTP refund returns 409 `ALREADY_REFUNDED`. |
+| P93 | Two explicit sends with one ID produce `APPLIED` and `DUPLICATE`, both delivery flags false. A changed target produces `ID_CONFLICT`. A new command ID gives `ALREADY_REFUNDED` and zero effects. |
+| P94 | The worker reports `NOT_AUTHORIZED` and zero effects. The payment stays `DECLINED`. |
+| P95 | Interrupt the worker once between the transition and acknowledgement. One send gives two attempts with one ID, the second flagged as redelivered. Check one effect and zero dead letters over two seconds. |
+| P96, P98 | An unsupported version or missing `paymentId` gives `INVALID_COMMAND`. Check zero effects and an unchanged authorization. The independent Playground client also sends invalid JSON. |
+| P97 | Requeue once, then reject. Check `RETRY`, `EXHAUSTED`, zero effects and one dead letter. A fresh ID then refunds the same payment. |
+
+The flag is a redelivery hint on the **worker's** copy. Use the controlled
+interruption, the send count and the scoped attempt sequence together.
+In-memory evidence expires with the instance. A restart loses deduplication
+state and the test must start again.
+
+<a id="deaths"></a>
+## Check the original and current routes
+
+Bind a dedicated observer to `payment.dead` before sending. Compare its
+[delivery](../../acceptance/fixtures/rabbitmq/rejected.json) on
+`payment.refund.rejected.v1` with the original command ID, trace and body.
+The observer never consumes the service queues. The runner checks their
+depth separately. The pinned Playground tests also read the actual
+`payment.refunds.dead` queue with a dedicated credential to prove receipt.
+A test binding alone can hide a missing application route.
+
+Use the existing receipt step with a fixture that allows extra fields for
+other broker metadata. The [projection](../../rabbitmq/death.go) requires
+a nonempty `x-death` array with up to 256 tables. It indexes each history
+entry by source queue and reason. Require a positive AMQP int64 count,
+the original exchange and a nonempty array of routing keys. Duplicate
+pairs, malformed entries and incorrect types invalidate the evidence.
+The count measures dead-letterings for that pair. It can be one after
+two processing attempts. See the [stock example](../../spec/rabbitmq-death.json)
+and [tests](../../rabbitmq/death_test.go) with earlier unrelated entries.
+
+If a confirmed publication leaves the payment authorized, check the
+worker's health and the destination key. A reference-only route reproduces
+this failure. An unbound observer reports no deliveries, a wrong reason
+reports a mismatch, and a disconnect invalidates the observation. Other
+controls inject an extra effect or a third attempt into a real HTTP
+response and require the exact fixture to fail. The runner rejects skipped
+or missing controls, checks for private output and removes each project
+on success, failure or cancellation.
 
 <a id="compatibility"></a>
 ## Stop safely and preserve existing suites

@@ -100,8 +100,8 @@ For Redis changes, run `python3 -B scripts/run_redis.py` separately.
 and a disposable primary. Keep fixture writes outside the read-only step.
 
 For [RabbitMQ](docs/en/rabbitmq.md#run) changes, run
-`python3 -B scripts/run_rabbitmq.py` twice. Keep the [event grammar](spec/rabbitmq.json)
-aligned with P86–P91, the independent reference subscriber and routing controls.
+`python3 -B scripts/run_rabbitmq.py` twice. Keep the [RabbitMQ grammar](spec/rabbitmq.json)
+aligned with P86–P98, independent routing checks and worker failure controls.
 Use the same pinned Playground revision for all acceptance suites.
 
 ## Check a release candidate

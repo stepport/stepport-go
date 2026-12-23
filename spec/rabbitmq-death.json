@@ -1,0 +1,18 @@
+{
+  "exchange": "warehouse.dead",
+  "routingKey": "stock.rejected.v1",
+  "headers": {
+    "x-death": {
+      "type": "array",
+      "value": {
+        "stock.reserve": {
+          "rejected": {
+            "count": 9007199254740993,
+            "exchange": "warehouse.commands",
+            "routing-keys": ["stock.reserve.v1"]
+          }
+        }
+      }
+    }
+  }
+}

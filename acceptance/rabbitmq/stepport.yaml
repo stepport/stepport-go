@@ -8,6 +8,15 @@ httpclient:
   endpoints:
     create-payment: {method: POST, path: /payments}
     get-event-payment: {method: GET, path: "/payments/${eventPaymentId}"}
+    refund-payment: {method: POST, path: "/payments/${eventPaymentId}/refund"}
+    arm-fault: {method: POST, path: "/test/rabbitmq/commands/${commandId}/fault"}
+    get-command: {method: GET, path: "/test/rabbitmq/commands/${commandId}"}
+assertions:
+  fixtures:
+    rabbitmq/rejected.json: {allowExtraFields: true}
+    rabbitmq/rejected-version.json: {allowExtraFields: true}
+    rabbitmq/rejected-body.json: {allowExtraFields: true}
+    rabbitmq/wrong-reason.json: {allowExtraFields: true}
 httpmock:
   providers:
     customer: {type: wiremock, url: "${env.CUSTOMER_URL}"}

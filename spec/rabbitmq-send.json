@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "destination": {
+    "name": "inventory",
+    "exchange": "warehouse.commands",
+    "key": "stock.reserve.v1"
+  },
+  "fixture": {
+    "properties": {
+      "messageId": "reserve-7",
+      "correlationId": "${batch}",
+      "contentType": "application/json",
+      "type": "stock.reserve.v1"
+    },
+    "headers": {
+      "schemaVersion": {"type": "int32", "value": 1},
+      "priority": {"type": "int8", "value": -1},
+      "aisle": {"type": "int16", "value": 318},
+      "revision": {"type": "int64", "value": 9007199254740993},
+      "zone": {"type": "longstr", "value": "north"},
+      "urgent": {"type": "bool", "value": false},
+      "note": {"type": "void", "value": null}
+    },
+    "body": {"sku": "${sku}", "quantity": "${quantity}", "revision": 9007199254740993}
+  },
+  "variables": {"batch": "batch-42", "sku": "book-1", "quantity": 2},
+  "cases": [
+    {"name": "ack", "dispatches": 1, "outcome": "confirmed"},
+    {"name": "return then ack", "dispatches": 1, "outcome": "unroutable"},
+    {"name": "return then loss", "dispatches": 1, "outcome": "unroutable"},
+    {"name": "nack", "dispatches": 1, "outcome": "rejected"},
+    {"name": "canceled before setup", "dispatches": 0, "outcome": "canceled before dispatch"},
+    {"name": "canceled before publish", "dispatches": 0, "outcome": "canceled before dispatch"},
+    {"name": "timeout during setup", "dispatches": 0, "outcome": "canceled before dispatch"},
+    {"name": "setup failure", "dispatches": 0, "outcome": "setup failed"},
+    {"name": "permission denied", "dispatches": 1, "outcome": "permission denied"},
+    {"name": "connection loss", "dispatches": 1, "outcome": "outcome unknown"},
+    {"name": "timeout after dispatch", "dispatches": 1, "outcome": "outcome unknown"},
+    {"name": "canceled after dispatch", "dispatches": 1, "outcome": "outcome unknown"},
+    {"name": "unexpected tag", "dispatches": 1, "outcome": "outcome unknown"},
+    {"name": "write failure", "dispatches": 1, "outcome": "outcome unknown"}
+  ]
+}

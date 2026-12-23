@@ -1,0 +1,22 @@
+{
+  "properties": {
+    "messageId": "${commandId}",
+    "correlationId": "${commandTrace}",
+    "contentType": "application/json",
+    "type": "stock.reserve.v1"
+  },
+  "headers": {
+    "zone": {
+      "type": "longstr",
+      "value": "north"
+    },
+    "revision": {
+      "type": "int64",
+      "value": 9007199254740993
+    }
+  },
+  "body": {
+    "sku": "book-1",
+    "quantity": 2
+  }
+}

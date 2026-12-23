@@ -1,0 +1,11 @@
+{
+  "commandId": "${commandId}",
+  "effects": 0,
+  "attempts": [
+    {
+      "sequence": 1,
+      "redelivered": false,
+      "result": "INVALID_COMMAND"
+    }
+  ]
+}

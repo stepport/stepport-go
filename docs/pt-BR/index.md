@@ -54,7 +54,8 @@ steps opcionais, diagnosticar duas falhas simuladas e voltar à v0.6.0.
 O cenário P86 compara a autorização com a resposta HTTP e confirma que
 um assinante independente recebeu sua própria cópia. [P87–P91](rabbitmq.md#replay)
 contam as entregas durante a repetição e as requisições concorrentes e
-consultam o pagamento pelo ID salvo a partir do evento.
+consultam o pagamento pelo ID salvo a partir do evento. [P92–P98](rabbitmq.md#refunds)
+enviam comandos de estorno e distinguem repetição, reentrega e rejeição.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade

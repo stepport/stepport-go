@@ -1,0 +1,33 @@
+{
+  "exchange": "payment.dead",
+  "routingKey": "payment.refund.rejected.v1",
+  "properties": {
+    "messageId": "${commandId}",
+    "correlationId": "${commandTrace}",
+    "contentType": "application/json",
+    "type": "payment.refund.v1"
+  },
+  "headers": {
+    "schemaVersion": {
+      "type": "int32",
+      "value": 2
+    },
+    "x-death": {
+      "type": "array",
+      "value": {
+        "payment.refunds": {
+          "rejected": {
+            "count": 1,
+            "exchange": "payment.commands",
+            "routing-keys": [
+              "payment.refund.v1"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "body": {
+    "paymentId": "${eventPaymentId}"
+  }
+}

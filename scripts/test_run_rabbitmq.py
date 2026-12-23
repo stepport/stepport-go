@@ -18,6 +18,16 @@ ENTRY = "rabbitmq authorization payment_id=76392685-759b-4f98-a75f-15cdb9eba1b6 
 
 def events(name, failure):
     results = [{"Action": "pass", "Test": name, "Output": "127.0.0.1:3013"}]
+    command_tests = {
+        "TestPublisher": ("stock", "unbound", "denied"),
+        "TestPublishOutcome": ("timeout", "loss"),
+        "TestRefunds": ("P92", "P93", "P94", "P95", "P96", "P97", "P98", "ineffective", "extraEffect",
+                        "wrongReason", "missingBinding", "runaway"),
+    }
+    for case in command_tests.get(name, ()):
+        results.append({"Action": "pass", "Test": name + "/" + case})
+    if name == "TestRefunds" and failure == "missing-retry":
+        results.pop()
     if name == "TestReplay":
         for case in ("P87", "P88", "P89", "P90", "P91", "missing", "unrelated",
                      "duplicate", "changed", "ambiguous"):
@@ -45,7 +55,11 @@ class RabbitMQRunnerTest(unittest.TestCase):
             for name in ("payments.json", "examples.json"):
                 (directory / "contracts" / name).write_bytes((ROOT / "acceptance/fixtures/contracts" / name).read_bytes())
             spec = json.loads((ROOT / "spec/rabbitmq-review.json").read_bytes())
-            example = dict(protocol=spec["protocol"], authorization=spec["messages"]["authorization"])
+            example = {key: spec[key] for key in ("version", "status", "protocol")}
+            example.update(spec["messages"])
+            record = (ROOT / "acceptance/fixtures/rabbitmq/redelivered.json").read_text(encoding="utf-8")
+            example["redelivery"] = json.loads(record.replace("${commandId}", example["refund"]["properties"]["messageId"])
+                                               .replace("${eventPaymentId}", example["refund"]["body"]["paymentId"]))
             contract = directory / "contracts/rabbitmq-examples.json"
             dockerfile = directory / "rabbitmq/Dockerfile"
             dockerfile.write_text("FROM rabbitmq:latest")
@@ -53,7 +67,7 @@ class RabbitMQRunnerTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "image"):
                 run(directory)
             dockerfile.write_text("FROM " + BROKER)
-            for change in (dict(protocol="other"), dict(authorization={})):
+            for change in (dict(protocol="other"), dict(authorization={}), dict(refund={}), dict(redelivery={})):
                 contract.write_text(json.dumps(example | change))
                 with self.assertRaisesRegex(RuntimeError, "contract"):
                     run(directory)
@@ -61,7 +75,7 @@ class RabbitMQRunnerTest(unittest.TestCase):
             contract.write_text(json.dumps(example))
             with patch("run_rabbitmq.run_project") as project:
                 run(directory)
-                self.assertEqual([call.kwargs["reference"] for call in project.call_args_list], [True, False])
+                self.assertEqual([call.kwargs["reference"] for call in project.call_args_list], [True, False, True])
 
     def test_isolated_projects_and_accounts(self):
         projects, secrets = set(), set()
@@ -78,7 +92,7 @@ class RabbitMQRunnerTest(unittest.TestCase):
             token = stack["PLAYGROUND_TOKEN"]
             secrets.update((token, run_id))
             expected = {"PLAYGROUND_TOKEN": token}
-            for role in ("APP", "OBSERVER", "REFERENCE", "COMMAND", "PROVISIONER"):
+            for role in ("APP", "OBSERVER", "REFERENCE", "COMMAND", "PROVISIONER", "DEAD"):
                 password = stack["PLAYGROUND_RABBITMQ_" + role + "_PASSWORD"]
                 self.assertRegex(password, r"^[0-9a-f]{64}$")
                 secrets.add(password)
@@ -92,7 +106,7 @@ class RabbitMQRunnerTest(unittest.TestCase):
                 self.assertEqual(tests["TestReplay"], expected)
             self.assertEqual(tests["TestPaymentEvents" if reference else "TestNoBinding"], expected)
         self.assertEqual(len(projects), 3)
-        self.assertEqual(len(secrets), 21)
+        self.assertEqual(len(secrets), 24)
 
     def test_cleanup_redaction_and_exact_results(self):
         for failure in ("up", "start-timeout", "go-timeout", "interrupt", "go", "token", "url",
@@ -103,7 +117,21 @@ class RabbitMQRunnerTest(unittest.TestCase):
             with self.subTest(failure=failure):
                 self.exercise(False, failure)
 
-    def exercise(self, reference, failure=None):
+    def test_commands(self):
+        stack, tests, _ = self.exercise(True, commands=True)
+        self.assertEqual(list(tests), ["TestPublishOutcome", "TestDeadLetterLoss", "TestPublisher", "TestRefunds"])
+        for name, env in tests.items():
+            self.assertIn("RABBITMQ_COMMAND_URL", env)
+            self.assertNotIn("RABBITMQ_APP_URL", env)
+            self.assertNotIn("RABBITMQ_DEAD_URL", env)
+            key = "PLAYGROUND_RABBITMQ_TEST_TOKEN"
+            self.assertRegex(stack[key], r"^[0-9a-f]{64}$")
+            self.assertEqual(env.get(key), stack[key] if name == "TestRefunds" else None)
+        for failure in ("missing-retry", "missing-dlq", "extra-retry", "worker-token", "interrupt"):
+            with self.subTest(failure=failure):
+                self.exercise(True, failure, commands=True)
+
+    def exercise(self, reference, failure=None, *, commands=False):
         overrides = dict(PLAYGROUND_TOKEN="external", STEPPORT_HTTPCLIENT__BASEURL="external",
                          COMPOSE_PROJECT_NAME="external", RABBITMQ_OBSERVER_URL="external",
                          AMQP_URL="external", PLAYGROUND_RABBITMQ_APP_PASSWORD="external", REDIS_ADDR="external")
@@ -123,6 +151,8 @@ class RabbitMQRunnerTest(unittest.TestCase):
                 name = args[args.index("-run") + 1].strip("^$")
                 tests[name] = env.copy()
                 output = env["PLAYGROUND_TOKEN"] if failure == "token" else events(name, failure)
+                if failure == "worker-token" and name == "TestRefunds":
+                    output = env["PLAYGROUND_RABBITMQ_TEST_TOKEN"]
                 error = env["RABBITMQ_OBSERVER_URL"] if failure == "url" else "127.0.0.1:3013"
                 return subprocess.CompletedProcess(args, int(failure == "go"), output, error)
             self.assertIn("compose.rabbitmq.yaml", args)
@@ -130,6 +160,10 @@ class RabbitMQRunnerTest(unittest.TestCase):
             if "port" in args:
                 output = {"external": "0.0.0.0:3010", "multiple": "127.0.0.1:1\n127.0.0.1:2",
                           "out-of-range": "127.0.0.1:65536"}.get(failure, f"127.0.0.1:{PORTS[args[-2]]}")
+            if "list_queues" in args[-1]:
+                output = json.dumps([dict(name="payment.refunds", messages=int(failure == "extra-retry"), consumers=1),
+                                     dict(name="payment.refunds.dead", messages=0 if failure == "missing-dlq" else 9, consumers=0),
+                                     dict(name="payment.command.reference", messages=1, consumers=0)])
             if "logs" in args:
                 outcomes = {"missing-log": [], "duplicate-log": ["unroutable"] * 2,
                             "mixed-log": ["confirmed", "unroutable"]}.get(failure, ["unroutable"])
@@ -144,23 +178,24 @@ class RabbitMQRunnerTest(unittest.TestCase):
                 expected = {"go": subprocess.CalledProcessError, "interrupt": KeyboardInterrupt,
                             "start-timeout": subprocess.TimeoutExpired, "go-timeout": subprocess.TimeoutExpired}
                 with self.assertRaises(expected.get(failure, RuntimeError)) as caught:
-                    run_project(Path("stack"), reference=reference)
+                    run_project(Path("stack"), reference=reference, commands=commands)
                 if isinstance(caught.exception, subprocess.TimeoutExpired):
                     self.assertIsNone(caught.exception.stdout)
                     self.assertIsNone(caught.exception.stderr)
             else:
-                run_project(Path("stack"), reference=reference)
-        commands = [c.args[0] for c in calls.call_args_list if c.args[0][0] == "docker"]
-        projects = {cmd[cmd.index("-p") + 1] for cmd in commands}
+                run_project(Path("stack"), reference=reference, commands=commands)
+        docker_commands = [c.args[0] for c in calls.call_args_list if c.args[0][0] == "docker"]
+        projects = {cmd[cmd.index("-p") + 1] for cmd in docker_commands}
         self.assertEqual(len(projects), 1)
-        self.assertIn("up", commands[0])
-        self.assertEqual(commands[-2][-4:], ["down", "--volumes", "--rmi", "local"])
-        self.assertIn("ps", commands[-1])
+        self.assertIn("up", docker_commands[0])
+        self.assertEqual(docker_commands[-2][-4:], ["down", "--volumes", "--rmi", "local"])
+        self.assertIn("ps", docker_commands[-1])
         stack = calls.call_args_list[0].kwargs["env"]
         logs = output.getvalue() + errors.getvalue() + str([c.args for c in calls.call_args_list])
         if failure:
             logs += str(caught.exception)
         for secret in ("private", "127.0.0.1:", "amqp://", stack["PLAYGROUND_TOKEN"],
-                       stack["PLAYGROUND_RABBITMQ_RUN_ID"], stack["PLAYGROUND_RABBITMQ_OBSERVER_PASSWORD"]):
+                       stack["PLAYGROUND_RABBITMQ_RUN_ID"], stack["PLAYGROUND_RABBITMQ_OBSERVER_PASSWORD"],
+                       stack.get("PLAYGROUND_RABBITMQ_TEST_TOKEN", "private")):
             self.assertNotIn(secret, logs)
         return stack, tests, projects.pop()

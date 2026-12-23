@@ -21,10 +21,10 @@ python3 -B scripts/run_postgresql.py
 ```
 
 O [executor](../../scripts/run_postgresql.py) verifica uma cópia limpa do
-[Playground 9108f82](https://github.com/stepport/stepport-playground/tree/9108f8257d5f71f4b6b2bfbf515434d863a353bd)
+[Playground 601958a](https://github.com/stepport/stepport-playground/tree/601958a2927990a4e23d19d641000dc63aaab009)
 e compila o serviço localmente. Para obter o mesmo commit de um clone local,
 acrescente `../stepport-playground` ao comando. Cada projeto tem seu próprio
-serviço, duas instâncias do WireMock e o [PostgreSQL 17.12](https://github.com/stepport/stepport-playground/blob/9108f8257d5f71f4b6b2bfbf515434d863a353bd/postgres/Dockerfile)
+serviço, duas instâncias do WireMock e o [PostgreSQL 17.12](https://github.com/stepport/stepport-playground/blob/601958a2927990a4e23d19d641000dc63aaab009/postgres/Dockerfile)
 com imagem fixada por digest. O executor gera credenciais, usa portas
 temporárias de loopback e remove seus recursos mesmo se o teste ou a
 inicialização falhar.
@@ -290,7 +290,7 @@ do teste e o mock que aprova o pagamento definem os demais valores esperados.
 <a id="storage"></a>
 ## Registro de criação no Playground
 
-A [fixture opcional](https://github.com/stepport/stepport-playground/blob/9108f8257d5f71f4b6b2bfbf515434d863a353bd/docs/pt-BR/postgresql.md#configuration)
+A [fixture opcional](https://github.com/stepport/stepport-playground/blob/601958a2927990a4e23d19d641000dc63aaab009/docs/pt-BR/postgresql.md#configuration)
 grava cada nova decisão com resposta 201 em `playground.payment_creations`.
 Alterações, estornos e exclusões afetam apenas o estado atual do pagamento.
 Repetir a criação nunca restaura um pagamento excluído nem insere outra linha.
@@ -303,7 +303,7 @@ Repetir a criação nunca restaura um pagamento excluído nem insere outra linha
 | `currency` | `text NOT NULL` | `BRL` |
 | `status` | `text NOT NULL` | Decisão inicial do banco, `AUTHORIZED` ou `DECLINED` |
 
-A [chave de idempotência](https://github.com/stepport/stepport-playground/blob/9108f8257d5f71f4b6b2bfbf515434d863a353bd/docs/pt-BR/index.md#lifecycle)
+A [chave de idempotência](https://github.com/stepport/stepport-playground/blob/601958a2927990a4e23d19d641000dc63aaab009/docs/pt-BR/index.md#lifecycle)
 vale para todos os clientes de uma instância em execução e fica apenas na
 memória. Dados inválidos não geram chamadas nem gravações. Uma falha na
 consulta do cliente libera a chave. Reutilizar a chave com outros dados
