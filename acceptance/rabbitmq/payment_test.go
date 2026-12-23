@@ -136,7 +136,7 @@ func run(t *testing.T, name string) {
 				return ctx, inject(ctx, publisher, state, name)
 			}
 			if step.Text == matchStep && reference != nil {
-				if err := verifyReference(ctx, reference, state); err != nil {
+				if _, err := readReference(ctx, reference, state); err != nil {
 					return ctx, err
 				}
 				verified = true
@@ -202,10 +202,10 @@ func inject(ctx context.Context, ch *amqp.Channel, s *stepport.Scenario, name st
 	return nil
 }
 
-func verifyReference(ctx context.Context, reference <-chan amqp.Delivery, s *stepport.Scenario) error {
+func readReference(ctx context.Context, reference <-chan amqp.Delivery, s *stepport.Scenario) (amqp.Delivery, error) {
 	select {
 	case <-ctx.Done():
-		return errors.New("no independent authorization")
+		return amqp.Delivery{}, errors.New("no independent authorization")
 	case msg, ok := <-reference:
 		trace, _ := s.Get("trace")
 		id, _ := s.Get("paymentId")
@@ -213,12 +213,12 @@ func verifyReference(ctx context.Context, reference <-chan amqp.Delivery, s *ste
 		if !ok || err != nil || messageID.String() != msg.MessageId || msg.MessageId == id || msg.MessageId == trace ||
 			msg.Exchange != "payment.events" || msg.RoutingKey != "payment.authorized.v1" || msg.Type != msg.RoutingKey ||
 			msg.ContentType != "application/json" || msg.CorrelationId != trace || msg.Headers["schemaVersion"] != int32(1) {
-			return errors.New("independent event metadata mismatch")
+			return amqp.Delivery{}, errors.New("independent event metadata mismatch")
 		}
 		var body map[string]any
 		if json.Unmarshal(msg.Body, &body) != nil || len(body) != 4 || body["paymentId"] != id || body["amount"] != float64(1250) || body["currency"] != "BRL" || body["status"] != "AUTHORIZED" {
-			return errors.New("independent event payload mismatch")
+			return amqp.Delivery{}, errors.New("independent event payload mismatch")
 		}
+		return msg, nil
 	}
-	return nil
 }

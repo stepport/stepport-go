@@ -101,7 +101,7 @@ and a disposable primary. Keep fixture writes outside the read-only step.
 
 For [RabbitMQ](docs/en/rabbitmq.md#run) changes, run
 `python3 -B scripts/run_rabbitmq.py` twice. Keep the [event grammar](spec/rabbitmq.json)
-aligned with P86, the independent reference subscriber and routing controls.
+aligned with P86–P91, the independent reference subscriber and routing controls.
 Use the same pinned Playground revision for all acceptance suites.
 
 ## Check a release candidate

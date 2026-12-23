@@ -1,4 +1,4 @@
-"""Verify observation and an unroutable payment in isolated RabbitMQ projects."""
+"""Verify authorization counts, replay and mandatory returns in isolated RabbitMQ projects."""
 
 import argparse
 import json
@@ -86,6 +86,11 @@ def run_project(directory, *, reference):
         env.update(APP_URL="http://" + address("playground"), CUSTOMER_URL="http://" + address("customer"),
                    BANK_URL="http://" + address("bank"))
         if reference:
+            # The replay cases compare each reference copy. Run before the
+            # synthetic routing controls, which leave reference traffic.
+            test("acceptance/rabbitmq", "TestReplay",
+                 ["P87", "P88", "P89", "P90", "P91", "missing", "unrelated",
+                  "duplicate", "changed", "ambiguous"], env)
             test("acceptance/rabbitmq", "TestPaymentEvents",
                  ["P86", "wrongRoute", "wrongTrace", "wrongPayload", "notReady", "late"], env)
         else:

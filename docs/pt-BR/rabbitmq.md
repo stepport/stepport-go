@@ -196,6 +196,35 @@ preparação, desconexão do consumidor e início tardio. Outro projeto sem
 nenhum dos vínculos deve registrar a devolução da publicação obrigatória.
 Repita o comando para uma segunda execução isolada.
 
+<a id="replay"></a>
+## Verifique a repetição até o fim do intervalo
+
+Execute os [cenários de pagamento](../../acceptance/rabbitmq/features/replay.feature)
+com o comando acima. Cada cenário inicia um observador novo antes do primeiro
+POST. O [teste](../../acceptance/rabbitmq/replay_test.go) conta as requisições
+em um proxy local. Assim detecta um POST repetido por uma asserção mesmo
+quando a idempotência oculta essa repetição nos dois históricos dos mocks.
+
+| Caso | Evidência HTTP | Chamadas ao cliente / banco | Entregas em dois segundos |
+|---|---|---|---|
+| P87 | Criação e repetição devolvem 201 com o mesmo ID e suas próprias correlações. Alterar o valor resulta em 409. O GET pelo ID do pagamento no evento confirma o ID original. | 1 / 1 | 1 com a correlação original |
+| P88 | As duas requisições concorrentes devolvem 201 com o mesmo ID. Cada uma devolve sua própria correlação. | 1 / 1 | 1 com a correlação vista pelos dois mocks, seja qual for a vencedora |
+| P89 | Duas chaves geram IDs de pagamento distintos para o mesmo cliente. | 2 / 2 | 2, verificadas separadamente por ID e correlação |
+| P90 | 201 com decisão de recusa | 1 / 1 | 0 |
+| P91 | 400 para um valor inválido | 0 / 0 | 0 |
+
+O script exige que cada controle negativo falhe pelo motivo esperado.
+Esperar uma autorização para uma recusa indica uma entrega ausente. Uma
+entrega na rota adicional mantém a contagem da rota principal em zero e
+falha na verificação de recebimento. Após a primeira correspondência em
+P87, um publicador de teste aguarda 500 ms e copia a entrega de referência.
+Tanto a cópia idêntica quanto uma com novo ID de mensagem e outra correlação
+causam excesso na contagem. A captura após a contagem de dois pagamentos
+falha por ambiguidade. O controle separado de desconexão rejeita a contagem
+zero após a perda do observador. As verificações cobrem entregas locais
+dentro de um intervalo limitado. Elas não garantem que o serviço nunca
+voltará a publicar.
+
 <a id="future"></a>
 ## Revise separadamente as verificações futuras
 

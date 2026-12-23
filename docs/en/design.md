@@ -98,7 +98,7 @@ P31 also require the original storage check after creation and replay.
 [P86](../../acceptance/rabbitmq/features/payment.feature) uses
 `@needs-rabbitmq` and the [observation steps](rabbitmq.md).
 Keep P99 for [empty selections](check.md) and revisit the two-digit
-limit before exhausting P87–P98.
+limit before exhausting P92–P98.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py

@@ -186,6 +186,34 @@ exercise a wrong key, trace or body, failed setup, a disconnected consumer
 and a late start. A separate project without either binding must report
 a mandatory return. Repeat the command for a second isolated run.
 
+<a id="replay"></a>
+## Verify a replay through the end of the window
+
+Run the [payment scenarios](../../acceptance/rabbitmq/features/replay.feature)
+with the command above. Each scenario arms a new observer before the first
+POST. The [test harness](../../acceptance/rabbitmq/replay_test.go) counts
+requests at a loopback proxy. Replaying a POST inside an assertion would
+otherwise be invisible in both mock journals.
+
+| Case | HTTP evidence | Customer / bank calls | Deliveries in two seconds |
+|---|---|---|---|
+| P87 | Creation and replay return 201 with the same ID and their own traces. Changing the amount returns 409. GET by the event's payment ID verifies the original ID. | 1 / 1 | 1 with the original trace |
+| P88 | Both concurrent requests return 201 with the same ID. Each echoes its own trace. | 1 / 1 | 1 with the trace seen by both mocks, whichever request won |
+| P89 | Two keys yield different payment IDs for one customer. | 2 / 2 | 2, checked separately by ID and trace |
+| P90 | 201 with a declined decision | 1 / 1 | 0 |
+| P91 | 400 for an invalid amount | 0 / 0 | 0 |
+
+The runner requires each negative control to fail for the expected reason.
+Expecting an authorization for a decline reports a missing delivery. A
+delivery on the additional route leaves the primary count at zero and
+fails the receipt check. After the first match in P87 a test publisher
+waits 500 ms and copies the reference delivery. Both an identical copy
+and one with a new message ID and trace cause an excess count. Capturing
+after counting two payments fails as ambiguous. The separate disconnect
+control rejects a zero count after losing the observer. These checks
+cover local deliveries inside a bounded interval. They cannot establish
+that the service will never publish again.
+
 <a id="future"></a>
 ## Review future checks separately
 
