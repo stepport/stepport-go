@@ -166,7 +166,7 @@ func (o *observation) collect(s subscription) {
 				return
 			}
 			if err := o.add(delivery{
-				at: time.Now(), exchange: msg.Exchange, routingKey: msg.RoutingKey,
+				exchange: msg.Exchange, routingKey: msg.RoutingKey,
 				messageID: msg.MessageId, correlationID: msg.CorrelationId,
 				contentType: msg.ContentType, typ: msg.Type, headers: msg.Headers, body: msg.Body,
 			}); err != nil {

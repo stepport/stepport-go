@@ -3,8 +3,8 @@
 
 An event can arrive before the HTTP response. Register the optional
 [AMQP 0-9-1 extension](../../rabbitmq/rabbitmq.go), start the observer,
-then trigger the application once. The [two steps](../../spec/rabbitmq.json)
-check eventual receipt. One match cannot establish a final count.
+then trigger the application once. Use the [observation steps](../../spec/rabbitmq.json)
+to check eventual receipt and count deliveries over a full interval.
 
 <a id="registration"></a>
 ## Register an observer
@@ -58,7 +58,7 @@ application route with an independent subscriber.
 
 The receipt deadline includes rendering and comparison. Earlier caller
 deadlines apply. Setup and cleanup each have an independent positive
-budget of at most one minute. `MaxWait` caps each receipt at one minute
+budget of at most one minute. `MaxWait` caps each receipt or count window at one minute
 or less and defaults to 30 seconds. Every delivery, including unrelated
 traffic, counts toward the limits of 1–4096 events, 1 byte–16 MiB per body
 and up to 64 MiB total including retained metadata. Size the total for
@@ -93,6 +93,46 @@ When I receive a warehouse update
 Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "1s"
 ```
 
+<a id="count"></a>
+## Detect missing or duplicate deliveries
+
+P86 also checks the delivery count. Use zero for sustained absence or
+an integer up to `MaxDeliveries` for the expected number of copies.
+
+```gherkin
+And the RabbitMQ observer "authorizations" delivery count over "2s" should equal 1
+```
+
+The count starts at consumer readiness, including deliveries recorded
+during the HTTP action. The end is exclusive. The clock measures when the
+observer records a copy locally. Publishing, broker queueing and transport
+can precede that instant. A later assertion reads the same history and
+waits only for the remaining time. Size the window to cover every action
+of interest and allow time for delivery.
+
+Count all copies on the primary route, including repeated IDs, changed
+traces and malformed bodies. A wildcard includes the entire subscription.
+Isolate the route or vhost for each test. Check field expectations with
+the separate receipt step, whose own timeout starts when that step runs.
+Its match can occur outside the count interval. Neither check resends
+a request, publishes or removes a delivery from history.
+
+An excess fails immediately. Success and missing deliveries require a
+complete window. The [portable timelines](../../spec/rabbitmq-review.json)
+run against the [counter with a virtual clock](../../rabbitmq/count_test.go).
+
+| Arrival times in ms | Expectation | Decision |
+|---|---|---|
+| 0 | One | Match after 2000 ms if observation stayed healthy |
+| 40 and 1999 | One | Fail on the second delivery, even with identical IDs |
+| 40 and 2000 | One | Only the first belongs to this interval |
+| None | Zero or one | After a complete interval, zero passes and one is missing |
+| None before disconnect at 800 | Zero | Incomplete evidence. Absence cannot be proved |
+
+A shorter deadline, cancellation, lost consumer, reconnect gap or history
+overflow invalidates a pending observation. Never turn a broken observer
+into a successful absence. No claim extends beyond the measured interval.
+
 <a id="run"></a>
 ## Run the payment integration
 
@@ -115,28 +155,13 @@ a mandatory return. Repeat the command for a second isolated run.
 <a id="future"></a>
 ## Review future checks separately
 
-The timeline, capture and command examples below are design contracts.
-Only starting observation and checking eventual receipt are executable.
-The [offline review](../../rabbitmq_contract_test.go) uses recorded
+The command examples below are design contracts. The
+[offline review](../../rabbitmq_contract_test.go) uses recorded
 [examples](../../spec/rabbitmq-review.json) without a broker.
 
 ```sh
 go test -count=1 -run '^TestRabbitMQReview$' .
 ```
-
-The proposed 2000 ms window starts at readiness and excludes the endpoint.
-
-| Arrival times in ms | Expectation | Decision |
-|---|---|---|
-| 0 | One | Match after 2000 ms if observation stayed healthy |
-| 40 and 1999 | One | Fail on the second delivery, even with identical IDs |
-| 40 and 2000 | One | Only the first belongs to this interval |
-| None | Zero or one | After a complete interval, zero passes and one is missing |
-| None before disconnect at 800 | Zero | Incomplete evidence. Absence cannot be proved |
-
-A shorter deadline, cancellation, lost consumer, reconnect gap or history
-overflow invalidates a pending observation. Never turn a broken observer
-into a successful absence. No claim extends beyond the measured interval.
 
 | Example | Required evidence | Failure control |
 |---|---|---|

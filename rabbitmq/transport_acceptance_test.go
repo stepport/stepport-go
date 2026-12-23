@@ -127,6 +127,11 @@ func TestIndependentBroker(t *testing.T) {
 	if history, _, err := o.snapshot(); err == nil || len(history) != 0 {
 		t.Fatal("disconnect left usable evidence")
 	}
+	// The only delivery used an additional key. A broken observer
+	// cannot establish absence on the primary route.
+	if err := countDeliveries(ctx, o, b, time.Second, 0); err == nil || !strings.Contains(err.Error(), "incomplete observation") {
+		t.Fatal("lost connection did not invalidate the count")
+	}
 	if err := o.close(context.Background()); err != nil {
 		t.Fatal(err)
 	}

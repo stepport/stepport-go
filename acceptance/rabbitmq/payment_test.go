@@ -23,6 +23,7 @@ import (
 
 const (
 	startStep = `I start the RabbitMQ observer "authorizations"`
+	countStep = `the RabbitMQ observer "authorizations" delivery count over "2s" should equal 1`
 	matchStep = `the RabbitMQ observer "authorizations" should receive an event matching "rabbitmq/authorized.json" within "2s"`
 )
 
@@ -65,7 +66,8 @@ func run(t *testing.T, name string) {
 		t.Fatal(err)
 	}
 	text := string(feature)
-	if strings.Count(text, startStep) != 1 || strings.Count(text, matchStep) != 1 || strings.Index(text, startStep) > strings.Index(text, "When I send") {
+	if strings.Count(text, startStep) != 1 || strings.Count(text, matchStep) != 1 ||
+		strings.Count(text, countStep) != 1 || strings.Index(text, startStep) > strings.Index(text, "When I send") {
 		t.Fatal("P86 must arm one observer before the request")
 	}
 	var reference <-chan amqp.Delivery
@@ -87,7 +89,8 @@ func run(t *testing.T, name string) {
 			suffix = "    And " + startStep + "\n    And " + strings.Replace(matchStep, "2s", "200ms", 1)
 			want = "no deliveries"
 		}
-		text = strings.Replace(text, "    And "+matchStep, suffix, 1)
+		text, _, _ = strings.Cut(text, "    And "+matchStep)
+		text += suffix
 	default:
 		text = `Feature: Controlled event
  Scenario: Reject invalid evidence

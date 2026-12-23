@@ -83,8 +83,11 @@
     {"name": "absence", "arrivalsMs": [], "observedMs": 2000, "count": 0, "outcome": "match"},
     {"name": "late duplicate", "arrivalsMs": [40,1999], "observedMs": 2000, "count": 1, "outcome": "excess"},
     {"name": "outside window", "arrivalsMs": [40,2000], "observedMs": 2001, "count": 1, "outcome": "match"},
+    {"name": "two copies", "arrivalsMs": [40,40], "observedMs": 2000, "count": 2, "outcome": "match"},
+    {"name": "late first arrival", "arrivalsMs": [2001], "observedMs": 2001, "count": 0, "outcome": "match"},
+    {"name": "unexpected delivery", "arrivalsMs": [1999], "observedMs": 2000, "count": 0, "outcome": "excess"},
     {"name": "short deadline", "arrivalsMs": [40], "observedMs": 1200, "count": 1, "outcome": "incomplete"},
-    {"name": "lost observer", "arrivalsMs": [], "observedMs": 800, "count": 0, "outcome": "incomplete"},
+    {"name": "lost observer", "loss": "disconnect", "arrivalsMs": [], "observedMs": 800, "count": 0, "outcome": "incomplete"},
     {"name": "buffer overflow", "arrivalsMs": [1,2], "observedMs": 2000, "count": 2, "loss": "overflow", "outcome": "incomplete"}
   ]
 }

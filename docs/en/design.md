@@ -96,7 +96,7 @@ examples without executing handlers, Docker or network calls. Only P30 and
 P31 also require the original storage check after creation and replay.
 
 [P86](../../acceptance/rabbitmq/features/payment.feature) uses
-`@needs-rabbitmq` and both [observation forms](rabbitmq.md).
+`@needs-rabbitmq` and the [observation steps](rabbitmq.md).
 Keep P99 for [empty selections](check.md) and revisit the two-digit
 limit before exhausting P87–P98.
 

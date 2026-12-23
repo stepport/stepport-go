@@ -3,8 +3,8 @@
 
 Um evento pode chegar antes da resposta HTTP. Registre a
 [extensão opcional de AMQP 0-9-1](../../rabbitmq/rabbitmq.go), inicie o
-observador e acione a aplicação uma vez. Os [dois steps](../../spec/rabbitmq.json)
-verificam o recebimento até o prazo. Uma correspondência não prova a contagem final.
+observador e acione a aplicação uma vez. Use os [steps de observação](../../spec/rabbitmq.json)
+para verificar o recebimento até o prazo e contar as entregas no intervalo completo.
 
 <a id="registration"></a>
 ## Registre um observador
@@ -97,6 +97,50 @@ When I receive a warehouse update
 Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "1s"
 ```
 
+<a id="count"></a>
+## Detecte entregas ausentes ou duplicadas
+
+P86 também verifica a contagem de entregas. Use zero para exigir ausência
+durante todo o intervalo ou um inteiro até `MaxDeliveries` para indicar o
+número esperado de cópias.
+
+```gherkin
+And the RabbitMQ observer "authorizations" delivery count over "2s" should equal 1
+```
+
+A contagem começa na confirmação de prontidão do consumidor e inclui as
+entregas registradas durante a ação HTTP. O instante final é exclusivo.
+O relógio mede o momento em que o observador registra a cópia localmente.
+A publicação, a entrada na fila do broker e o transporte podem ocorrer
+antes desse instante. Uma verificação posterior lê o mesmo histórico e
+aguarda apenas o tempo restante. Dimensione a janela para cobrir todas as
+ações de interesse e dar tempo para a entrega.
+
+Conte todas as cópias na rota principal, inclusive IDs repetidos,
+correlações alteradas e corpos malformados. Um curinga inclui toda a
+assinatura. Isole a rota ou o vhost para cada teste. Verifique os campos
+com o step de recebimento separado, cujo prazo começa na execução do
+próprio step. A correspondência pode ocorrer fora da janela de contagem.
+Nenhum dos steps reenvia a requisição, publica mensagens ou remove
+entregas do histórico.
+
+O excesso causa falha imediata. O sucesso e a constatação de entregas
+ausentes exigem uma janela completa. Os [exemplos portáveis](../../spec/rabbitmq-review.json)
+exercitam o [contador com relógio virtual](../../rabbitmq/count_test.go).
+
+| Chegadas em ms | Expectativa | Decisão |
+|---|---|---|
+| 0 | Uma | Sucesso após 2000 ms se a observação continuou íntegra |
+| 40 e 1999 | Uma | Falha na segunda entrega, mesmo com IDs idênticos |
+| 40 e 2000 | Uma | Só a primeira pertence a esse intervalo |
+| Nenhuma | Zero ou uma | Após o intervalo completo, zero passa e uma fica faltando |
+| Nenhuma antes da desconexão em 800 | Zero | Evidência incompleta. Não é possível comprovar ausência |
+
+Prazo mais curto, cancelamento, perda do consumidor, lacuna na reconexão
+ou estouro do histórico invalidam uma observação pendente. Uma falha do
+observador nunca comprova ausência. A conclusão vale apenas para o
+intervalo medido.
+
 <a id="run"></a>
 ## Execute a integração de pagamentos
 
@@ -120,29 +164,13 @@ Repita o comando para uma segunda execução isolada.
 <a id="future"></a>
 ## Revise separadamente as verificações futuras
 
-Os exemplos de janelas de observação, captura e comandos abaixo descrevem
-contratos em discussão. Apenas o início da observação e a verificação do
-recebimento são executáveis. A [revisão offline](../../rabbitmq_contract_test.go)
+Os exemplos de comandos abaixo descrevem contratos em discussão.
+A [revisão offline](../../rabbitmq_contract_test.go)
 usa [exemplos gravados](../../spec/rabbitmq-review.json) sem broker.
 
 ```sh
 go test -count=1 -run '^TestRabbitMQReview$' .
 ```
-
-A janela proposta de 2000 ms começa na prontidão e exclui o instante final.
-
-| Chegadas em ms | Expectativa | Decisão |
-|---|---|---|
-| 0 | Uma | Sucesso após 2000 ms se a observação continuou íntegra |
-| 40 e 1999 | Uma | Falha na segunda entrega, mesmo com IDs idênticos |
-| 40 e 2000 | Uma | Só a primeira pertence a esse intervalo |
-| Nenhuma | Zero ou uma | Após o intervalo completo, zero passa e uma fica faltando |
-| Nenhuma antes da desconexão em 800 | Zero | Evidência incompleta. Não é possível comprovar ausência |
-
-Prazo mais curto, cancelamento, perda do consumidor, lacuna na reconexão
-ou estouro do histórico invalidam uma observação pendente. Uma falha do
-observador nunca comprova ausência. A conclusão vale apenas para o
-intervalo medido.
 
 | Exemplo | Evidência necessária | Controle de falha |
 |---|---|---|

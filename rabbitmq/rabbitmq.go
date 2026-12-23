@@ -12,7 +12,7 @@ import (
 )
 
 // Config holds suite-owned connection details and finite budgets per observation.
-// MaxWait limits each eventual receipt step (zero defaults to 30 seconds).
+// MaxWait limits each receipt or count window (zero defaults to 30 seconds).
 // Body bytes are bounded separately from the total retained history.
 type Config struct {
 	URL                                        string
@@ -112,5 +112,6 @@ func (e extension) Register(r *stepport.Registry) error {
 		}
 		return receive(ctx, o, bindings[args.Values[0]], args.Values[1], duration)
 	})
+	registerCount(r, e.cfg, bindings)
 	return nil
 }
