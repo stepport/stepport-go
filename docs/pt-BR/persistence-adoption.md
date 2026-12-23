@@ -59,7 +59,7 @@ Use a suíte Go para os steps de persistência. `stepport run` aceita apenas
 steps integrados.
 
 Os dois executores de persistência exigem Git, Python 3.12 e Docker Compose v2.
-Cada um compila o [Playground 601958a](https://github.com/stepport/stepport-playground/commit/601958a2927990a4e23d19d641000dc63aaab009)
+Cada um compila o [Playground 4220d2e](https://github.com/stepport/stepport-playground/commit/4220d2ea71cbbce58b5f55363d85df8b3dcf598f)
 em projetos isolados. As [verificações independentes da #59](https://github.com/stepport/stepport-playground/issues/59)
 entraram em [059df07](https://github.com/stepport/stepport-playground/commit/059df078742cc2f49640ec37d2bfdfe51604e161)
 sem mudar o serviço nem os perfis do Compose.
