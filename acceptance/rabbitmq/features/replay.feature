@@ -10,6 +10,8 @@ Feature: Count authorizations independently of the HTTP result
   @P87
   Scenario: Keep one original event across a replay and a conflict
     Given the HTTP mock "authorize-payment" is enabled
+    And the HTTP mock "get-customer" should not have been called
+    And the HTTP mock "authorize-payment" should not have been called
     And I set the HTTP request headers
       | name             | value    |
       | Idempotency-Key  | ${key}   |

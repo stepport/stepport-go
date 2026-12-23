@@ -35,7 +35,11 @@ func countRequests(t *testing.T, posts, gets int32) {
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	proxy.Transport = &http.Transport{DisableKeepAlives: true}
-	var creates, lookups, other atomic.Int32
+	var creates, lookups, other, lastStatus atomic.Int32
+	proxy.ModifyResponse = func(resp *http.Response) error {
+		lastStatus.Store(int32(resp.StatusCode))
+		return nil
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/payments":
@@ -51,7 +55,7 @@ func countRequests(t *testing.T, posts, gets int32) {
 	t.Cleanup(func() {
 		server.Close()
 		if creates.Load() != posts || lookups.Load() != gets || other.Load() != 0 {
-			t.Errorf("unexpected HTTP counts: creates=%d lookups=%d other=%d", creates.Load(), lookups.Load(), other.Load())
+			t.Errorf("unexpected HTTP counts: creates=%d lookups=%d other=%d lastStatus=%d", creates.Load(), lookups.Load(), other.Load(), lastStatus.Load())
 		}
 	})
 }
@@ -117,7 +121,7 @@ func runReplay(t *testing.T, tc replayCase) {
 	var matches int32
 	var started time.Time
 	var duplicate <-chan error
-	runs := 0
+	runs, passed := 0, 0
 	runner := godog.TestSuite{Name: "replay", Options: opts, ScenarioInitializer: func(sc *godog.ScenarioContext) {
 		suite.Register(sc)
 		sc.StepContext().Before(func(ctx context.Context, step *godog.Step) (context.Context, error) {
@@ -132,6 +136,7 @@ func runReplay(t *testing.T, tc replayCase) {
 			if status != godog.StepPassed {
 				return ctx, nil
 			}
+			passed++
 			state, _ := stepport.FromContext(ctx)
 			if strings.HasPrefix(step.Text, `I send an HTTP request to "create-payment"`) || step.Text == "I send concurrent HTTP requests" {
 				if time.Since(started) >= 2*time.Second {
@@ -186,11 +191,11 @@ func runReplay(t *testing.T, tc replayCase) {
 		}
 	}
 	if runs != 1 || matches != tc.matches || started.IsZero() {
-		t.Fatalf("expected one observed scenario with %d verified events, got %d", tc.matches, matches)
+		t.Fatalf("after %d successful steps, expected %d verified events in one scenario, got %d", passed, tc.matches, matches)
 	}
 	if tc.failure == "" {
 		if code != 0 || failure != nil {
-			t.Fatal("replay verification failed")
+			t.Fatalf("replay verification failed after %d successful steps", passed)
 		}
 	} else if code == 0 || failure == nil || !strings.Contains(failure.Error(), tc.failure) {
 		t.Fatalf("expected a nonzero result reporting %s", tc.failure)
