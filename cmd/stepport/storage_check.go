@@ -183,10 +183,10 @@ func storageFixture(root, name, id string, literal bool) string {
 		}
 		return "expected a valid storage fixture of at most 1 MiB"
 	}
-	if !storageDocument(doc) {
+	if !optionalDocument(doc, true) {
 		return "invalid storage fixture placeholder or numeric range"
 	}
-	if !postgres && !literal && !redisMatchers(doc, false) {
+	if !postgres && !literal && !fixtureMatchers(doc, false) {
 		return "invalid Redis fixture matcher"
 	}
 	if postgres && !storageUnknownType(doc) {
@@ -195,18 +195,19 @@ func storageFixture(root, name, id string, literal bool) string {
 	return ""
 }
 
-// Validate all strings, even below unknown keys and inside JSON cells.
-func storageDocument(value any) bool {
+// Check strings even below unknown keys. The assertion numeric limits
+// apply to comparisons but not to a JSON body sent as a command.
+func optionalDocument(value any, comparing bool) bool {
 	switch v := value.(type) {
 	case map[string]any:
 		for key, item := range v {
-			if !storageDocument(key) || !storageDocument(item) {
+			if !optionalDocument(key, comparing) || !optionalDocument(item, comparing) {
 				return false
 			}
 		}
 	case []any:
 		for _, item := range v {
-			if !storageDocument(item) {
+			if !optionalDocument(item, comparing) {
 				return false
 			}
 		}
@@ -214,7 +215,7 @@ func storageDocument(value any) bool {
 		_, err := storageTemplate(v)
 		return err == nil
 	case json.Number:
-		return storageDecimal(v.String())
+		return !comparing || storageDecimal(v.String())
 	}
 	return true
 }

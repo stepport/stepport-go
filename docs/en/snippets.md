@@ -62,6 +62,26 @@ Replace example names and fixtures with those in your [registered Go
 suite](persistence-adoption.md). [Check the feature offline](check.md#storage)
 with the same catalogues.
 
+<a id="messaging"></a>
+## Add RabbitMQ completions
+
+Use one of these commands in the [installation steps](#install) with
+the [CLI from this checkout](steps.md#cli).
+
+```sh
+stepport snippets --catalogue rabbitmq
+stepport snippets --guided --catalogue rabbitmq,redis,postgresql
+```
+
+RabbitMQ adds five entries to the 99 built-ins. The three catalogues
+together give 116 entries. Guided mode adds two starters, bringing the
+totals to 106 and 118 respectively. After a Gherkin keyword, try
+`sp-rabbitmq-observe` for a read-only observer or `sp-rabbitmq-send` for
+a command. Guided mode also accepts `sp-messaging-observe` and
+`sp-messaging-send`. Use the names and fixture paths from your
+[Go suite](rabbitmq-adoption.md#overview) and [check the feature](check.md#messaging)
+before running it.
+
 <a id="example"></a>
 ## Start with a passing scenario
 

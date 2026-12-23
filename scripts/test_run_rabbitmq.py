@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import run_warehouse
 from run_rabbitmq import BROKER, ROOT, run, run_project
 
 
@@ -73,8 +74,9 @@ class RabbitMQRunnerTest(unittest.TestCase):
                     run(directory)
             process.assert_not_called()
             contract.write_text(json.dumps(example))
-            with patch("run_rabbitmq.run_project") as project:
+            with patch("run_rabbitmq.run_project") as project, patch("run_rabbitmq.run_warehouse") as external:
                 run(directory)
+                external.assert_called_once_with()
                 self.assertEqual([call.kwargs["reference"] for call in project.call_args_list], [True, False, True])
 
     def test_isolated_projects_and_accounts(self):
@@ -137,7 +139,7 @@ class RabbitMQRunnerTest(unittest.TestCase):
                          AMQP_URL="external", PLAYGROUND_RABBITMQ_APP_PASSWORD="external", REDIS_ADDR="external")
         tests = {}
 
-        def command(args, *, cwd, env, timeout, **kwargs):
+        def command(args, *, cwd=None, env, timeout, **kwargs):
             self.assertGreater(timeout, 0)
             self.assertNotIn("external", env.values())
             if (failure == "start-timeout" and "up" in args) or (failure == "go-timeout" and args[0] == "go"):
@@ -155,6 +157,8 @@ class RabbitMQRunnerTest(unittest.TestCase):
                     output = env["PLAYGROUND_RABBITMQ_TEST_TOKEN"]
                 error = env["RABBITMQ_OBSERVER_URL"] if failure == "url" else "127.0.0.1:3013"
                 return subprocess.CompletedProcess(args, int(failure == "go"), output, error)
+            if args[1] != "compose":
+                return subprocess.CompletedProcess(args, 0, "stale" if failure == "leftovers" else "", "")
             self.assertIn("compose.rabbitmq.yaml", args)
             output = ""
             if "port" in args:
@@ -168,8 +172,6 @@ class RabbitMQRunnerTest(unittest.TestCase):
                 outcomes = {"missing-log": [], "duplicate-log": ["unroutable"] * 2,
                             "mixed-log": ["confirmed", "unroutable"]}.get(failure, ["unroutable"])
                 output = "\n".join(ENTRY + outcome for outcome in outcomes)
-            if failure == "leftovers" and "ps" in args:
-                output = "container"
             return subprocess.CompletedProcess(args, int(failure == "up" and "up" in args), output, "private")
 
         with patch.dict(os.environ, overrides, clear=True), patch("subprocess.run", side_effect=command) as calls, \
@@ -184,12 +186,11 @@ class RabbitMQRunnerTest(unittest.TestCase):
                     self.assertIsNone(caught.exception.stderr)
             else:
                 run_project(Path("stack"), reference=reference, commands=commands)
-        docker_commands = [c.args[0] for c in calls.call_args_list if c.args[0][0] == "docker"]
+        docker_commands = [c.args[0] for c in calls.call_args_list if c.args[0][:2] == ["docker", "compose"]]
         projects = {cmd[cmd.index("-p") + 1] for cmd in docker_commands}
         self.assertEqual(len(projects), 1)
         self.assertIn("up", docker_commands[0])
-        self.assertEqual(docker_commands[-2][-4:], ["down", "--volumes", "--rmi", "local"])
-        self.assertIn("ps", docker_commands[-1])
+        self.assertEqual(docker_commands[-1][-4:], ["down", "--volumes", "--rmi", "local"])
         stack = calls.call_args_list[0].kwargs["env"]
         logs = output.getvalue() + errors.getvalue() + str([c.args for c in calls.call_args_list])
         if failure:
@@ -199,3 +200,76 @@ class RabbitMQRunnerTest(unittest.TestCase):
                        stack.get("PLAYGROUND_RABBITMQ_TEST_TOKEN", "private")):
             self.assertNotIn(secret, logs)
         return stack, tests, projects.pop()
+
+
+class WarehouseRunnerTest(unittest.TestCase):
+    def test_broker_is_disposable_and_accounts_are_scoped(self):
+        definitions, scopes = run_warehouse.topology()
+        self.assertNotEqual(scopes[0][0], scopes[1][0])
+        self.assertEqual(6, len({user["password"] for user in definitions["users"]}))
+        self.assertEqual(6, len(definitions["permissions"]))
+        for host, roles in scopes:
+            for role, (user, password) in roles.items():
+                grant, = [p for p in definitions["permissions"] if p["user"] == user]
+                self.assertEqual(grant["vhost"], host)
+                self.assertRegex(password, "^[a-f0-9]{64}$")
+                if role == "observer":
+                    self.assertNotRegex("warehouse.commands", grant["write"])
+                if role == "command":
+                    self.assertNotRegex("stock.reservations", grant["read"])
+        service = run_warehouse.service()
+        self.assertEqual(service["ports"], ["127.0.0.1:0:5672"])
+        self.assertEqual(service["image"], BROKER)
+        self.assertTrue(service["tmpfs"])
+        for user in definitions["users"]:
+            self.assertNotIn(user["password"], json.dumps(service))
+
+    def test_exact_case_list_and_safe_diagnostics(self):
+        passed = [dict(Test=name, Action="pass", Elapsed=1.0) for name in
+                  ["TestWarehouse", *("TestWarehouse/" + case for case in run_warehouse.CASES)]]
+
+        def verify(rows, error="", code=0):
+            data = "\n".join(map(json.dumps, rows))
+            return run_warehouse.verify_output(subprocess.CompletedProcess([], code, data, error), ["private"])
+
+        self.assertEqual(len(verify(passed)), 15)
+        for rows in (passed[:-1], passed * 2, passed + [dict(Test="other", Action="pass")],
+                     passed + [dict(Test="other", Action="fail")], passed + [dict(Action="skip")]):
+            with self.assertRaises(RuntimeError):
+                verify(rows)
+        with self.assertRaises(RuntimeError):
+            verify(passed, code=1)
+        for secret in ("private", *run_warehouse.PRIVATE):
+            with self.assertRaises(RuntimeError) as failure:
+                verify(passed, error=secret)
+            self.assertNotIn(secret, str(failure.exception))
+
+    def test_cleanup_on_interruption_and_invalid_ports(self):
+        for output in (KeyboardInterrupt(), subprocess.TimeoutExpired([], 1, "private"),
+                       "0.0.0.0:1234", "127.0.0.1:65536", "127.0.0.1:1\n127.0.0.1:2"):
+            with self.subTest(output=type(output)), tempfile.TemporaryDirectory() as folder:
+                calls = []
+
+                def command(args, **kwargs):
+                    calls.append(args)
+                    if "up" in args and isinstance(output, BaseException):
+                        raise output
+                    return subprocess.CompletedProcess(args, 0, output if "port" in args else "", "")
+
+                with patch("subprocess.run", side_effect=command):
+                    expected = KeyboardInterrupt if isinstance(output, KeyboardInterrupt) else RuntimeError
+                    with self.assertRaises(expected) as error:
+                        run_warehouse.run_stacks(Path(folder) / "consumer", {})
+                self.assertNotIn("private", str(error.exception))
+                self.assertEqual(calls[-4][-2:], ["down", "--volumes"])
+                self.assertEqual([args[1] for args in calls[-3:]], ["container", "network", "volume"])
+                for args in calls[-3:]:
+                    self.assertIn("label=com.docker.compose.project=" + calls[0][3], args)
+
+    def test_cleanup_rejects_leftovers(self):
+        clean = subprocess.CompletedProcess([], 0, "", "")
+        stale = subprocess.CompletedProcess([], 0, "private", "")
+        for n in range(3):
+            with patch("subprocess.run", side_effect=[clean] * n + [stale]):
+                with self.assertRaisesRegex(RuntimeError, "removal"):
+                    run_warehouse.check_removed("project", {})

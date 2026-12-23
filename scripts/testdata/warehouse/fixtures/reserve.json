@@ -1,0 +1,13 @@
+{
+  "properties": {
+    "messageId": "${commandId}",
+    "correlationId": "${batch}",
+    "type": "stock.reserve.v1",
+    "contentType": "application/json"
+  },
+  "headers": {
+    "zone": {"type": "longstr", "value": "north"},
+    "priority": {"type": "bool", "value": true}
+  },
+  "body": {"sku": "${item}", "quantity": 2}
+}

@@ -19,11 +19,14 @@ The step text must match exactly after Gherkin removes the keyword.
 validated separately at runtime. These slots describe the portable examples,
 without assuming a particular Godog expression implementation.
 
-The [PostgreSQL](../../spec/postgresql.json) and [Redis](../../spec/redis.json)
+The [PostgreSQL](../../spec/postgresql.json), [RabbitMQ](../../spec/rabbitmq.json)
+and [Redis](../../spec/redis.json)
 contracts each define their own [optional grammar](#optional-grammar). A Go suite recognises
-[`postgresql.row`](postgresql.md#read) or [`redis.record`](redis.md#read)
+[`postgresql.row`](postgresql.md#read), [`rabbitmq.send`](rabbitmq.md) or
+[`redis.record`](redis.md#read)
 only after registering the corresponding extension. The CLI uses the built-in
-catalogue by default. [Select optional forms](steps.md#storage) for offline use.
+catalogue by default. Select [storage](steps.md#storage) and
+[messaging](steps.md#messaging) forms for offline use.
 
 Use the operation's `name` and `value` Data Table for request options.
 Keep repeated query rows in order. Options override defaults for one send,
@@ -55,7 +58,7 @@ Count the original once. Keep one shared `stepCases` array for the extension.
 The [three-form sample](../../internal/cataloguetest/testdata/multiple.json)
 and its [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercise a synthetic owner, `sample`, in Go and Python. They stay outside
-the 99 built-ins and the 14 published optional forms.
+the 99 built-ins and the 17 optional forms in this checkout.
 
 For a new extension, add its name to the sorted
 [list of optional catalogues](../../spec/optional-catalogues.json) with
@@ -63,12 +66,12 @@ For a new extension, add its name to the sorted
 change. Only list implemented owners. Use a lowercase name starting
 with a letter, followed by letters, digits, underscores or hyphens.
 The CLI's [offline definitions](../../cmd/stepport/catalogues.go)
-currently support the two storage owners. RabbitMQ is available in Go. Each definition supplies a contract, a task
+cover all three owners. Each definition supplies a contract, a task
 family, descriptions and its own checks. The CLI only accepts optional
 forms with pattern slots and no Data Table or Doc String. Add checker and
 editor support before publishing other argument shapes. Execution requires
-the registered Go suite. `spec.StorageCatalogue` remains specific to Redis
-and PostgreSQL.
+the registered Go suite. `spec.RabbitMQCatalogue` provides the five forms
+for messaging. `spec.StorageCatalogue` remains specific to Redis and PostgreSQL.
 
 1. Give each form a unique, owner-qualified `id`, a unique `pattern` and
    a concrete `example` without the Gherkin keyword. Register the same
@@ -97,8 +100,9 @@ P31 also require the original storage check after creation and replay.
 
 [P86](../../acceptance/rabbitmq/features/payment.feature) uses
 `@needs-rabbitmq` and the [observation steps](rabbitmq.md).
-Keep P99 for [empty selections](check.md) and revisit the two-digit
-limit before exhausting P92–P98.
+P86–P98 now use all remaining payment tags. Keep P99 for
+[empty selections](check.md) and extend the two-digit limit before adding
+more payment scenarios.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py

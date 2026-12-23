@@ -57,6 +57,10 @@ contam as entregas durante a repetição e as requisições concorrentes e
 consultam o pagamento pelo ID salvo a partir do evento. [P92–P98](rabbitmq.md#refunds)
 enviam comandos de estorno e distinguem repetição, reentrega e rejeição.
 
+[Experimente uma reserva de estoque](rabbitmq-adoption.md) em um módulo externo.
+Consulte a [compatibilidade da mensageria com a v0.7.0](rabbitmq-compatibility.md)
+antes de adotar a extensão.
+
 <a id="compatibility"></a>
 ## Verifique a compatibilidade
 

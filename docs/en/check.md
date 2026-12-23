@@ -1,12 +1,12 @@
 <a id="overview"></a>
-# Check HTTP and storage scenarios offline
+# Check HTTP, storage and messaging scenarios offline
 
 Before starting a service, use `stepport check` to catch an empty tag selection,
 a configuration error or a step that the built-in HTTP suite cannot recognise.
 The command reads local files and environment variables. It starts no scenarios
 and sends no requests to your service or WireMock.
-Use [stepport run](run.md) for built-in steps. For [storage checks](#storage),
-execute the scenarios in Go.
+Use [stepport run](run.md) for built-in steps. For [storage](#storage)
+and [RabbitMQ](#messaging), execute the scenarios in Go.
 
 <a id="example"></a>
 ## Try the HTTP example
@@ -150,6 +150,47 @@ values, custom matchers, column definitions, actual rows, expiry, captures
 and timing. A missing file, unselected step or empty filter fails with 1.
 An unknown or repeated catalogue name fails with 2. `stepport run` rejects
 the flag and rejects selected storage steps before sending any requests.
+
+<a id="messaging"></a>
+## Check RabbitMQ scenarios offline
+
+From the repository root, use the [CLI from this checkout](steps.md#cli)
+with `STEPPORT_` overrides unset. Use distinct mock URLs because the
+scenarios observe both providers. No broker URL or credentials are needed.
+
+```sh
+(
+  cd acceptance/rabbitmq
+  APP_URL=http://127.0.0.1:8080 CUSTOMER_URL=http://127.0.0.1:8081 \
+  BANK_URL=http://127.0.0.1:8082 PLAYGROUND_TOKEN=offline \
+  stepport check --strict --catalogue rabbitmq features
+)
+```
+
+Expect `Checked 13 scenarios, 382 steps.` on stdout. Each selected
+[RabbitMQ step](steps.md#messaging) must match one form without a Data
+Table or Doc String. The checker verifies literal names, JSONPath syntax,
+durations above zero through one minute, counts from 0 to 4096 and JSON
+or YAML files under the fixture root. It checks placeholder syntax, static
+event matchers and command properties, typed headers and body shape.
+It rejects impossible capture paths such as `$.properties.typo` and
+reserved header names even when the suffix comes from a placeholder.
+The actual fields in the event body still depend on the delivery.
+
+Add `--strict` to check scenario references and observer setup. Start
+each observer once before using it. Before capture, match an event or
+verify a count of one on that observer. A typo, missing fixture or
+invalid argument fails with 1. A diagnostic identifies the file and
+line and omits the step text and fixture data.
+
+`deferred:` on stderr leaves a successful check at exit 0. Only the
+[registered Go suite](rabbitmq-adoption.md#overview) can verify bindings,
+configured limits, dynamic values, live topology, actual deliveries and
+capture uniqueness. For commands, verify routing, confirmation and the
+consumer effect. The CLI runs no hooks and publishes nothing. To check
+a mixed feature select `--catalogue rabbitmq,redis,postgresql` before
+the paths. Unknown or repeated names fail with 2. `stepport run` rejects
+the flag and handles only built-ins.
 
 <a id="limits"></a>
 ## Understand the result

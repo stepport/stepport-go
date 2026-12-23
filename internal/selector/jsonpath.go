@@ -91,6 +91,13 @@ func (s jsonStep) appendChildren(dst []any, node any, limit int) ([]any, bool) {
 	return dst, len(dst) <= limit
 }
 
+// ObjectChild reads the next segment after the root or a previously parsed
+// child in a validated JSONPath. An array index cannot select an object member.
+func ObjectChild(rest string) (name, tail string, wildcard, ok bool) {
+	step, tail, ok := childSegment(strings.TrimLeft(rest, jsonSpace))
+	return step.name, tail, step.wildcard, ok && !step.byIndex
+}
+
 func childSegment(s string) (jsonStep, string, bool) {
 	var step jsonStep
 	if tail, ok := strings.CutPrefix(s, "."); ok {

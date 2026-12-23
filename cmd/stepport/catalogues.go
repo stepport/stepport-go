@@ -69,6 +69,23 @@ type catalogueDefinition struct {
 
 func optionalCatalogues() map[string]catalogueDefinition {
 	return map[string]catalogueDefinition{
+		"rabbitmq": {
+			contract:           spec.RabbitMQCatalogue(),
+			check:              (*strictChecker).rabbitMQ,
+			usesFixtureOptions: true,
+			family: stepFamily{
+				ID: "messaging", Level: "optional", Keywords: "rabbitmq amqp broker messaging",
+				Scope:   "Use a registered Go suite with rabbitmq.New for read-only observations, rabbitmq.NewPublisher for commands or WithObserver for both. The CLI only checks offline.",
+				Related: []string{"values", "window"},
+			},
+			purpose: map[string]string{
+				"rabbitmq.observe": "Start a read-only event observer before the action.",
+				"rabbitmq.match":   "Wait for one event matching the route, properties, headers and body together.",
+				"rabbitmq.count":   "Check absence or detect duplicate deliveries over a complete window.",
+				"rabbitmq.capture": "Save one field from a uniquely verified event without reading again.",
+				"rabbitmq.send":    "Publish one command per explicit action and wait for confirmation. Check the consumer effect separately.",
+			},
+		},
 		"redis": {
 			contract:           spec.StorageCatalogue("redis"),
 			check:              (*strictChecker).storage,

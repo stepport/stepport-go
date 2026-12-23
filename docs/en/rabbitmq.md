@@ -81,17 +81,10 @@ types or malformed JSON on the primary route fail immediately. Otherwise
 the step waits for a whole match and distinguishes silence, unrelated
 traffic and mismatches without printing payloads.
 
-For inventory, register `stock` on `warehouse.events` with key
-`stock.changed.v1`. Use the `messages.stock` object from the
-[portable examples](../../spec/rabbitmq-review.json) as `stock.json`.
-Supply your own action for the middle step. The [offline tests](../../rabbitmq/match_test.go)
-exercise the separate correlation header and exact revision 9007199254740993.
-
-```gherkin
-Given I start the RabbitMQ observer "stock"
-When I receive a warehouse update
-Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "1s"
-```
+For inventory, follow the [warehouse example](rabbitmq-adoption.md#observe).
+The [live fixture](../../scripts/testdata/warehouse/fixtures/changed.json)
+and [offline tests](../../rabbitmq/match_test.go) exercise the separate
+correlation header and exact revision 9007199254740993.
 
 <a id="count"></a>
 ## Detect missing or duplicate deliveries
@@ -178,7 +171,7 @@ go test -race ./rabbitmq ./acceptance/rabbitmq
 python3 -B scripts/run_rabbitmq.py
 ```
 
-The [runner](../../scripts/run_rabbitmq.py) builds [Playground 4220d2e](https://github.com/stepport/stepport-playground/blob/4220d2ea71cbbce58b5f55363d85df8b3dcf598f/docs/en/rabbitmq-run.md)
+The [runner](../../scripts/run_rabbitmq.py) builds [Playground c6f6e6e](https://github.com/stepport/stepport-playground/blob/c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120/docs/en/rabbitmq-run.md)
 from the shared pin. It verifies the image digest and contract, starts
 fresh projects with disposable credentials, and removes them on exit.
 P86 checks a 201, both downstream calls and an independent copy. Controls
@@ -365,4 +358,6 @@ headers, payloads and captured values from errors, CLI output and JUnit.
 
 The core, default CLI and HTTP-only suites do not import the AMQP client.
 The 99 built-ins and 12 [storage forms](persistence.md) remain available.
-Use a registered Go suite for RabbitMQ. CLI authoring is planned separately.
+Select the [RabbitMQ catalogue](steps.md#messaging) for offline authoring.
+Use a registered Go suite to [run the example](rabbitmq-adoption.md#live).
+See the [compatibility checks and limitations](rabbitmq-compatibility.md).

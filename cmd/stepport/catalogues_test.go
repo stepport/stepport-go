@@ -20,21 +20,26 @@ func TestCatalogueSelection(t *testing.T) {
 	writeFile(t, "stepport.yaml", "httpclient: [PRIVATE")
 	t.Setenv("STEPPORT_HTTPCLIENT__BASEURL", "PRIVATE")
 	for _, command := range []string{"steps", "snippets", "check"} {
-		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql", "sample", "rabbitmq", "rabbitmq-review"} {
+		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql", "sample", "RabbitMQ", "rabbitmq-review"} {
 			strictRun(t, 2, "Usage:", command, "--catalogue="+bad)
 		}
 		strictRun(t, 2, "Usage:", command, "--catalogue", "redis", "--catalogue", "redis")
+		strictRun(t, 2, "Usage:", command, "--catalogue", "rabbitmq,redis", "--catalogue=rabbitmq")
 		strictRun(t, 2, "Usage:", command, "--catalogue")
 	}
 	strictRun(t, 2, "Usage:", "run", "--catalogue", "redis")
+	strictRun(t, 2, "Usage:", "run", "--catalogue", "rabbitmq")
+	strictRun(t, 1, "no matching built-in", "steps", "--family", "messaging")
+	strictRun(t, 0, "read-only", "steps", "--family", "messaging", "--catalogue", "rabbitmq")
+	strictRun(t, 0, "rabbitmq.send", "steps", "--catalogue", "rabbitmq", "amqp", "command")
 	strictRun(t, 1, "no matching built-in", "steps", "--family", "cache")
 	strictRun(t, 1, "no matching steps", "steps", "--catalogue", "redis", "--family", "query")
 	strictRun(t, 0, "redis.waitMatch", "steps", "--catalogue", "redis", "cache", "wait", "json")
 	strictRun(t, 0, "postgresql.rows", "steps", "--family", "query", "--catalogue=postgresql")
 	for _, args := range [][]string{{"steps"}, {"snippets"}, {"snippets", "--guided"}} {
 		var a, b, diag strings.Builder
-		if run(append(args, "--catalogue=redis,postgresql"), &a, &diag) != 0 ||
-			run(append(args, "--catalogue", "postgresql", "--catalogue", "redis"), &b, &diag) != 0 ||
+		if run(append(args, "--catalogue=redis,rabbitmq,postgresql"), &a, &diag) != 0 ||
+			run(append(args, "--catalogue", "postgresql", "--catalogue", "redis", "--catalogue=rabbitmq"), &b, &diag) != 0 ||
 			diag.Len() != 0 || a.String() != b.String() || strings.Contains(a.String(), "PRIVATE") {
 			t.Fatalf("unstable or configuration-dependent output for %v: %s", args, diag.String())
 		}
@@ -51,15 +56,10 @@ func TestCatalogueExamples(t *testing.T) {
 	if err := json.Unmarshal(data, &owners); err != nil {
 		t.Fatal(err)
 	}
-	// RabbitMQ has executable Go steps. Offline CLI authoring follows the
-	// full grammar in #165, without linking the provider into the CLI.
 	installed := slices.Sorted(maps.Keys(available))
-	portable := append(slices.Clone(installed), "rabbitmq")
-	slices.Sort(portable)
-	if !slices.Equal(owners, portable) {
-		t.Fatalf("expected portable catalogues %v, got %v", portable, owners)
+	if !slices.Equal(owners, installed) {
+		t.Fatalf("expected portable catalogues %v, got %v", installed, owners)
 	}
-	owners = installed
 	for _, owner := range owners {
 		contract, err := os.ReadFile("../../spec/" + owner + ".json")
 		if err != nil || string(contract) != available[owner].contract {
@@ -77,10 +77,10 @@ func TestCatalogueExamples(t *testing.T) {
 	for _, tc := range []struct {
 		owner, family string
 		count         int
-	}{{"redis", "cache", 8}, {"postgresql", "query", 4}} {
+	}{{"redis", "cache", 8}, {"postgresql", "query", 4}, {"rabbitmq", "messaging", 5}} {
 		steps := passingSteps(t, "../../acceptance/"+tc.owner+"/features")
 		var contract cataloguetest.Contract
-		if err := json.Unmarshal([]byte(spec.StorageCatalogue(tc.owner)), &contract); err != nil {
+		if err := json.Unmarshal([]byte(available[tc.owner].contract), &contract); err != nil {
 			t.Fatal(err)
 		}
 		var plain, guided map[string]json.RawMessage
@@ -205,26 +205,36 @@ func TestCatalogueConflicts(t *testing.T) {
 		t.Fatal("accepted a duplicate ID")
 	}
 	suite := builtinSuite()
+	if _, err := (catalogues{"rabbitmq"}).install(suite, optionalCatalogues()); err != nil {
+		t.Fatal(err)
+	}
 	const text = `I generate a UUID as "PRIVATE"`
-	suite.Use(offlineCatalogue{owner: "redis", forms: []stepport.Step{{ID: "redis.other", Pattern: text, Example: text, Usage: "Overlap."}}})
+	const observer = `I start the RabbitMQ observer "PRIVATE"`
+	suite.Use(offlineCatalogue{owner: "custom", forms: []stepport.Step{
+		{ID: "custom.other", Pattern: text, Example: text, Usage: "Overlap."},
+		{ID: "custom.observe", Pattern: observer, Example: observer, Usage: "Overlap."},
+	}})
 	if _, err := suite.Catalogue(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := checkStep(suite, &godog.Step{Text: text}, true); err == nil || err.Error() != "ambiguous step in the selected catalogues" {
-		t.Fatalf("expected redacted ambiguity, got %v", err)
+	for _, candidate := range []string{text, observer} {
+		if _, err := checkStep(suite, &godog.Step{Text: candidate}, true); err == nil || err.Error() != "ambiguous step in the selected catalogues" {
+			t.Fatalf("expected redacted ambiguity, got %v", err)
+		}
 	}
 }
 
 func TestCatalogueChecks(t *testing.T) {
 	clearOverrides(t)
 	for _, key := range []string{"APP_URL", "CUSTOMER_URL", "BANK_URL"} {
-		t.Setenv(key, "http://127.0.0.1:1")
+		// Strict mode distinguishes observed providers by their canonical URLs.
+		t.Setenv(key, "http://127.0.0.1:1/"+key)
 	}
 	t.Setenv("PLAYGROUND_TOKEN", "PRIVATE")
-	for owner, want := range map[string]string{"redis": "Checked 6 scenarios, 173 steps.", "postgresql": "Checked 4 scenarios, 98 steps."} {
+	for owner, want := range map[string]string{"redis": "Checked 6 scenarios, 173 steps.", "postgresql": "Checked 4 scenarios, 98 steps.", "rabbitmq": "Checked 13 scenarios, 382 steps."} {
 		t.Run(owner, func(t *testing.T) {
 			t.Chdir("../../acceptance/" + owner)
-			for _, args := range [][]string{{"check", "--catalogue", owner}, {"check", "--strict", "--catalogue", "redis,postgresql"}} {
+			for _, args := range [][]string{{"check", "--catalogue", owner}, {"check", "--strict", "--catalogue", "redis,postgresql,rabbitmq"}} {
 				diag := strictRun(t, 0, want, args...)
 				if !strings.Contains(diag, ": "+owner+".") || !strings.Contains(diag, "deferred: run the registered Go suite") {
 					t.Fatal("missing runtime guidance")

@@ -20,6 +20,7 @@ type strictIssue struct {
 }
 
 type strictChecker struct {
+	strict   bool
 	root     string
 	patterns map[string]*regexp.Regexp
 	optional map[string]optionalCheck
@@ -76,6 +77,8 @@ func newStrictChecker(path string, suite *stepport.Suite, available map[string]c
 // A compiled pickle has its own Background, bindings and response history.
 // Track availability only. No step executes and a capture never has a value.
 type strictState struct {
+	// Presence means started. True means a unique RabbitMQ delivery is possible.
+	observers                             map[string]bool
 	keys, active, observed, named         map[string]bool
 	streams, streamFormats                map[string]string
 	name, attemptName                     string
@@ -87,7 +90,8 @@ type strictState struct {
 
 func (c *strictChecker) reset() {
 	c.strictState = strictState{
-		keys: make(map[string]bool), active: make(map[string]bool),
+		observers: make(map[string]bool),
+		keys:      make(map[string]bool), active: make(map[string]bool),
 		observed: make(map[string]bool), named: make(map[string]bool),
 		streams: make(map[string]string), streamFormats: make(map[string]string),
 		overrides: make(map[string]bool),

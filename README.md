@@ -12,6 +12,8 @@ still work without a storage driver.
 
 [Try storage checks](docs/en/persistence-adoption.md) · [Experimente as verificações de persistência](docs/pt-BR/persistence-adoption.md)
 
+[Try RabbitMQ](docs/en/rabbitmq-adoption.md) · [Experimente o RabbitMQ](docs/pt-BR/rabbitmq-adoption.md)
+
 ## Try v0.7.0 without Docker
 
 In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and
@@ -66,14 +68,22 @@ Use [guided VS Code snippets](docs/en/snippets.md) to start a scenario.
 request. Add [`--details`](docs/en/run.md#details) to the first `run`
 to get a JSON diagnostic without repeating a payment.
 
-## Observe RabbitMQ events in Go
+## Explore RabbitMQ on this branch
 
-On this branch, [start an observer before the HTTP request](docs/en/rabbitmq.md)
-and check the route, typed headers, properties and JSON body of one delivery.
-[Count deliveries through the full window](docs/en/rabbitmq.md#count)
-and save a verified event field for the next request. The [payment
-examples](acceptance/rabbitmq/features) need an explicitly registered Go
-extension. The default CLI stays HTTP-only at runtime.
+From the repository root, use the CLI in this checkout. The v0.7.0 tag
+predates the five [RabbitMQ forms](docs/en/steps.md#messaging).
+
+```sh
+go run ./cmd/stepport steps --catalogue rabbitmq --family messaging
+go run ./cmd/stepport steps --catalogue rabbitmq --id rabbitmq.send
+go run ./cmd/stepport snippets --guided --catalogue rabbitmq
+```
+
+[Check all 13 payment scenarios offline](docs/en/check.md#messaging)
+without a broker or credentials. For execution, [register a Go suite](docs/en/rabbitmq-adoption.md).
+Start a [read-only observer](docs/en/rabbitmq.md) before the action, count deliveries
+and save a verified field. Register a publisher to send a command. Verify
+the consumer effect separately. `stepport run` stays HTTP-only.
 
 ## Check Redis and PostgreSQL
 

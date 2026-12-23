@@ -85,17 +85,10 @@ principal causam falha imediata. Nos demais casos o step aguarda uma
 correspondência completa e distingue ausência, tráfego alheio e divergências,
 sem imprimir o conteúdo das mensagens.
 
-Para estoque, registre `stock` em `warehouse.events` com a chave
-`stock.changed.v1`. Use o objeto `messages.stock` dos
-[exemplos portáveis](../../spec/rabbitmq-review.json) como `stock.json`.
-Implemente a ação do segundo step na sua suíte. Os [testes offline](../../rabbitmq/match_test.go)
-verificam o header de correlação separado e a revisão exata 9007199254740993.
-
-```gherkin
-Given I start the RabbitMQ observer "stock"
-When I receive a warehouse update
-Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "1s"
-```
+Para estoque, siga o [exemplo do depósito](rabbitmq-adoption.md#observe).
+A [fixture com broker](../../scripts/testdata/warehouse/fixtures/changed.json)
+e os [testes offline](../../rabbitmq/match_test.go) verificam o header de
+correlação separado e a revisão exata 9007199254740993.
 
 <a id="count"></a>
 ## Detecte entregas ausentes ou duplicadas
@@ -187,7 +180,7 @@ go test -race ./rabbitmq ./acceptance/rabbitmq
 python3 -B scripts/run_rabbitmq.py
 ```
 
-O [script](../../scripts/run_rabbitmq.py) compila o [Playground 4220d2e](https://github.com/stepport/stepport-playground/blob/4220d2ea71cbbce58b5f55363d85df8b3dcf598f/docs/pt-BR/rabbitmq-run.md)
+O [script](../../scripts/run_rabbitmq.py) compila o [Playground c6f6e6e](https://github.com/stepport/stepport-playground/blob/c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120/docs/pt-BR/rabbitmq-run.md)
 na revisão compartilhada. Ele confere o digest da imagem e o contrato,
 inicia projetos novos com credenciais descartáveis e os remove ao sair.
 P86 verifica o 201, as duas chamadas externas e uma cópia independente.
@@ -383,4 +376,6 @@ erros, da saída da CLI e do JUnit.
 
 O núcleo, a CLI padrão e as suítes apenas HTTP não importam o cliente AMQP.
 Continuam disponíveis os 99 steps integrados e as 12 [formas de persistência](persistence.md).
-Use uma suíte Go registrada para RabbitMQ. O suporte de autoria pela CLI está previsto para outra etapa.
+Selecione o [catálogo RabbitMQ](steps.md#messaging) para autoria offline.
+Use uma suíte Go registrada para [executar o exemplo](rabbitmq-adoption.md#live).
+Consulte as [verificações de compatibilidade e as limitações](rabbitmq-compatibility.md).

@@ -20,12 +20,14 @@ como a faixa de status serão validadas separadamente na execução. Esses
 parâmetros descrevem exemplos portáveis sem pressupor uma implementação
 específica de expressões no Godog.
 
-Os contratos do [PostgreSQL](../../spec/postgresql.json) e do
+Os contratos do [PostgreSQL](../../spec/postgresql.json), do
+[RabbitMQ](../../spec/rabbitmq.json) e do
 [Redis](../../spec/redis.json) definem sua própria [gramática opcional](#optional-grammar).
-Uma suíte Go só reconhece [`postgresql.row`](postgresql.md#read) ou
+Uma suíte Go só reconhece [`postgresql.row`](postgresql.md#read),
+[`rabbitmq.send`](rabbitmq.md) ou
 [`redis.record`](redis.md#read) após registrar a extensão correspondente.
-A CLI usa o catálogo integrado por padrão. [Selecione as formas opcionais](steps.md#storage)
-para uso offline.
+A CLI usa o catálogo integrado por padrão. Selecione as formas de
+[persistência](steps.md#storage) e [mensageria](steps.md#messaging) para uso offline.
 
 Use a Data Table com `name` e `value` da operação para configurar a requisição.
 Preserve a ordem de parâmetros de consulta repetidos. As opções substituem
@@ -62,7 +64,7 @@ Conte o original uma única vez. Use um único array `stepCases` para a extensã
 O [exemplo com três formas](../../internal/cataloguetest/testdata/multiple.json)
 e sua [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercitam uma extensão fictícia, `sample`, em Go e Python. Ficam fora
-das 99 formas integradas e das 14 formas opcionais publicadas.
+das 99 formas integradas e das 17 formas opcionais desta revisão.
 
 Para uma nova extensão, inclua o nome na
 [lista ordenada de catálogos opcionais](../../spec/optional-catalogues.json)
@@ -70,12 +72,13 @@ junto com `spec/<owner>.json`, o registro Go e as features que passam na
 mesma alteração. Liste apenas extensões implementadas. Use um nome em
 minúsculas que comece com uma letra e permita depois letras, dígitos,
 sublinhados ou hífens. As [definições offline](../../cmd/stepport/catalogues.go)
-da CLI cobrem as duas extensões de persistência. RabbitMQ está disponível em Go. Cada definição fornece um contrato, uma
+da CLI cobrem as três extensões. Cada definição fornece um contrato, uma
 família de tarefas, descrições e suas próprias verificações. A CLI só aceita
 formas opcionais com parâmetros no padrão e sem Data Table ou Doc String.
 Adicione suporte no verificador e no editor antes de publicar outros formatos
-de argumento. A execução exige o registro na suíte Go. `spec.StorageCatalogue`
-continua específico para Redis e PostgreSQL.
+de argumento. A execução exige o registro na suíte Go. `spec.RabbitMQCatalogue`
+fornece as cinco formas de mensageria. `spec.StorageCatalogue` continua
+específico para Redis e PostgreSQL.
 
 1. Dê a cada forma um `id` único com o prefixo da extensão, um `pattern`
    único e um `example` concreto sem a palavra-chave do Gherkin. Registre
@@ -107,8 +110,9 @@ persistência original após a criação e a repetição.
 
 O [cenário P86](../../acceptance/rabbitmq/features/payment.feature) usa
 `@needs-rabbitmq` e as [formas de observação](rabbitmq.md).
-Reserve P99 para [seleções vazias](check.md) e reveja o limite de dois
-dígitos antes de esgotar P92–P98.
+P86–P98 já ocupam todas as tags de pagamento restantes. Reserve P99 para
+[seleções vazias](check.md) e amplie o limite de dois dígitos antes de
+adicionar novos cenários de pagamento.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py
