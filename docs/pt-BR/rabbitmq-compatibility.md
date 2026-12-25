@@ -12,10 +12,10 @@ Mantenha os perfis atuais das suítes de HTTP e persistência.
 - A [tag v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0)
   aponta para `81f4cebcea5b3ffc4d541f1685d1c303df33a3ee`.
 - Os quatro scripts de integração compilam o Playground
-  [`c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120`](https://github.com/stepport/stepport-playground/commit/c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120/checks)
+  [`4b892b40162337d4649e880e1848f143f444e2dc`](https://github.com/stepport/stepport-playground/commit/4b892b40162337d4649e880e1848f143f444e2dc/checks)
   a partir da [revisão compartilhada](../../scripts/run_payment.py). Compare as
-  [verificações independentes](https://github.com/stepport/stepport-playground/actions/runs/51367300152)
-  com as [instruções do serviço](https://github.com/stepport/stepport-playground/blob/c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120/docs/pt-BR/rabbitmq-run.md).
+  [verificações independentes](https://github.com/stepport/stepport-playground/actions/runs/51858949573/job/160329147966)
+  com as [instruções do serviço](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/rabbitmq-run.md).
 - A revisão local usou Go 1.26.12, Python 3.12.14, Docker Compose v2.40.3,
   Godog v0.16.0 e amqp091-go v1.17.0. Os dois perfis de mensageria usam
   `rabbitmq:4.4.2-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151`.
@@ -59,7 +59,7 @@ e as [do serviço](https://github.com/stepport/stepport-playground/issues/70).
 O [fluxo de CI](../../.github/workflows/go.yml) repete a execução de
 mensageria, incluindo o módulo externo. Consulte as durações de cada escopo
 no log do job. As duas verificações independentes do serviço levaram
-cerca de 130 s e 77 s no mesmo executor de CI. Ambas recuperaram uma
+cerca de 147 s e 80 s no mesmo executor de CI. Ambas recuperaram uma
 entrega pendente após SIGTERM. O cache do build, o escalonamento e as
 janelas de observação influenciam as medições.
 

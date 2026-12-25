@@ -180,7 +180,7 @@ go test -race ./rabbitmq ./acceptance/rabbitmq
 python3 -B scripts/run_rabbitmq.py
 ```
 
-O [script](../../scripts/run_rabbitmq.py) compila o [Playground c6f6e6e](https://github.com/stepport/stepport-playground/blob/c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120/docs/pt-BR/rabbitmq-run.md)
+O [script](../../scripts/run_rabbitmq.py) compila o [Playground 4b892b4](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/rabbitmq-run.md)
 na revisão compartilhada. Ele confere o digest da imagem e o contrato,
 inicia projetos novos com credenciais descartáveis e os remove ao sair.
 P86 verifica o 201, as duas chamadas externas e uma cópia independente.

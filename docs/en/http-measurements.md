@@ -5,7 +5,7 @@ A receipt can send headers immediately and then pause before the first
 byte of its body. A retry can start late because the previous lookup took
 time to serve. Choose the observation point that answers your question.
 [Run the payment suite](payments.md#run) against the pinned
-[receipt profiles](https://github.com/stepport/stepport-playground/blob/c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120/docs/en/index.md#receipt).
+[receipt profiles](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/index.md#receipt).
 All limits below are inclusive. Failed checks report the expected bound
 and the measurement when available.
 

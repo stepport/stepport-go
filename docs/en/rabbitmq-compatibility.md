@@ -12,10 +12,10 @@ HTTP and storage suites on their current profiles.
 - The [v0.7.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.7.0)
   resolves to `81f4cebcea5b3ffc4d541f1685d1c303df33a3ee`.
 - All four live runners build Playground
-  [`c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120`](https://github.com/stepport/stepport-playground/commit/c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120/checks)
+  [`4b892b40162337d4649e880e1848f143f444e2dc`](https://github.com/stepport/stepport-playground/commit/4b892b40162337d4649e880e1848f143f444e2dc/checks)
   from the [shared revision](../../scripts/run_payment.py). Compare the
-  [independent checks](https://github.com/stepport/stepport-playground/actions/runs/51367300152)
-  with the [service instructions](https://github.com/stepport/stepport-playground/blob/c6f6e6ec653e5d7bb8e096cab4efe15f71ebb120/docs/en/rabbitmq-run.md).
+  [independent checks](https://github.com/stepport/stepport-playground/actions/runs/51858949573/job/160329147966)
+  with the [service instructions](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/rabbitmq-run.md).
 - The local review used Go 1.26.12, Python 3.12.14, Docker Compose v2.40.3,
   Godog v0.16.0 and amqp091-go v1.17.0. The two messaging profiles use
   `rabbitmq:4.4.2-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151`.
@@ -58,8 +58,8 @@ Review the [framework checks](https://github.com/stepport/stepport-go/issues/167
 and [service checks](https://github.com/stepport/stepport-playground/issues/70)
 together. The [CI workflow](../../.github/workflows/go.yml) repeats the
 messaging run, including the external module. Inspect the job log for
-per-scope times. The two independent service checks took about 130 s and
-77 s on the same CI runner. Both recovered a pending delivery after SIGTERM.
+per-scope times. The two independent service checks took about 147 s and
+80 s on the same CI runner. Both recovered a pending delivery after SIGTERM.
 Build cache, scheduling and observation windows affect these measurements.
 
 One local warehouse run took 67.7 s including setup and teardown. The two
