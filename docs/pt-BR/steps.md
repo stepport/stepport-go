@@ -1,5 +1,5 @@
 <a id="overview"></a>
-# Escolha um step de HTTP ou persistência
+# Escolha um step de HTTP, persistência ou mensageria
 
 Comece pela pergunta que seu teste precisa responder. Para [rodar o primeiro cenário](getting-started.md)
 basta enviar a requisição e conferir o status e o corpo. Em um pagamento, talvez você queira saber
@@ -14,13 +14,15 @@ a tag **P** indicada na feature. No [VS Code](snippets.md), use
 e as [regras de escrita](design.md#grammar) ao trocar os argumentos.
 
 A CLI começa com 99 steps integrados. Adicione os de [persistência](#storage)
-para uso offline. Registre os leitores e os [steps personalizados](core.md#existing) na suíte Go.
+e [mensageria](#messaging) para uso offline. Registre as extensões e os
+[steps personalizados](core.md#existing) na suíte Go.
 
 - [Requisições essenciais](#essential)
 - [Testes de componentes](#component)
 - [Confiabilidade](#reliability)
 - [HTTP especializado](#specialized)
 - [Redis e PostgreSQL](#storage)
+- [RabbitMQ](#messaging)
 
 <a id="cli"></a>
 ## Pesquise pelo terminal
@@ -96,6 +98,34 @@ stepport steps --catalogue redis --catalogue postgresql --id postgresql.rows
 Use a mesma seleção para [snippets](snippets.md#storage) e
 [verificações offline](check.md#storage). Execute a feature na
 [suíte Go com os leitores registrados](persistence-adoption.md#prepare).
+
+<a id="messaging"></a>
+## Observe eventos ou envie um comando ao RabbitMQ
+
+Use a [CLI desta revisão](#cli) para as cinco formas da família
+`messaging`. A CLI v0.7.0 é anterior a este catálogo. Selecione cada nome
+uma vez, usando vírgulas ou repetindo a opção. A ordem dos nomes não
+altera o guia.
+
+```sh
+stepport steps --catalogue rabbitmq --family messaging
+stepport steps --catalogue rabbitmq command
+stepport steps --catalogue rabbitmq --id rabbitmq.capture
+stepport steps --catalogue rabbitmq --catalogue redis,postgresql --id rabbitmq.send
+```
+
+| ID do step | Quando usar |
+|---|---|
+| `rabbitmq.observe` | Inicie um observador somente de leitura antes de disparar a ação. |
+| `rabbitmq.match` | Aguarde uma entrega que corresponda à rota e à fixture do evento. Outras entregas também podem corresponder. |
+| `rabbitmq.count` | Verifique a ausência ou detecte duplicatas durante toda a janela desde que o observador ficou pronto. |
+| `rabbitmq.capture` | Salve um campo não nulo da única entrega verificada sem outra leitura. |
+| `rabbitmq.send` | Publique um comando em um destino nomeado. Verifique o efeito no consumidor separadamente. |
+
+Use os mesmos nomes nos [snippets](snippets.md#messaging) e nas
+[verificações offline](check.md#messaging). Na [suíte Go](rabbitmq-adoption.md#overview),
+registre `rabbitmq.New` para observações ou `rabbitmq.NewPublisher` para
+comandos. Adicione `WithObserver` ao publicador para usar ambos.
 
 <a id="essential"></a>
 ## Requisições essenciais

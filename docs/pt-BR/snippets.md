@@ -64,6 +64,26 @@ expressões JSONPath literalmente. Adapte os nomes e as fixtures à
 [suíte Go com os leitores registrados](persistence-adoption.md).
 [Verifique a feature offline](check.md#storage) com os mesmos catálogos.
 
+<a id="messaging"></a>
+## Adicione sugestões do RabbitMQ
+
+Use um destes comandos nas [instruções de instalação](#install) com a
+[CLI desta revisão](steps.md#cli).
+
+```sh
+stepport snippets --catalogue rabbitmq
+stepport snippets --guided --catalogue rabbitmq,redis,postgresql
+```
+
+RabbitMQ acrescenta cinco entradas aos 99 steps integrados. Os três
+catálogos juntos totalizam 116 entradas. O modo guiado acrescenta dois
+modelos de feature, elevando os totais para 106 e 118 respectivamente.
+Após uma palavra-chave do Gherkin, experimente `sp-rabbitmq-observe` para
+um observador somente de leitura ou `sp-rabbitmq-send` para um comando.
+O modo guiado também aceita `sp-messaging-observe` e `sp-messaging-send`.
+Use os nomes e caminhos das fixtures da [suíte Go](rabbitmq-adoption.md#overview)
+e [verifique a feature](check.md#messaging) antes de executá-la.
+
 <a id="example"></a>
 ## Comece com um cenário que passa
 

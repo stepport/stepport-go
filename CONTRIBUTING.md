@@ -66,9 +66,10 @@ python3 scripts/check_docs.py --base origin/main
 The consumer check installs the CLI from the checkout and uses a local
 module replacement in a temporary project with `GOWORK=off`, just as CI does.
 It tests both Go integrations and checks CLI output and request counts
-against a loopback health server. It then installs the PostgreSQL and Redis
-packages at the selected version and checks registration and P30 and P31 step
-matching from that module. These checks need neither Docker nor a database.
+against a loopback health server. It checks offline catalogues before installing
+optional extensions, verifies the HTTP and CLI dependency graphs, then tests
+PostgreSQL, Redis and RabbitMQ registration and step matching from that module.
+These checks need no Docker, database or broker.
 
 The fuzz runner discovers each Go target and runs it for five seconds with
 one worker. Commit minimised failures as regression cases after removing
@@ -102,7 +103,11 @@ and a disposable primary. Keep fixture writes outside the read-only step.
 For [RabbitMQ](docs/en/rabbitmq.md#run) changes, run
 `python3 -B scripts/run_rabbitmq.py` twice. Keep the [RabbitMQ grammar](spec/rabbitmq.json)
 aligned with P86–P98, independent routing checks and worker failure controls.
-Use the same pinned Playground revision for all acceptance suites.
+Use the same pinned Playground revision for all acceptance suites. Each run
+includes the [warehouse trials](docs/en/rabbitmq-adoption.md#live) in a fresh
+consumer module. Use `python3 -B scripts/run_warehouse.py` for just that part.
+For the [compatibility review](docs/en/rabbitmq-compatibility.md), use a clone
+with the v0.7.0 tag and run `python3 -B scripts/compare_messaging.py`.
 
 ## Check a release candidate
 

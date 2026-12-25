@@ -11,9 +11,10 @@ import subprocess
 import sys
 import tempfile
 
+from rabbitmq_fixture import BROKER, cancel_run, check_removed
+from run_warehouse import run as run_warehouse
 from run_payment import PLAYGROUND, ROOT, check_contract_fixtures, checkout, passed_tests
 
-BROKER = "rabbitmq:4.4.2-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151"
 PREFIX = "PLAYGROUND_RABBITMQ_"
 ROLES = ("APP", "OBSERVER", "REFERENCE", "COMMAND", "PROVISIONER", "DEAD")
 
@@ -130,8 +131,7 @@ def run_project(directory, *, reference, commands=False):
                 raise RuntimeError("expected one unroutable payment without any test binding")
     finally:
         compose("down", "--volumes", "--rmi", "local", timeout=100)
-        if compose("ps", "--all", "--quiet").strip():
-            raise RuntimeError("RabbitMQ project still has containers")
+        check_removed(project, env)
 
 
 def run(directory):
@@ -139,10 +139,7 @@ def run(directory):
     run_project(directory, reference=True)
     run_project(directory, reference=False)
     run_project(directory, reference=True, commands=True)
-
-
-def cancel_run(signum, frame):
-    raise KeyboardInterrupt
+    run_warehouse()
 
 
 if __name__ == "__main__":

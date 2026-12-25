@@ -7,20 +7,20 @@ import (
 	"github.com/stepport/stepport-go/internal/fixture"
 )
 
-// Compile static Redis expectations with the runtime matcher compiler.
+// Compile static expectations with the runtime matcher compiler.
 // Registration can supply custom names. Never run a predicate or resolve
 // template data, which fixture.Expectation treats as literal.
-func redisMatchers(value any, field bool) bool {
+func fixtureMatchers(value any, field bool) bool {
 	switch v := value.(type) {
 	case map[string]any:
 		for _, item := range v {
-			if !redisMatchers(item, true) {
+			if !fixtureMatchers(item, true) {
 				return false
 			}
 		}
 	case []any:
 		for _, item := range v {
-			if !redisMatchers(item, false) {
+			if !fixtureMatchers(item, false) {
 				return false
 			}
 		}

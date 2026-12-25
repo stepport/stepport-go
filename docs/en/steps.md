@@ -1,5 +1,5 @@
 <a id="overview"></a>
-# Find an HTTP or storage step
+# Find an HTTP, storage or messaging step
 
 Start with the question your test needs to answer. For [your first scenario](getting-started.md),
 send the request and check the status and body. For a payment you may want to find out
@@ -13,14 +13,16 @@ In [VS Code](snippets.md), prefix the ID with `sp-` and replace its dot with
 a hyphen. See the [patterns](../../spec/steps.json) and [grammar](design.md#grammar)
 when changing arguments.
 
-The CLI starts with 99 built-in steps. Add [storage steps](#storage) for
-offline use. Register the readers and [custom steps](core.md#existing) in your Go suite.
+The CLI starts with 99 built-in steps. Add [storage](#storage) and
+[messaging](#messaging) steps for offline use. Register the extensions
+and [custom steps](core.md#existing) in your Go suite.
 
 - [Essential requests](#essential)
 - [Component tests](#component)
 - [Reliability](#reliability)
 - [Specialized HTTP](#specialized)
 - [Redis and PostgreSQL](#storage)
+- [RabbitMQ](#messaging)
 
 <a id="cli"></a>
 ## Search from the terminal
@@ -92,6 +94,34 @@ stepport steps --catalogue redis --catalogue postgresql --id postgresql.rows
 Use the same selection for [snippets](snippets.md#storage) and
 [offline checks](check.md#storage). Execute the feature in a
 [registered Go suite](persistence-adoption.md#prepare).
+
+<a id="messaging"></a>
+## Observe events or send a RabbitMQ command
+
+Use the [CLI from this checkout](#cli) for the five forms in the
+`messaging` family. The v0.7.0 CLI predates this catalogue. Select each
+name once, using commas or repeated flags. The order of names does
+not change the guide.
+
+```sh
+stepport steps --catalogue rabbitmq --family messaging
+stepport steps --catalogue rabbitmq command
+stepport steps --catalogue rabbitmq --id rabbitmq.capture
+stepport steps --catalogue rabbitmq --catalogue redis,postgresql --id rabbitmq.send
+```
+
+| Step ID | When to use it |
+|---|---|
+| `rabbitmq.observe` | Start a read-only observer before triggering the action. |
+| `rabbitmq.match` | Wait for one delivery that matches the route and event fixture. More matches are possible. |
+| `rabbitmq.count` | Check absence or detect duplicates over the whole window from observer readiness. |
+| `rabbitmq.capture` | Save one non-null field from the uniquely verified delivery without another read. |
+| `rabbitmq.send` | Publish one command to a named destination. Verify the consumer effect separately. |
+
+Use the same names for [snippets](snippets.md#messaging) and
+[offline checks](check.md#messaging). In the [Go suite](rabbitmq-adoption.md#overview),
+register `rabbitmq.New` for observations or `rabbitmq.NewPublisher` for
+commands. Add `WithObserver` to the publisher for both capabilities.
 
 <a id="essential"></a>
 ## Essential requests

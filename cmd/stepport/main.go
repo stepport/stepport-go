@@ -25,14 +25,15 @@ const usage = `Usage: stepport check [--catalogue NAMES] [--strict] [--config FI
        stepport run [--details] [--format text|junit] [--config FILE] [--tags EXPR] [PATH...]
        stepport steps [--catalogue NAMES] [WORDS... | --id ID | --family FAMILY]
        stepport snippets [--catalogue NAMES] [--guided]
-  --catalogue NAMES add redis, postgresql or both (comma-separated) for offline use
-                  execute storage steps in a registered Go suite
-  steps           browse built-in steps offline, e.g. stepport steps retry
-  snippets        print VS Code snippets for built-in steps as JSON
+  --catalogue NAMES add postgresql, rabbitmq or redis offline (comma-separated or repeated flags)
+                  execute optional steps in a registered Go suite
+                  RabbitMQ observers read events, the send action publishes one command
+  steps           browse available steps offline, e.g. stepport steps retry
+  snippets        print VS Code snippets for the selected steps as JSON
   --guided        add action prefixes and complete health and payment features
-  check           validate built-in steps offline
+  check           validate the selected steps offline
   --strict        check literal references and ranges, warn about runtime values
-  run             validate first, then execute sequentially against test services
+  run             validate and execute built-in HTTP steps sequentially
   --details       include safe failure details in stderr and JUnit
   --format FORMAT run output on stdout: text (default) or junit
   --config FILE   StepPort YAML file (default stepport.yaml)
@@ -229,6 +230,7 @@ func prepareWithOptions(config, tags string, paths []string, opts validationOpti
 		if err != nil {
 			return nil, err
 		}
+		checker.strict = opts.strict
 	}
 
 	// RetrieveFeatures compiles backgrounds and outline rows without a runner

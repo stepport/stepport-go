@@ -1,12 +1,12 @@
 <a id="overview"></a>
-# Verifique cenários HTTP e de persistência sem acessar a rede
+# Verifique cenários HTTP, de persistência e de mensageria offline
 
 Antes de iniciar um serviço, use `stepport check` para detectar um filtro
 sem cenários, um erro de configuração ou um step que a suíte HTTP padrão
 não reconhece. O comando lê arquivos locais e variáveis de ambiente. Ele
 não inicia cenários nem envia requisições ao serviço ou ao WireMock.
-Use [stepport run](run.md) para os steps integrados. Para [persistência](#storage),
-execute os cenários em Go.
+Use [stepport run](run.md) para os steps integrados. Para [persistência](#storage)
+e [RabbitMQ](#messaging), execute os cenários em Go.
 
 <a id="example"></a>
 ## Experimente o exemplo HTTP
@@ -155,6 +155,51 @@ colunas, linhas retornadas, expiração, capturas e tempos. Arquivo ausente,
 step fora dos catálogos selecionados ou filtro sem cenários resultam em 1.
 Nome de catálogo desconhecido ou repetido resulta em 2. O `stepport run`
 rejeita a opção e detecta steps de persistência na seleção antes de enviar requisições.
+
+<a id="messaging"></a>
+## Verifique cenários RabbitMQ offline
+
+Na raiz do repositório, use a [CLI desta revisão](steps.md#cli) sem
+sobrescritas `STEPPORT_`. Use URLs distintas para os mocks porque os
+cenários observam ambos os providers. A verificação dispensa a URL do
+broker e as credenciais.
+
+```sh
+(
+  cd acceptance/rabbitmq
+  APP_URL=http://127.0.0.1:8080 CUSTOMER_URL=http://127.0.0.1:8081 \
+  BANK_URL=http://127.0.0.1:8082 PLAYGROUND_TOKEN=offline \
+  stepport check --strict --catalogue rabbitmq features
+)
+```
+
+Espere `Checked 13 scenarios, 382 steps.` em stdout. Cada [step do
+RabbitMQ](steps.md#messaging) selecionado deve corresponder a uma única
+forma, sem Data Table ou Doc String. A CLI verifica nomes literais,
+sintaxe JSONPath, durações positivas de até um minuto, contagens de 0 a
+4096 e arquivos JSON ou YAML sob a raiz das fixtures. Confere a sintaxe dos
+placeholders, os matchers estáticos de eventos e as propriedades, os headers
+tipados e a estrutura do corpo dos comandos. Rejeita caminhos de captura
+impossíveis como `$.properties.typo` e nomes de headers reservados mesmo
+quando o sufixo vem de um placeholder. Os campos do corpo do evento ainda
+dependem da entrega.
+
+Acrescente `--strict` para verificar as referências do cenário e a preparação
+dos observadores. Inicie cada observador uma vez antes de usá-lo. Antes da
+captura, verifique um evento por fixture ou confirme uma contagem igual a um
+nesse observador. Um erro de digitação, uma fixture ausente ou um argumento
+inválido resulta em 1. O diagnóstico indica o arquivo e a linha e omite o
+texto do step e os dados da fixture.
+
+Um aviso `deferred:` em stderr preserva o código 0 em caso de sucesso.
+Só a [suíte Go com a extensão registrada](rabbitmq-adoption.md#overview)
+pode verificar os vínculos, os limites configurados, os valores dinâmicos,
+a topologia do broker, as entregas reais e a unicidade da captura. Nos
+comandos, verifique o roteamento, a confirmação e o efeito no consumidor.
+A CLI não executa hooks nem publica mensagens. Para verificar uma feature
+mista, selecione `--catalogue rabbitmq,redis,postgresql` antes dos caminhos.
+Nomes desconhecidos ou repetidos resultam em 2. O `stepport run` rejeita
+a opção e aceita apenas steps integrados.
 
 <a id="limits"></a>
 ## Interprete o resultado

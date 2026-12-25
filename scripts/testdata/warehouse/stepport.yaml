@@ -1,0 +1,7 @@
+fixtures: fixtures
+httpclient:
+  baseURL: "${env.WAREHOUSE_URL}"
+  timeout: 3s
+  endpoints:
+    restock: {method: POST, path: "/arrivals/${batch}"}
+    reservation: {method: GET, path: "/reservations/${commandId}"}

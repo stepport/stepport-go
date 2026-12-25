@@ -57,6 +57,10 @@ count deliveries during replay and concurrent requests and check the
 payment by the ID saved from its event. [P92–P98](rabbitmq.md#refunds) send refund
 commands and distinguish replays, redelivery and rejection.
 
+[Try a stock reservation](rabbitmq-adoption.md) in an external module.
+Review [messaging compatibility with v0.7.0](rabbitmq-compatibility.md)
+before adopting the extension.
+
 <a id="compatibility"></a>
 ## Check compatibility
 

@@ -55,13 +55,15 @@ def install(directory, env, revision):
     shutil.copytree(source / "examples/http", example)
     go(directory, env, "mod", "tidy")
     go(directory, env, "mod", "verify")
-    # Installing the CLI or running the HTTP example must not link either optional reader.
-    deps = go(directory, env, "list", "-deps", "-test", "./http", f"{MODULE}/cmd/stepport").splitlines()
-    optional = ("github.com/jackc/pgx/", "github.com/gomodule/redigo/", MODULE + "/postgresql", MODULE + "/redis")
-    require(not any(pkg.startswith(optional) for pkg in deps), "HTTP consumer or CLI linked a storage reader")
+    # Installing the CLI or running the HTTP example must not link an optional driver.
+    deps = go(directory, env, "list", "-buildvcs=false", "-deps", "-test", "./http", f"{MODULE}/cmd/stepport").splitlines()
+    optional = ("github.com/jackc/pgx/", "github.com/gomodule/redigo/", MODULE + "/postgresql", MODULE + "/redis",
+                "github.com/rabbitmq/amqp091-go", MODULE + "/rabbitmq")
+    require(not any(pkg.startswith(optional) for pkg in deps), "HTTP consumer or CLI linked an optional extension")
     build = json.loads(go(directory, env, "version", "-m", "-json", binary))
-    require(not any(dep["Path"] in ("github.com/gomodule/redigo", "github.com/jackc/pgx/v5")
-                    for dep in build["Deps"]), "installed CLI linked a storage driver")
+    require(not any(dep["Path"] in ("github.com/gomodule/redigo", "github.com/jackc/pgx/v5",
+                                    "github.com/rabbitmq/amqp091-go")
+                    for dep in build["Deps"]), "installed CLI linked an optional driver")
     if revision:
         selected = json.loads(go(directory, env, "list", "-m", "-json", MODULE))
         require("Replace" not in selected and selected["Dir"] == module["Dir"],
@@ -177,7 +179,87 @@ def check_storage_feature(cli, example, directory):
     print("Offline Redis and PostgreSQL discovery, snippets and mixed checks passed before reader installation.")
 
 
-def exercise(server, binary, example, source, env, *, author_tools, storage_tools):
+def check_messaging(cli, empty, source, defaults, guided, env):
+    """Check offline authoring before the consumer installs any optional package."""
+    data = json.loads((source / "spec/rabbitmq.json").read_text(encoding="utf-8"))
+    forms = [data["step"], *data["additionalSteps"]]
+    ids = {form["id"] for form in forms}
+    flags = ("--catalogue", "rabbitmq")
+    require(len(ids) == 5 and len(defaults) == 99, "unexpected messaging or built-in form count")
+    require("rabbitmq" in cli("--help", cwd=empty), "missing RabbitMQ help")
+    for form in forms:
+        text = cli("steps", *flags, "--id", form["id"], cwd=empty)
+        require(all(form[k] in text for k in ("id", "pattern", "example")) and "registered Go suite" in text,
+                "incomplete RabbitMQ step guide")
+    require("rabbitmq.send" in cli("steps", *flags, "command", cwd=empty), "command search failed")
+    mixed = ("--catalogue", "redis,rabbitmq,postgresql")
+    repeated = (*flags, "--catalogue=postgresql", "--catalogue", "redis")
+    for command in (("steps",), ("snippets",), ("snippets", "--guided")):
+        require(cli(*command, *mixed, cwd=empty) == cli(*command, *repeated, cwd=empty),
+                "catalogue order changed CLI output")
+    for options, ordinary in (((), defaults), (("--guided",), guided)):
+        previous = json.loads(cli("snippets", "--catalogue", "redis,postgresql", *options, cwd=empty))
+        messages = json.loads(cli("snippets", *flags, *options, cwd=empty))
+        combined = json.loads(cli("snippets", *mixed, *options, cwd=empty))
+        require(len(previous) == len(ordinary) + 12 and combined.keys() == previous.keys() | ids
+                and messages.keys() == ordinary.keys() | ids
+                and all(previous[k] == combined[k] for k in previous)
+                and all(messages[k] == combined[k] for k in messages), "snippet selection changed existing entries")
+        aliases = set()
+        for step, item in combined.items():
+            prefixes = item["prefix"] if isinstance(item["prefix"], list) else [item["prefix"]]
+            for prefix in prefixes:
+                require(prefix and prefix not in aliases, "duplicate editor prefix")
+                aliases.add(prefix)
+            if step in ids:
+                require("sp-" + step.replace(".", "-") in prefixes and len(prefixes) == 1 + bool(options),
+                        "missing RabbitMQ completion")
+    cli("steps", *flags, *flags, cwd=empty, code=2)
+    cli("snippets", "--catalogue", "rabbitmq,unknown", cwd=empty, code=2)
+
+    # Static checks get only inert HTTP settings. The request-counting server
+    # catches accidental execution. No AMQP installation or URL is supplied.
+    directory = source / "acceptance/rabbitmq"
+    env.update(APP_URL=env["EXAMPLE_URL"], BANK_URL=env["EXAMPLE_URL"] + "/bank",
+               CUSTOMER_URL=env["EXAMPLE_URL"] + "/customer",
+               PLAYGROUND_TOKEN="private-payment")
+    try:
+        for options in ((), ("--strict",)):
+            summary = cli("check", *options, *flags, "features", cwd=directory,
+                          diagnostic=tuple(f"{step}: deferred:" for step in sorted(ids)))
+            require(summary == "Checked 13 scenarios, 382 steps.\n", "incomplete RabbitMQ corpus")
+    finally:
+        for key in ("APP_URL", "BANK_URL", "CUSTOMER_URL", "PLAYGROUND_TOKEN"):
+            env.pop(key)
+    feature = empty / "commands.feature"
+    sample = """Feature: Check a mixed consumer
+  Scenario: Cross-provider authoring
+    Given I generate a UUID as "sku"
+    And I start the RabbitMQ observer "stock"
+    When I send an HTTP request to "health"
+    Then the RabbitMQ observer "stock" should receive an event matching "stock.json" within "1s"
+    And the RabbitMQ observer "stock" delivery count over "1s" should equal 1
+    And I save the RabbitMQ observer "stock" field "$.body.sku" as "observed"
+    And the Redis record "stock" for "observed" should match "stock.json" within "3s"
+    And the PostgreSQL query "stockBySku" should return rows using "inventory.json" within "3s"
+"""
+    feature.write_text(sample, encoding="utf-8")
+    warning = ("registered Go suite", "rabbitmq.match: deferred:", "redis.waitMatch: deferred:", "postgresql.wait: deferred:")
+    for selected in (mixed, repeated):
+        require(cli("check", "--strict", *selected, feature.name, cwd=empty, diagnostic=warning)
+                == "Checked 1 scenario, 8 steps.\n", "incorrect mixed feature count")
+    cli("run", *flags, feature.name, cwd=empty, code=2)
+    cli("run", "--format", "junit", feature.name, cwd=empty, code=1, diagnostic=("undefined",))
+    for text, reason in (
+        (sample.replace("RabbitMQ observer", "RabbitMQ obsever"), "undefined"),
+        (sample.replace('"stock.json" within "1s"', '"private-missing.json" within "1s"'), "rabbitmq.match"),
+    ):
+        feature.write_text(text, encoding="utf-8")
+        cli("check", "--strict", *mixed, feature.name, cwd=empty, code=1, diagnostic=(reason,))
+    print("All five RabbitMQ forms, 13 scenarios, mixed checks and unique completions passed offline.")
+
+
+def exercise(server, binary, example, source, env, *, author_tools, storage_tools, messaging_tools):
     url = f"http://127.0.0.1:{server.server_port}"
     env["EXAMPLE_URL"] = url
     server.status = 200
@@ -265,6 +347,8 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
                     "named status failed or repeated the request")
         if storage_tools:
             check_storage_feature(cli, example, empty)
+            if messaging_tools:
+                check_messaging(cli, empty, source, snippets, guided, env)
     require(not cli("run", "--tags", "@private-empty", code=1,
                     diagnostic="stepport run: no scenarios selected\n"), "unexpected selection output")
     require(not cli("run", "--tags", "@private-invalid,", code=2), "unexpected usage output")
@@ -283,7 +367,7 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
     print("CLI checks passed, including request counts, diagnostics, snippets JSON and JUnit XML.")
 
 
-def check_extensions(directory, env, *, storage_tools):
+def check_extensions(directory, env, *, storage_tools, messaging_tools):
     # Test the catalogues and features from the same version as the HTTP consumer.
     version = go(directory, env, "list", "-m", "-f", "{{.Version}}", MODULE).strip()
     for name, scenario in (("PostgreSQL", "P30"), ("Redis", "P31")):
@@ -298,6 +382,12 @@ def check_extensions(directory, env, *, storage_tools):
         inventory = passed_tests(directory, env, "-run", "^TestInventoryRecords$", f"{MODULE}/redis")
         require("TestInventoryRecords" in inventory, "missing inventory reader test")
         print("Inventory bindings passed with an independent loopback Redis protocol fixture.")
+    if messaging_tools:
+        go(directory, env, "get", f"{MODULE}/rabbitmq@{version}")
+        go(directory, env, "mod", "verify")
+        passed = passed_tests(directory, env, "-run", "^TestRabbitMQCatalogue$", f"{MODULE}/acceptance/rabbitmq")
+        require("TestRabbitMQCatalogue" in passed, "missing RabbitMQ registration test")
+        print("RabbitMQ registration and example matching passed without a broker.")
 
 
 def main():
@@ -309,21 +399,23 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("STEPPORT_") and k != "EXAMPLE_URL"}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(
+            ("STEPPORT_", "AMQP_", "RABBITMQ_", "PLAYGROUND_")) and k != "EXAMPLE_URL"}
         env.update(GOWORK="off", GOBIN=str(directory / "bin"))
         binary, example, source = install(directory, env, revision)
         storage_tools = revision is None or (source / "spec/storage.go").is_file()
+        messaging_tools = revision is None or (source / "spec/rabbitmq.go").is_file()
         with HTTPServer(("127.0.0.1", 0), HealthHandler) as server:
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
             try:
                 # --revision also verifies released versions predating the author tools.
-                exercise(server, binary, example, source, env, storage_tools=storage_tools,
+                exercise(server, binary, example, source, env, storage_tools=storage_tools, messaging_tools=messaging_tools,
                          author_tools=revision is None or (source / "spec/families.go").is_file())
             finally:
                 server.shutdown()
                 thread.join()
-        check_extensions(directory, env, storage_tools=storage_tools)
+        check_extensions(directory, env, storage_tools=storage_tools, messaging_tools=messaging_tools)
 
 
 if __name__ == "__main__":

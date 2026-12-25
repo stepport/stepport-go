@@ -1,0 +1,16 @@
+{
+  "exchange": "warehouse.events",
+  "routingKey": "stock.changed.v1",
+  "properties": {
+    "messageId": "#{uuid}",
+    "correlationId": "${batch}",
+    "type": "stock.changed.v1",
+    "contentType": "application/json"
+  },
+  "headers": {
+    "zone": {"type": "longstr", "value": "north"},
+    "correlationId": {"type": "longstr", "value": "PRIVATE-ORIGIN"},
+    "revision": {"type": "int64", "value": 9007199254740993}
+  },
+  "body": {"sku": "PRIVATE-SKU", "available": 10}
+}
