@@ -50,7 +50,7 @@ and cancellation. The harness verifies that waiting never repeats the POST.
 <a id="rows"></a>
 ## Compare a complete result
 
-The [v0.8.0 candidate](getting-started.md#consumer) keeps `NewResults`
+[StepPort Go v0.8.0](getting-started.md#consumer) keeps `NewResults`
 from v0.7.0. For one row on v0.6.0, keep [the existing registration](#read).
 If the question is simply how many payments exist, a registered `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
 returns one `BigInt` row even for zero. Use the complete result to detect
@@ -193,9 +193,9 @@ These controls issue no HTTP actions. The application still commits before
 <a id="read"></a>
 ## Register a single-row query
 
-In the [quickstart module](getting-started.md#consumer), keep `revision` set
-to the commit or tag used for the library. Install the extension and check
-the registered forms without a database.
+In the [quickstart module](getting-started.md#consumer), keep `revision`
+set to `v0.8.0` to match the CLI and library. Install the extension and
+check the registered forms without a database.
 
 ```sh
 go get "github.com/stepport/stepport-go/postgresql@$revision"

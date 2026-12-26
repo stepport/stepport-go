@@ -1,16 +1,15 @@
 <a id="overview"></a>
-# StepPort Go v0.8.0 release notes (draft)
+# StepPort Go v0.8.0 release notes
 
 An authorization can return HTTP 201 and publish two events. A broker
-can confirm a refund command while the payment remains unchanged. The
-v0.8.0 candidate adds **five optional RabbitMQ steps** to test delivery
+can confirm a refund command while the payment remains unchanged. StepPort
+Go v0.8.0 adds **five optional RabbitMQ steps** to test delivery
 and check what the consumer did. The 99 built-in steps and 12 optional
 Redis and PostgreSQL forms remain available.
 
-[Install the candidate](getting-started.md#consumer) from the integrated
-[commit a426e6f](https://github.com/stepport/stepport-go/commit/a426e6f0570206160c17eca472c60d5e7cfd695a).
-The latest published version is [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0).
-Follow [#174](https://github.com/stepport/stepport-go/issues/174) for release checks.
+[Install the CLI and library](getting-started.md#consumer) from the
+[v0.8.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.8.0).
+See [#174](https://github.com/stepport/stepport-go/issues/174) for the release checks.
 
 <a id="changes"></a>
 ## What changed since v0.7.0

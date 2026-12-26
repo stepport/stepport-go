@@ -7,9 +7,9 @@ Um consumidor consegue reservar duas unidades desse item? Experimente os
 deste checkout. O [serviço de exemplo](../../scripts/testdata/warehouse/warehouse_test.go)
 usa HTTP e AMQP diretamente e dispensa código do StepPort e do Playground.
 
-Em seu próprio módulo, siga o [guia inicial da candidata à v0.8.0](getting-started.md#consumer)
-e [instale a extensão do RabbitMQ](rabbitmq.md#registration) na mesma revisão.
-A versão publicada v0.7.0 é anterior ao suporte ao RabbitMQ.
+Em seu próprio módulo, siga o [guia inicial da v0.8.0](getting-started.md#consumer)
+e [instale a extensão do RabbitMQ](rabbitmq.md#registration) com a mesma tag.
+A versão v0.7.0 é anterior ao suporte ao RabbitMQ.
 
 <a id="offline"></a>
 ## Verifique as features offline
