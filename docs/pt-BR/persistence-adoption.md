@@ -11,14 +11,14 @@ com usuários.
 <a id="prepare"></a>
 ## Escolha o que ativar
 
-Guarde uma cópia das features, dos arquivos do módulo, da CLI e da configuração
-do editor da v0.6.0 para poder voltar a essa versão. A [v0.7.0](release-notes.md)
-inclui as novas verificações e a opção `--catalogue`. Use a mesma revisão
-para CLI e biblioteca. Os 99 padrões integrados continuam funcionando
-sem os drivers de persistência.
+O [StepPort Go v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0)
+introduziu os leitores por nome e a opção `--catalogue`. Se você usa a
+v0.6.0, guarde as features, os arquivos do módulo, a CLI e a configuração
+do editor para [voltar a essa versão](#rollback). Os 99 steps integrados
+funcionam sem os drivers de persistência.
 
-Em outro módulo Go, defina `revision` como `v0.7.0`, como no
-[guia inicial](getting-started.md#consumer). Instale a CLI com
+Para a candidata à v0.8.0, use em `revision` a mesma revisão da biblioteca
+no [módulo do guia inicial](getting-started.md#consumer). Instale a CLI com
 `go install "github.com/stepport/stepport-go/cmd/stepport@$revision"`.
 Ao escolher um leitor, use a mesma revisão nos comandos de instalação do
 [Redis](redis.md#register) ou do [PostgreSQL](postgresql.md#read).

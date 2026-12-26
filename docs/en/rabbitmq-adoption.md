@@ -7,6 +7,10 @@ consumer reserve two units of that item? Try the
 from this checkout. The [sample service](../../scripts/testdata/warehouse/warehouse_test.go)
 uses HTTP and AMQP directly. It needs no StepPort or Playground code.
 
+For your own module, follow the [v0.8.0 candidate quickstart](getting-started.md#consumer)
+and [install the RabbitMQ extension](rabbitmq.md#registration) at the same
+revision. The published v0.7.0 predates RabbitMQ support.
+
 <a id="offline"></a>
 ## Check the features offline
 
@@ -159,7 +163,7 @@ window and diagnose a missing effect from a redacted report?
 Keep the previous features, fixtures, module files and editor settings
 together. Remove RabbitMQ registration, account variables and the
 `rabbitmq` catalogue selection. Restore those files and use the
-[v0.7.0 quickstart](getting-started.md#consumer) to pin both the CLI and
-library without a local replacement. Verify the original HTTP suite and
-any opted-in storage checks. The default 99 built-ins and 12 optional
-storage forms remain available without a broker.
+[rollback commands](release-notes.md#rollback) to pin both the CLI and
+library to `v0.7.0` without a local replacement. Verify the original HTTP
+suite and any opted-in storage checks. The default 99 built-ins and 12
+optional storage forms remain available without a broker.

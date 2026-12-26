@@ -49,8 +49,9 @@ estourar o prazo por ID desatualizado, contagem recalculada e relatório ausente
 <a id="records"></a>
 ## Verifique um registro pelo nome
 
-Use a [v0.7.0](getting-started.md#consumer) para os [cenários de relatórios](../../acceptance/redis/features/reports.feature)
-e `NewRecords`. A versão v0.6.0 oferece apenas o P31. Para um relatório
+A [candidata à v0.8.0](getting-started.md#consumer) mantém `NewRecords` e
+os [cenários de relatórios](../../acceptance/redis/features/reports.feature)
+da v0.7.0. O leitor da v0.6.0 oferece apenas o P31. Para um relatório
 retido, registre uma única vez o leitor restrito com o mesmo ID de execução
 do [serviço](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/persistence.md#reports).
 Use dados sintéticos e uma rede isolada. O leitor usa TCP sem TLS.

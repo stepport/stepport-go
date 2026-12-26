@@ -50,9 +50,9 @@ and cancellation. The harness verifies that waiting never repeats the POST.
 <a id="rows"></a>
 ## Compare a complete result
 
-Use `NewResults` from [v0.7.0](getting-started.md#consumer). For one row on v0.6.0, keep
-[the existing registration](#read). If the question is simply how many
-payments exist, a registered `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
+The [v0.8.0 candidate](getting-started.md#consumer) keeps `NewResults`
+from v0.7.0. For one row on v0.6.0, keep [the existing registration](#read).
+If the question is simply how many payments exist, a registered `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
 returns one `BigInt` row even for zero. Use the complete result to detect
 a repeated ID, a changed amount or an incorrect decision at the same count.
 

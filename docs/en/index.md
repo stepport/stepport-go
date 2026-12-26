@@ -10,9 +10,9 @@ Follow the [short HTTP lesson](learn-http.md) to see a payment recover after a f
 [Run your first HTTP scenario](getting-started.md) in a clean Go module
 or against an external service. [Find a step by task](steps.md) to check
 a response, inspect a retry or detect a duplicate notification.
-Read the [v0.7.0 release notes](release-notes.md) to
-[check storage scenarios offline](release-notes.md#preview) or
-[return to v0.6.0](release-notes.md#rollback).
+Read the [draft v0.8.0 release notes](release-notes.md) to
+[check all 23 optional scenarios offline](release-notes.md#preview) or
+[return to v0.7.0](release-notes.md#rollback).
 [Search for a step offline](steps.md#cli) by task, ID or family.
 [Complete Gherkin steps in VS Code](snippets.md) while writing features.
 [Check a selection offline](check.md) before starting services.
@@ -103,6 +103,8 @@ matching. Go tests require every registered example in a success scenario
 and check P25 and P27 locally. Run the [HTTP suite](payments.md#run) for
 P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30, P82, P83 and P85 and the
 [Redis suite](redis.md#run) for P31, P78–P81 and P84.
+Run the [RabbitMQ suite](rabbitmq.md#run) twice for P86–P98 and
+the [warehouse example](rabbitmq-adoption.md#live).
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning
 before submitting a pull request.

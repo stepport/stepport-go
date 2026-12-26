@@ -1,130 +1,136 @@
 <a id="overview"></a>
-# StepPort Go v0.7.0 release notes
+# StepPort Go v0.8.0 release notes (draft)
 
-A payment can return 201 twice and still leave two creation rows. A report
-can show the right ID and the wrong count. StepPort Go v0.7.0 adds **ten
-optional steps** to check what the service stored and reuse verified data
-in HTTP requests. The 99 built-in steps and two existing replay checks remain.
+An authorization can return HTTP 201 and publish two events. A broker
+can confirm a refund command while the payment remains unchanged. The
+v0.8.0 candidate adds **five optional RabbitMQ steps** to test delivery
+and check what the consumer did. The 99 built-in steps and 12 optional
+Redis and PostgreSQL forms remain available.
 
-[Install the CLI and library](getting-started.md#consumer) from the
-[v0.7.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.7.0).
-See [#149](https://github.com/stepport/stepport-go/issues/149) for the release checks.
+[Install the candidate](getting-started.md#consumer) from the integrated
+[commit a426e6f](https://github.com/stepport/stepport-go/commit/a426e6f0570206160c17eca472c60d5e7cfd695a).
+The latest published version is [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0).
+Follow [#174](https://github.com/stepport/stepport-go/issues/174) for release checks.
 
 <a id="changes"></a>
-## What changed since v0.6.0
+## What changed since v0.7.0
 
 | Phase | What to try |
 |---|---|
-| 1. Contracts | The [shared examples](persistence.md#examples) distinguish a missing record from an unavailable reader. The portable catalogues now cover multiple forms per extension. |
-| 2. Redis | [P78–P81](redis.md#records) check absence, JSON content and the original absolute expiry. Named records also support text. A later read must not renew the deadline. |
-| 3. PostgreSQL | [P82–P83](postgresql.md#rows) compare complete results, including empty sets, duplicate counts and typed values. A count alone would miss a second approval in place of a decline. |
-| 4. Wait and capture | [P84](redis.md#wait) checks the count at submission even after a third payment. [P85](postgresql.md#wait) reads the committed payment ID and uses it in a GET. Only the read repeats. |
-| 5. Authoring | [Find a step](steps.md#storage), [export editor snippets](snippets.md#storage) and [check a feature](check.md#storage) without installing readers. The [adoption guide](persistence-adoption.md) traces two deliberate failures and uses an inventory example with its own keys. |
+| 1. Contracts and isolation | Compare the [portable envelopes](rabbitmq.md#future). An AMQP property and a typed header can have the same name and different values. Give each run its own virtual host. |
+| 2. Observation | In [P86](rabbitmq.md#observe), start an observer on its own queue before sending the HTTP request. Match the route, metadata and JSON body on a single delivery. An independent subscriber checks the application route. |
+| 3. Counts and captures | [P87–P91](rabbitmq.md#replay) check replay, concurrent requests and absence. Count through the whole window and reuse a verified payment ID in a GET. |
+| 4. Commands and consumer effects | [P92–P98](rabbitmq.md#refunds) distinguish a repeated send from broker redelivery. Check attempts, state changes and [dead letters](rabbitmq.md#deaths) independently. |
+| 5. Authoring and adoption | [Find steps](steps.md#messaging), [export snippets](snippets.md#messaging) and [check features](check.md#messaging) offline. Try the [warehouse example](rabbitmq-adoption.md) in a separate Go module and compare it with a direct AMQP client. |
 
 <a id="steps"></a>
-## Choose a storage step
+## Choose the evidence to collect
 
-| Task | Redis | PostgreSQL |
-|---|---|---|
-| Keep the v0.6.0 checks | `redis.record` (P31) | `postgresql.row` (P30) |
-| Check now | `redis.absent`, `redis.present`, `redis.match` | `postgresql.rows` |
-| Wait within a deadline | `redis.waitAbsent`, `redis.waitPresent`, `redis.waitMatch` | `postgresql.wait` |
-| Save one field without another read | `redis.capture` | `postgresql.capture` |
+| Step ID | What it establishes |
+|---|---|
+| `rabbitmq.observe` | The named observer has bound an exclusive queue and started consuming. |
+| `rabbitmq.match` | At least one event matched the fixture within the receipt deadline. |
+| `rabbitmq.count` | The primary route had the expected number of deliveries in a window starting at observer readiness. |
+| `rabbitmq.capture` | One non-null field was saved from a uniquely selected delivery without another read. |
+| `rabbitmq.send` | An explicit command was routed and confirmed. Verify processing separately. |
 
-In [P85](../../acceptance/postgresql/features/wait.feature), the registered
-query must match the complete fixture before the scenario can save the ID.
+In [P86](../../acceptance/rabbitmq/features/payment.feature), the observer
+is ready before the payment is created. After checking the HTTP response
+and both downstream calls, the scenario checks for late duplicates.
 
 ```gherkin
-    And the PostgreSQL query "paymentHistory" should return rows using "postgresql/first.json" within "3s"
-    And I save the PostgreSQL result "paymentHistory" field "$[0].id" as "storedPaymentId"
+    And the RabbitMQ observer "authorizations" should receive an event matching "rabbitmq/authorized.json" within "2s"
+    And the RabbitMQ observer "authorizations" delivery count over "2s" should equal 1
+    And I save the RabbitMQ observer "authorizations" field "$.body.paymentId" as "eventPaymentId"
 ```
 
-Only a pending difference allows another attempt. A read error, invalid
-fixture or cancellation stops the wait. A capture uses the last successful
-snapshot in this scenario. A new read by the same extension invalidates it,
-even if that read fails. [Repeated observations](persistence.md#observations)
-cannot rule out a transient write between reads.
+The receipt deadline starts at the match step. The [count window](rabbitmq.md#count)
+includes time spent on HTTP and excludes its end instant. A disconnected
+observer cannot establish absence. A count of one selects the sole
+delivery in that window without checking its fields. To reuse a field
+from the matched event, [capture it](rabbitmq.md#capture) immediately
+after a unique match, as in the [refund background](../../acceptance/rabbitmq/features/refund.feature).
 
 <a id="preview"></a>
-## Check all ten storage scenarios without Docker
+## Check all 23 optional scenarios without Docker
 
-After the [POSIX quickstart](getting-started.md#consumer), return to the
-repository root in the same shell. Keep `consumer` and `revision` set to the
-temporary module and `v0.7.0`, respectively. Start without `STEPPORT_` overrides.
-The loopback settings satisfy the HTTP configuration. No requests are sent.
+After the [POSIX quickstart](getting-started.md#consumer), keep the same
+shell with `repo`, `consumer` and `revision` set. Start without `STEPPORT_`
+overrides. The loopback settings satisfy the HTTP configuration. These
+commands send no requests and need no database or broker credentials.
 
 ```sh
 (
   set -e
+  cd "$repo"
   preview=$(mktemp -d)
   git archive "$revision" acceptance | tar -xf - -C "$preview"
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
   cli="$consumer/bin/stepport"
-  "$cli" steps --catalogue redis --id redis.waitMatch
-  "$cli" steps --catalogue postgresql --id postgresql.rows
-  "$cli" snippets --catalogue redis,postgresql --guided > "$preview/storage.code-snippets"
-  for store in redis postgresql
+  "$cli" steps --catalogue rabbitmq --family messaging
+  "$cli" steps --catalogue rabbitmq --id rabbitmq.send
+  "$cli" snippets --catalogue rabbitmq,redis,postgresql --guided > "$preview/optional.code-snippets"
+  for owner in redis postgresql rabbitmq
   do
-    cd "$preview/acceptance/$store"
-    "$cli" check --catalogue "$store" --strict features
+    cd "$preview/acceptance/$owner"
+    "$cli" check --catalogue "$owner" --strict features
   done
 )
 ```
 
-Expect `Checked 6 scenarios, 173 steps.` for Redis and
-`Checked 4 scenarios, 98 steps.` for PostgreSQL. Both catalogues together
-offer eight Redis and four PostgreSQL forms alongside the 99 built-ins.
-The guided export includes two starters for a total of 113 entries.
+Expect six Redis scenarios (173 steps), four PostgreSQL scenarios
+(98 steps) and 13 RabbitMQ scenarios (382 steps). The guided export has
+118 entries, including two feature starters. A `deferred:` warning keeps
+exit code zero on a successful check. Registration, permissions, actual
+deliveries and consumer effects still require a live Go suite.
 
-Both check modes inspect storage fixtures. Add `--strict` for HTTP fixture
-checks. A `deferred:` warning on stderr leaves the success exit code unchanged.
-Only the registered Go suite can verify bindings, permissions, actual data
-and timing. `stepport run` accepts built-in steps only.
-
-Run the [HTTP](payments.md#run), [Redis](redis.md#run) and
-[PostgreSQL](postgresql.md#run) suites separately. They use the same
-[Playground revision](https://github.com/stepport/stepport-playground/commit/9d4d583e93f9f7fd89a4c0ce052b2c3bf71eed8c)
-and WireMock 3.13.2-3. The HTTP suite covers 75 scenarios plus one P01 replay.
+Run [HTTP](payments.md#run), [Redis](redis.md#run), [PostgreSQL](postgresql.md#run)
+and [RabbitMQ](rabbitmq.md#run) separately. All four use the same
+[Playground revision](https://github.com/stepport/stepport-playground/commit/4b892b40162337d4649e880e1848f143f444e2dc).
+The HTTP suite covers 75 scenarios plus one P01 replay. The messaging
+runner includes the [warehouse trials](rabbitmq-adoption.md#live).
 
 <a id="compatibility"></a>
-## Upgrade from v0.6.0
+## Upgrade from v0.7.0
 
-- Use Go 1.26.12 or a newer 1.26 patch. Keep the CLI, library and extensions
-  on one revision. Godog v0.16.0, module dependencies, existing fixtures
-  and the default HTTP catalogue are unchanged. The CLI and HTTP consumer
-  still run without storage drivers. Check new patterns for conflicts with
-  custom steps in [existing Godog suites](core.md#existing).
-- Keep `redis.New` and `postgresql.New` for the original checks. Register
-  each provider once. To combine old and new checks, pass `Reader.Replay`
-  to [`redis.NewRecords`](redis.md#records) or `Reader.Queries` to
-  [`postgresql.NewResults`](postgresql.md#rows). Let Go own the key scope,
-  credentials and parameterized SELECTs. Grant the named Redis reader
-  `GETRANGE` for bounded reads. The original replay reader uses `GET`.
-- [PostgreSQL result columns](postgresql.md#types) now support booleans,
-  exact decimals, dates, timestamps with time zone, JSON and JSONB.
-  Declare nullable columns explicitly. SQL NULL and JSON null differ.
-  Bindings still accept only UUID, BigInt and Text. Text must be valid UTF-8
-  without NUL. The reader enforces read-only mode and its timeout even
-  with mixed-case connection settings. Late reads and cleanup errors can
-  fail a check.
-- Extension authors can use [`(*Scenario).PrepareFixture`](../../assertion.go)
-  to resolve one expectation for repeated comparisons. Tools can read
-  [`spec.StorageCatalogue`](../../spec/storage.go) with `redis` or
-  `postgresql`. Strict JSON consumers should accept the optional
-  [`additionalSteps`](design.md#optional-grammar) array, keep the original
-  `step` once and match cases by ID.
+- Use Go 1.26.12 or a newer 1.26 patch and the same revision for the
+  example, CLI, library and extensions. Godog stays at v0.16.0. The module
+  adds `github.com/rabbitmq/amqp091-go` v1.17.0. The core, CLI and HTTP
+  example do not link that driver. Existing storage registrations and
+  features need no changes. `stepport run` still executes only built-ins.
+- Start with [`rabbitmq.New`](rabbitmq.md#registration), `Config` and
+  `Binding` for read-only observation. For commands use
+  [`rabbitmq.NewPublisher`](rabbitmq.md#send), `PublisherConfig` and
+  `Destination`. Use `Publisher.WithObserver` for both capabilities in
+  one registration. Check for conflicts with custom Godog steps.
+- Provision exchanges, application queues and permissions outside the
+  feature. Keep separate observer and publisher credentials in the
+  environment. Bound waits, cleanup, delivery history and message sizes.
+  A mandatory return means the command had no route. A lost confirmation
+  after dispatch leaves the outcome unknown. The sender never retries
+  automatically. Verify the business effect before deciding to retry.
+- Tools can read [`spec.RabbitMQCatalogue()`](../../spec/rabbitmq.go)
+  and the [list of optional catalogues](../../spec/optional-catalogues.json).
+  Keep `step` and `additionalSteps` together in the [grammar](../../spec/rabbitmq.json).
+  `spec.StorageCatalogue` still covers only Redis and PostgreSQL.
+- The example service keeps deduplication state in memory. Its guarantees
+  end on restart. For canceled scenarios, check the runner exit code and
+  individual JUnit failures. Godog v0.16.0 can undercount them in the
+  [reported totals](rabbitmq-adoption.md#troubleshoot). Review the
+  [compatibility evidence](rabbitmq-compatibility.md) before adoption.
 
 <a id="rollback"></a>
-## Return to v0.6.0
+## Return to v0.7.0
 
-Restore your original features, fixtures, registrations, scripts and editor
-settings together. Remove the new API calls and `--catalogue`. To rehearse
-the rollback in the temporary quickstart module, run the following.
+Restore the previous features, fixtures, module files, registrations,
+scripts and editor settings together. Remove RabbitMQ imports, credentials
+and catalogue selection. Redis and PostgreSQL remain available. Rehearse
+the rollback in the temporary HTTP module from the quickstart.
 
 ```sh
 cd "$consumer"
-revision=v0.6.0
+revision=v0.7.0
 go get "github.com/stepport/stepport-go@$revision"
 go mod tidy
 go mod verify
@@ -135,7 +141,7 @@ go test -count=1 ./...
 EXAMPLE_URL=http://127.0.0.1:9090 "$consumer/bin/stepport" check
 ```
 
-The CLI and module should both report `v0.6.0`. Expect both Go tests to
-pass and the CLI to print `Checked 1 scenario, 3 steps.`
-Restore the saved module files in your own project. Rolling back the
-framework leaves service data intact.
+Both the CLI and module should report `v0.7.0`. Expect both Go tests to
+pass and the CLI to print `Checked 1 scenario, 3 steps.` Rolling back the
+library leaves service data and broker resources in place. Clean up the
+[test profile](rabbitmq-adoption.md#live) separately.
