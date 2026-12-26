@@ -11,9 +11,9 @@ Veja no [exercício de HTTP](learn-http.md) como um pagamento se recupera de uma
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
 limpo ou contra um serviço externo. [Encontre um step por tarefa](steps.md)
 para verificar uma resposta, inspecionar uma nova tentativa ou detectar
-uma notificação duplicada. Leia as [notas da versão v0.7.0](release-notes.md)
-para [verificar cenários de persistência offline](release-notes.md#preview)
-ou [voltar à v0.6.0](release-notes.md#rollback).
+uma notificação duplicada. Leia o [rascunho das notas da v0.8.0](release-notes.md)
+para [verificar os 23 cenários opcionais offline](release-notes.md#preview)
+ou [voltar à v0.7.0](release-notes.md#rollback).
 [Busque um step offline](steps.md#cli) por tarefa, ID ou família.
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
 [Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.
@@ -105,6 +105,8 @@ registrado apareça em um cenário de sucesso e verificam P25 e P27 localmente.
 Execute a [suíte HTTP](payments.md#run) para P01–P29 e P32–P77, a
 [suíte do PostgreSQL](postgresql.md#run) para P30, P82, P83 e P85 e a
 [suíte do Redis](redis.md#run) para P31, P78–P81 e P84.
+Execute a [suíte do RabbitMQ](rabbitmq.md#run) duas vezes para P86–P98 e
+o [exemplo de estoque](rabbitmq-adoption.md#live).
 Consulte o [guia de contribuição](../../CONTRIBUTING.md) para executar o
 lint, a verificação de vulnerabilidades e o fuzzing. Confira se as traduções
 têm o mesmo sentido antes de enviar um pull request.

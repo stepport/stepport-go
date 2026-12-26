@@ -46,9 +46,11 @@ library below. The CLI needs a running service only for [execution](#service).
 <a id="consumer"></a>
 ## Install the CLI and library
 
-Use [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0)
-for the example, CLI, library and optional extensions. If your clone
-lacks the tag, run `git fetch origin tag v0.7.0` first.
+The [v0.8.0 candidate](release-notes.md) uses [commit a426e6f](https://github.com/stepport/stepport-go/commit/a426e6f0570206160c17eca472c60d5e7cfd695a)
+for the example, CLI, library and optional extensions. To stay on the
+published [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0), set `revision`
+to `v0.7.0` below and skip the RabbitMQ commands. If your clone lacks the
+tag, run `git fetch origin tag v0.7.0` first.
 
 Start at the root of a full clone. Stay in the same terminal to keep the
 repository path (`repo`), version (`revision`), temporary module directory
@@ -59,7 +61,7 @@ in this terminal and uses a new module without a local `replace`.
 
 ```sh
 repo=$PWD
-revision=v0.7.0
+revision=a426e6f0570206160c17eca472c60d5e7cfd695a
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -80,7 +82,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = 'v0.7.0'
+$revision = 'a426e6f0570206160c17eca472c60d5e7cfd695a'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -106,7 +108,8 @@ go test -count=1 -v ./...
 ```
 
 Compare the StepPort version in the binary's `mod` line with `go list -m`.
-Both should show `v0.7.0`.
+Both should show the same Go pseudo-version ending in `-a426e6f05702`
+for the candidate, or `v0.7.0` for the published release.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -155,7 +158,8 @@ in the new module's `.vscode/` directory. In an existing workspace, review
 any file with the same name before replacing it.
 Neither command sends requests. The default [HTTP check](check.md#limits)
 skips fixture contents. Use `check --strict` to inspect HTTP fixtures.
-[Selected storage steps](check.md#storage) check their fixtures in both modes.
+Selected [storage](check.md#storage) and [RabbitMQ](check.md#messaging)
+steps check their fixtures in both modes.
 
 <a id="service"></a>
 ## Run against a test service
@@ -202,16 +206,39 @@ Next, [create and retrieve a payment](learn-http.md#payment) using
 <a id="candidate"></a>
 ## Compatibility and rollback
 
-StepPort Go v0.7.0 keeps all 99 built-in steps. The HTTP example and CLI
-work without storage drivers. [Check ten storage scenarios](release-notes.md#preview)
-offline with the CLI. The `--catalogue` option is available for
-`steps`, `snippets` and `check`. Use `run` for built-in steps only.
+The v0.8.0 candidate keeps all 99 built-ins and 12 optional storage forms.
+The CLI and HTTP example work without database or AMQP drivers.
+Use `--catalogue` with `steps`, `snippets` and `check` for offline authoring.
+The `run` command executes built-in steps only.
 
-To execute storage scenarios, install [PostgreSQL](postgresql.md#read)
-or [Redis](redis.md#register) at the library revision and register the
-reader in a [Go suite](core.md#existing). Review the [upgrade guide](release-notes.md#compatibility)
-and keep the [v0.6.0 rollback commands](release-notes.md#rollback) with
-your CI configuration.
+From the temporary module, list the five RabbitMQ steps and export
+[guided snippets](snippets.md#messaging) for all three extensions.
+These commands need no running services or credentials.
+
+**POSIX shell**
+
+```sh
+"$stepport" steps --catalogue rabbitmq --family messaging
+"$stepport" snippets --guided --catalogue rabbitmq,redis,postgresql > "$consumer/all.code-snippets"
+```
+
+**PowerShell 7 on Windows**
+
+```powershell
+& $stepport steps --catalogue rabbitmq --family messaging
+& $stepport snippets --guided --catalogue 'rabbitmq,redis,postgresql' |
+    Set-Content -LiteralPath (Join-Path $consumer 'all.code-snippets') -Encoding utf8NoBOM
+```
+
+Expect five entries under `messaging` and 118 snippets in `all.code-snippets`,
+including the built-ins and two starters. Use the candidate CLI to
+[check 13 RabbitMQ and ten storage scenarios offline](release-notes.md#preview).
+
+To execute optional steps, install [RabbitMQ](rabbitmq.md#registration),
+[PostgreSQL](postgresql.md#read) or [Redis](redis.md#register) at the library
+revision and register the extension in a [Go suite](core.md#existing).
+Review the [upgrade guide](release-notes.md#compatibility) and keep the
+[v0.7.0 rollback commands](release-notes.md#rollback) with your CI configuration.
 
 This checkout tests [Playground 4b892b4](https://github.com/stepport/stepport-playground/tree/4b892b40162337d4649e880e1848f143f444e2dc)
 with WireMock 3.13.2-3. The Playground is versioned independently.

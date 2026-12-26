@@ -10,13 +10,13 @@ reproducible tests. It includes no survey or user interview data.
 <a id="prepare"></a>
 ## Choose what to enable
 
-Keep your v0.6.0 feature files, module files, CLI and editor settings together
-as a rollback point. [StepPort Go v0.7.0](release-notes.md) adds the new checks and `--catalogue`.
-Use the same revision for the CLI and library. The default 99 built-in
-patterns still work without either storage driver.
+[StepPort Go v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0)
+introduced the named readers and `--catalogue`. If you are upgrading from
+v0.6.0, keep your features, module files, CLI and editor settings together
+for [rollback](#rollback). The 99 built-ins work without either storage driver.
 
-In another Go module, set `revision` to `v0.7.0` as in the
-[quickstart](getting-started.md#consumer). Install the CLI with
+For the v0.8.0 candidate, use the same `revision` as the library in the
+[quickstart module](getting-started.md#consumer). Install the CLI with
 `go install "github.com/stepport/stepport-go/cmd/stepport@$revision"`.
 When you choose a reader, use that same revision in the
 [Redis](redis.md#register) or [PostgreSQL](postgresql.md#read) installation

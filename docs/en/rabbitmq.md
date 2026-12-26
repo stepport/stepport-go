@@ -9,6 +9,19 @@ to check eventual receipt and count deliveries over a full interval.
 <a id="registration"></a>
 ## Register an observer
 
+In the [quickstart module](getting-started.md#consumer), keep `revision`
+set to the same commit as the CLI and library. For the v0.8.0 candidate,
+use `a426e6f0570206160c17eca472c60d5e7cfd695a`. Install the extension
+and check registration without a broker.
+
+```sh
+go get "github.com/stepport/stepport-go/rabbitmq@$revision"
+go test -count=1 -v -run '^TestRabbitMQCatalogue$' github.com/stepport/stepport-go/acceptance/rabbitmq
+```
+
+Expect `TestRabbitMQCatalogue` to pass. It checks step matching.
+Use the [isolated runner](#run) to verify actual deliveries.
+
 Import `github.com/stepport/stepport-go/rabbitmq` in your Go suite.
 Use an isolated vhost and a dedicated observer account. Keep its URL
 in the suite environment. Never put credentials or queue commands in Gherkin.

@@ -46,8 +46,10 @@ biblioteca a seguir. A CLI só precisa de um serviço ativo para a [execução](
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-Use a [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0)
-para o exemplo, a CLI, a biblioteca e as extensões opcionais.
+A [candidata à v0.8.0](release-notes.md) usa o [commit a426e6f](https://github.com/stepport/stepport-go/commit/a426e6f0570206160c17eca472c60d5e7cfd695a)
+para o exemplo, a CLI, a biblioteca e as extensões opcionais. Para manter
+a versão publicada [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0),
+defina `revision` como `v0.7.0` abaixo e pule os comandos de RabbitMQ.
 Se o clone ainda não tiver a tag, execute `git fetch origin tag v0.7.0` primeiro.
 
 Comece na raiz de um clone completo. Use o mesmo terminal até o fim para
@@ -60,7 +62,7 @@ desativa os workspaces do Go neste terminal e usa um módulo novo sem
 
 ```sh
 repo=$PWD
-revision=v0.7.0
+revision=a426e6f0570206160c17eca472c60d5e7cfd695a
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -81,7 +83,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = 'v0.7.0'
+$revision = 'a426e6f0570206160c17eca472c60d5e7cfd695a'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -107,7 +109,8 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar `v0.7.0`.
+Ambas devem indicar a mesma pseudoversão do Go com o sufixo `-a426e6f05702`
+para a candidata ou `v0.7.0` para a versão publicada.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -157,8 +160,8 @@ no diretório `.vscode/` do novo módulo. Em um workspace existente, revise
 qualquer arquivo com o mesmo nome antes de substituí-lo.
 Os dois comandos dispensam requisições. A [verificação HTTP padrão](check.md#limits)
 ignora o conteúdo das fixtures. Use `check --strict` para inspecionar as fixtures
-HTTP. Os [steps de persistência selecionados](check.md#storage) verificam
-suas fixtures nos dois modos.
+HTTP. Os steps selecionados de [persistência](check.md#storage) e
+[RabbitMQ](check.md#messaging) verificam suas fixtures nos dois modos.
 
 <a id="service"></a>
 ## Execute contra um serviço de teste
@@ -206,17 +209,39 @@ A seguir, [crie e consulte um pagamento](learn-http.md#payment) usando
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-A v0.7.0 mantém os 99 steps integrados. O exemplo HTTP e a CLI
-dispensam drivers de persistência. Use a CLI para
-[verificar dez cenários de persistência](release-notes.md#preview) offline.
-A opção `--catalogue` está disponível em `steps`, `snippets` e `check`.
-Use `run` apenas para os steps integrados.
+A candidata à v0.8.0 mantém os 99 steps integrados e as 12 formas opcionais
+de persistência. A CLI e o exemplo HTTP dispensam drivers de banco de dados
+e de AMQP. Use `--catalogue` com `steps`, `snippets` e `check` para escrever
+cenários offline. O comando `run` executa apenas os steps integrados.
 
-Para executar cenários de persistência, instale a extensão de
+No módulo temporário, liste os cinco steps de RabbitMQ e exporte
+[snippets guiados](snippets.md#messaging) para as três extensões.
+Esses comandos dispensam serviços ativos e credenciais.
+
+**Shell POSIX**
+
+```sh
+"$stepport" steps --catalogue rabbitmq --family messaging
+"$stepport" snippets --guided --catalogue rabbitmq,redis,postgresql > "$consumer/all.code-snippets"
+```
+
+**PowerShell 7 no Windows**
+
+```powershell
+& $stepport steps --catalogue rabbitmq --family messaging
+& $stepport snippets --guided --catalogue 'rabbitmq,redis,postgresql' |
+    Set-Content -LiteralPath (Join-Path $consumer 'all.code-snippets') -Encoding utf8NoBOM
+```
+
+Espere cinco entradas em `messaging` e 118 snippets em `all.code-snippets`,
+incluindo os steps integrados e dois modelos de feature. Use a CLI da
+candidata para [verificar offline 13 cenários de RabbitMQ e dez de persistência](release-notes.md#preview).
+
+Para executar steps opcionais, instale a extensão de [RabbitMQ](rabbitmq.md#registration),
 [PostgreSQL](postgresql.md#read) ou [Redis](redis.md#register) na mesma
-revisão da biblioteca e registre o leitor em uma [suíte Go](core.md#existing).
+revisão da biblioteca e registre a extensão em uma [suíte Go](core.md#existing).
 Confira o [guia de atualização](release-notes.md#compatibility) e guarde os
-[comandos de reversão para a v0.6.0](release-notes.md#rollback) junto
+[comandos de reversão para a v0.7.0](release-notes.md#rollback) junto
 à configuração de CI.
 
 Esta revisão testa o [Playground 4b892b4](https://github.com/stepport/stepport-playground/tree/4b892b40162337d4649e880e1848f143f444e2dc)

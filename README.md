@@ -1,10 +1,10 @@
 # StepPort Go
 
 StepPort Go runs Gherkin component tests with Godog.
-[StepPort Go v0.7.0](docs/en/release-notes.md) adds ten optional steps
-for Redis and PostgreSQL. Check what a service stored, wait for a change
-and use a verified field in the next HTTP request. The 99 built-in steps
-still work without a storage driver.
+The [v0.8.0 candidate](docs/en/release-notes.md) adds five optional
+RabbitMQ steps. Observe an event, check for duplicates over a fixed window
+and reuse a verified field. Send a command and check its effect separately.
+The 99 built-in steps and 12 optional storage forms remain available.
 
 [Try the HTTP lesson](docs/en/learn-http.md) · [Faça o exercício de HTTP](docs/pt-BR/learn-http.md)
 
@@ -14,7 +14,7 @@ still work without a storage driver.
 
 [Try RabbitMQ](docs/en/rabbitmq-adoption.md) · [Experimente o RabbitMQ](docs/pt-BR/rabbitmq-adoption.md)
 
-## Try v0.7.0 without Docker
+## Try the v0.8.0 candidate without Docker
 
 In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and
 `STEPPORT_` overrides unset. Run `go test -count=1 -v ./examples/http` to try
@@ -22,12 +22,15 @@ both Go integrations against temporary local servers.
 
 To install in a clean module, follow the [PowerShell guide](docs/en/getting-started.md#consumer)
 or use the POSIX commands below with Git and tar.
-Use the [v0.7.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.7.0) for
-the example, CLI and library. If your clone lacks the tag, run
+Use [commit a426e6f](https://github.com/stepport/stepport-go/commit/a426e6f0570206160c17eca472c60d5e7cfd695a)
+for the example, CLI, library and optional extensions. To stay on the published
+[v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0), set `revision=v0.7.0`
+and skip the RabbitMQ commands. If you need the tag, run
 `git fetch origin tag v0.7.0` first.
 
 ```sh
-revision=v0.7.0
+repo=$PWD
+revision=a426e6f0570206160c17eca472c60d5e7cfd695a
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -68,26 +71,26 @@ Use [guided VS Code snippets](docs/en/snippets.md) to start a scenario.
 request. Add [`--details`](docs/en/run.md#details) to the first `run`
 to get a JSON diagnostic without repeating a payment.
 
-## Explore RabbitMQ on this branch
+## Explore RabbitMQ
 
-From the repository root, use the CLI in this checkout. The v0.7.0 tag
-predates the five [RabbitMQ forms](docs/en/steps.md#messaging).
+With the candidate CLI installed, try the five [messaging steps](docs/en/steps.md#messaging)
+from the same temporary module. These commands need no broker or credentials.
 
 ```sh
-go run ./cmd/stepport steps --catalogue rabbitmq --family messaging
-go run ./cmd/stepport steps --catalogue rabbitmq --id rabbitmq.send
-go run ./cmd/stepport snippets --guided --catalogue rabbitmq
+"$consumer/bin/stepport" steps --catalogue rabbitmq --family messaging
+"$consumer/bin/stepport" steps --catalogue rabbitmq --id rabbitmq.send
+"$consumer/bin/stepport" snippets --guided --catalogue rabbitmq > "$consumer/rabbitmq.code-snippets"
 ```
 
-[Check all 13 payment scenarios offline](docs/en/check.md#messaging)
-without a broker or credentials. For execution, [register a Go suite](docs/en/rabbitmq-adoption.md).
-Start a [read-only observer](docs/en/rabbitmq.md) before the action, count deliveries
-and save a verified field. Register a publisher to send a command. Verify
-the consumer effect separately. `stepport run` stays HTTP-only.
+[Check 13 RabbitMQ and ten storage scenarios offline](docs/en/release-notes.md#preview).
+To execute them, [register the extension in a Go suite](docs/en/rabbitmq.md#registration).
+Start a read-only observer before triggering the action. Register a
+[publisher](docs/en/rabbitmq.md#send) to send a command. Check the consumer
+effect independently of the publisher confirmation. `stepport run` stays HTTP-only.
 
 ## Check Redis and PostgreSQL
 
-With the v0.7.0 CLI, explore all 12 storage forms offline. Two cover
+Both CLI versions support all 12 storage forms offline. Two cover
 the original payment replay checks. The other ten cover named records,
 complete query results, bounded waits and captures.
 
@@ -97,8 +100,8 @@ complete query results, bounded waits and captures.
 "$consumer/bin/stepport" snippets --catalogue redis,postgresql --guided > "$consumer/storage.code-snippets"
 ```
 
-[Check ten scenarios without services](docs/en/release-notes.md#preview).
-The CLI reports which checks need a live reader. Execute storage steps in
+The [offline check](docs/en/check.md#storage) reports which steps need a
+live reader. Execute storage steps in
 a Go suite with [Redis](docs/en/redis.md#records) or
 [PostgreSQL](docs/en/postgresql.md#rows) registered.
 
@@ -121,6 +124,6 @@ a Go suite with [Redis](docs/en/redis.md#records) or
   and send [concurrent requests](docs/en/http-concurrency.md).
 
 See the [upgrade guide](docs/en/release-notes.md#compatibility) and
-[rollback to v0.6.0](docs/en/release-notes.md#rollback).
+[rollback to v0.7.0](docs/en/release-notes.md#rollback).
 
 [English](docs/en/index.md) · [Português brasileiro](docs/pt-BR/index.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)
