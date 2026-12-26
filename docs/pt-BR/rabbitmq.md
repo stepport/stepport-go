@@ -9,6 +9,19 @@ para verificar o recebimento até o prazo e contar as entregas no intervalo comp
 <a id="registration"></a>
 ## Registre um observador
 
+No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
+com o mesmo commit da CLI e da biblioteca. Para a candidata à v0.8.0,
+use `a426e6f0570206160c17eca472c60d5e7cfd695a`. Instale a extensão
+e confira o registro sem um broker.
+
+```sh
+go get "github.com/stepport/stepport-go/rabbitmq@$revision"
+go test -count=1 -v -run '^TestRabbitMQCatalogue$' github.com/stepport/stepport-go/acceptance/rabbitmq
+```
+
+O teste `TestRabbitMQCatalogue` deve passar. Ele verifica a correspondência
+dos steps. Use o [executor isolado](#run) para verificar as entregas reais.
+
 Importe `github.com/stepport/stepport-go/rabbitmq` na suíte Go.
 Use um vhost isolado e uma conta dedicada ao observador. Mantenha a URL
 no ambiente da suíte. Nunca inclua credenciais ou comandos de fila no Gherkin.

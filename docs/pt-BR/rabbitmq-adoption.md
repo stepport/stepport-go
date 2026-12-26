@@ -7,6 +7,10 @@ Um consumidor consegue reservar duas unidades desse item? Experimente os
 deste checkout. O [serviço de exemplo](../../scripts/testdata/warehouse/warehouse_test.go)
 usa HTTP e AMQP diretamente e dispensa código do StepPort e do Playground.
 
+Em seu próprio módulo, siga o [guia inicial da candidata à v0.8.0](getting-started.md#consumer)
+e [instale a extensão do RabbitMQ](rabbitmq.md#registration) na mesma revisão.
+A versão publicada v0.7.0 é anterior ao suporte ao RabbitMQ.
+
 <a id="offline"></a>
 ## Verifique as features offline
 
@@ -160,8 +164,8 @@ e diagnosticar um efeito ausente com um relatório que omite dados privados?
 
 Guarde juntos as features, fixtures, arquivos de módulo e configurações
 anteriores do editor. Remova o registro do RabbitMQ, as variáveis das contas
-e a seleção do catálogo `rabbitmq`. Restaure esses arquivos e use o
-[guia rápido da v0.7.0](getting-started.md#consumer) para fixar a CLI e a
-biblioteca sem substituição local. Verifique a suíte HTTP original e as
-verificações de persistência habilitadas. Os 99 steps integrados padrão
-e as 12 formas opcionais de persistência continuam disponíveis sem broker.
+e a seleção do catálogo `rabbitmq`. Restaure esses arquivos e use os
+[comandos de reversão](release-notes.md#rollback) para fixar a CLI e a
+biblioteca na `v0.7.0` sem substituição local. Execute a suíte HTTP original
+e as verificações de persistência habilitadas. Os 99 steps integrados e as
+12 formas opcionais de persistência continuam disponíveis sem broker.
