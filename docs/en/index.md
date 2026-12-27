@@ -61,6 +61,10 @@ commands and distinguish replays, redelivery and rejection.
 Review [messaging compatibility with v0.7.0](rabbitmq-compatibility.md)
 before adopting the extension.
 
+Review the [proposed AWS S3 reader](s3.md) offline. Compare a report
+with the original HTTP submission and tell a missing object from a
+denied read. The proposal adds no runnable steps.
+
 <a id="compatibility"></a>
 ## Check compatibility
 
