@@ -53,7 +53,7 @@ excedido e cancelamento. A suíte confirma que a espera não repete o POST.
 <a id="rows"></a>
 ## Compare um resultado completo
 
-A [candidata à v0.8.0](getting-started.md#consumer) mantém `NewResults`
+A [v0.8.0](getting-started.md#consumer) mantém `NewResults`
 da v0.7.0. Para uma linha na v0.6.0, mantenha [o registro existente](#read).
 Se bastar contar pagamentos, a consulta registrada `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
 retorna uma linha com um `BigInt` mesmo quando a contagem é zero. Compare
@@ -201,8 +201,8 @@ antes do 201. Execute a suíte duas vezes para testar novos clientes e reversõe
 ## Registre uma consulta de uma linha
 
 No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
-com o commit ou a tag da biblioteca. Instale a extensão e verifique o
-registro dos steps sem banco de dados.
+em `v0.8.0`, a mesma tag da CLI e da biblioteca. Instale a extensão e
+verifique o registro dos steps sem banco de dados.
 
 ```sh
 go get "github.com/stepport/stepport-go/postgresql@$revision"

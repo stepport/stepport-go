@@ -1,7 +1,7 @@
 # StepPort Go
 
 StepPort Go runs Gherkin component tests with Godog.
-The [v0.8.0 candidate](docs/en/release-notes.md) adds five optional
+[StepPort Go v0.8.0](docs/en/release-notes.md) adds five optional
 RabbitMQ steps. Observe an event, check for duplicates over a fixed window
 and reuse a verified field. Send a command and check its effect separately.
 The 99 built-in steps and 12 optional storage forms remain available.
@@ -14,7 +14,7 @@ The 99 built-in steps and 12 optional storage forms remain available.
 
 [Try RabbitMQ](docs/en/rabbitmq-adoption.md) · [Experimente o RabbitMQ](docs/pt-BR/rabbitmq-adoption.md)
 
-## Try the v0.8.0 candidate without Docker
+## Try v0.8.0 without Docker
 
 In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and
 `STEPPORT_` overrides unset. Run `go test -count=1 -v ./examples/http` to try
@@ -22,15 +22,13 @@ both Go integrations against temporary local servers.
 
 To install in a clean module, follow the [PowerShell guide](docs/en/getting-started.md#consumer)
 or use the POSIX commands below with Git and tar.
-Use [commit a426e6f](https://github.com/stepport/stepport-go/commit/a426e6f0570206160c17eca472c60d5e7cfd695a)
-for the example, CLI, library and optional extensions. To stay on the published
-[v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0), set `revision=v0.7.0`
-and skip the RabbitMQ commands. If you need the tag, run
-`git fetch origin tag v0.7.0` first.
+Use the [v0.8.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.8.0)
+for the example, CLI, library and optional extensions. If your clone
+lacks the tag, run `git fetch origin tag v0.8.0` first.
 
 ```sh
 repo=$PWD
-revision=a426e6f0570206160c17eca472c60d5e7cfd695a
+revision=v0.8.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
@@ -73,7 +71,7 @@ to get a JSON diagnostic without repeating a payment.
 
 ## Explore RabbitMQ
 
-With the candidate CLI installed, try the five [messaging steps](docs/en/steps.md#messaging)
+With the v0.8.0 CLI installed, try the five [messaging steps](docs/en/steps.md#messaging)
 from the same temporary module. These commands need no broker or credentials.
 
 ```sh
@@ -90,7 +88,7 @@ effect independently of the publisher confirmation. `stepport run` stays HTTP-on
 
 ## Check Redis and PostgreSQL
 
-Both CLI versions support all 12 storage forms offline. Two cover
+The v0.8.0 CLI supports all 12 storage forms offline. Two cover
 the original payment replay checks. The other ten cover named records,
 complete query results, bounded waits and captures.
 

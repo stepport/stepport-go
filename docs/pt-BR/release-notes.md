@@ -1,16 +1,15 @@
 <a id="overview"></a>
-# Notas da versão v0.8.0 do StepPort Go (rascunho)
+# Notas da versão v0.8.0 do StepPort Go
 
 Uma autorização pode retornar HTTP 201 e publicar dois eventos. O broker
 pode confirmar um comando de estorno sem que o pagamento mude de estado.
-A candidata à v0.8.0 acrescenta **cinco steps opcionais de RabbitMQ**
+A v0.8.0 acrescenta **cinco steps opcionais de RabbitMQ**
 para testar a entrega e verificar o que o consumidor fez. Os 99 steps
 integrados e as 12 formas opcionais de Redis e PostgreSQL continuam disponíveis.
 
-[Instale a candidata](getting-started.md#consumer) a partir do
-[commit integrado a426e6f](https://github.com/stepport/stepport-go/commit/a426e6f0570206160c17eca472c60d5e7cfd695a).
-A versão publicada mais recente é a [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0).
-Acompanhe as verificações da versão na [issue #174](https://github.com/stepport/stepport-go/issues/174).
+[Instale a CLI e a biblioteca](getting-started.md#consumer) a partir da
+[tag v0.8.0](https://github.com/stepport/stepport-go/releases/tag/v0.8.0).
+Consulte as verificações da versão na [issue #174](https://github.com/stepport/stepport-go/issues/174).
 
 <a id="changes"></a>
 ## O que mudou desde a v0.7.0

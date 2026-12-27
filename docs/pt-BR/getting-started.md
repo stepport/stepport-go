@@ -46,11 +46,9 @@ biblioteca a seguir. A CLI só precisa de um serviço ativo para a [execução](
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-A [candidata à v0.8.0](release-notes.md) usa o [commit a426e6f](https://github.com/stepport/stepport-go/commit/a426e6f0570206160c17eca472c60d5e7cfd695a)
-para o exemplo, a CLI, a biblioteca e as extensões opcionais. Para manter
-a versão publicada [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0),
-defina `revision` como `v0.7.0` abaixo e pule os comandos de RabbitMQ.
-Se o clone ainda não tiver a tag, execute `git fetch origin tag v0.7.0` primeiro.
+Use a [tag v0.8.0](https://github.com/stepport/stepport-go/releases/tag/v0.8.0)
+para o exemplo, a CLI, a biblioteca e as extensões opcionais. Se o clone
+ainda não tiver a tag, execute `git fetch origin tag v0.8.0` primeiro.
 
 Comece na raiz de um clone completo. Use o mesmo terminal até o fim para
 manter o caminho do repositório (`repo`), a versão (`revision`), o diretório
@@ -62,7 +60,7 @@ desativa os workspaces do Go neste terminal e usa um módulo novo sem
 
 ```sh
 repo=$PWD
-revision=a426e6f0570206160c17eca472c60d5e7cfd695a
+revision=v0.8.0
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -83,7 +81,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = 'a426e6f0570206160c17eca472c60d5e7cfd695a'
+$revision = 'v0.8.0'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -109,8 +107,7 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar a mesma pseudoversão do Go com o sufixo `-a426e6f05702`
-para a candidata ou `v0.7.0` para a versão publicada.
+Ambas devem indicar `v0.8.0`.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -209,7 +206,7 @@ A seguir, [crie e consulte um pagamento](learn-http.md#payment) usando
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-A candidata à v0.8.0 mantém os 99 steps integrados e as 12 formas opcionais
+O StepPort Go v0.8.0 mantém os 99 steps integrados e as 12 formas opcionais
 de persistência. A CLI e o exemplo HTTP dispensam drivers de banco de dados
 e de AMQP. Use `--catalogue` com `steps`, `snippets` e `check` para escrever
 cenários offline. O comando `run` executa apenas os steps integrados.
@@ -234,8 +231,8 @@ Esses comandos dispensam serviços ativos e credenciais.
 ```
 
 Espere cinco entradas em `messaging` e 118 snippets em `all.code-snippets`,
-incluindo os steps integrados e dois modelos de feature. Use a CLI da
-candidata para [verificar offline 13 cenários de RabbitMQ e dez de persistência](release-notes.md#preview).
+incluindo os steps integrados e dois modelos de feature. Use a CLI
+para [verificar offline 13 cenários de RabbitMQ e dez de persistência](release-notes.md#preview).
 
 Para executar steps opcionais, instale a extensão de [RabbitMQ](rabbitmq.md#registration),
 [PostgreSQL](postgresql.md#read) ou [Redis](redis.md#register) na mesma
