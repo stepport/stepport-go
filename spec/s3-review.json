@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "status": "proposed",
+  "bucket": "example-report-bucket",
+  "region": "us-east-1",
+  "prefix": "runs/demo-01/",
+  "objects": {
+    "empty": {
+      "key": "runs/demo-01/reports/ABCDEFGHIJKLMNOPQRSTUVWXYZ.json",
+      "contentType": "application/json",
+      "metadata": {"report-version": "1", "report-id": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"},
+      "body": "{\"id\":\"ABCDEFGHIJKLMNOPQRSTUVWXYZ\",\"status\":\"COMPLETED\",\"count\":0}",
+      "size": 66,
+      "sha256": "6f7a8d83f8c5a8089e3cfd0954edd7a354d4376ddd98ccfe02cbe36e422cace6"
+    },
+    "held": {
+      "key": "runs/demo-01/reports/BCDEFGHIJKLMNOPQRSTUVWXYZ2.json",
+      "contentType": "application/json",
+      "metadata": {"report-version": "1", "report-id": "BCDEFGHIJKLMNOPQRSTUVWXYZ2"},
+      "body": "{\"id\":\"BCDEFGHIJKLMNOPQRSTUVWXYZ2\",\"status\":\"COMPLETED\",\"count\":2}",
+      "size": 66,
+      "sha256": "be059ba6d134638fdeeef64e73aa5bfa4e08d7f587e6b71e5c217f1d8fd02cea"
+    },
+    "next": {
+      "key": "runs/demo-01/reports/CDEFGHIJKLMNOPQRSTUVWXYZ23.json",
+      "contentType": "application/json",
+      "metadata": {"report-version": "1", "report-id": "CDEFGHIJKLMNOPQRSTUVWXYZ23"},
+      "body": "{\"id\":\"CDEFGHIJKLMNOPQRSTUVWXYZ23\",\"status\":\"COMPLETED\",\"count\":3}",
+      "size": 66,
+      "sha256": "a61de1cf4207f201c6fe4a8bd14beba5ac152891347ee9888cde3a310e071b75"
+    },
+    "inventory": {
+      "key": "runs/demo-01/exports/stock-42.csv",
+      "contentType": "text/csv",
+      "metadata": {"batch": "stock-42"},
+      "body": "sku,quantity\nbook-1,2\n",
+      "size": 22,
+      "sha256": "560a036bebb099bf306b91c9793acafbf3e1a9cb06a0ab560e83f4bb77285ec7"
+    }
+  },
+  "reads": [
+    {"name":"exact key", "object":"held", "check":"present", "response":"object", "outcome":"match"},
+    {"name":"empty object still exists", "object":"inventory", "check":"present", "response":"object", "change":{"body":"","size":0}, "outcome":"match"},
+    {"name":"neighbor", "object":"held", "check":"present", "response":"object", "change":{"key":"runs/demo-01/reports/BCDEFGHIJKLMNOPQRSTUVWXYZ2.json.old"}, "outcome":"mismatch"},
+    {"name":"missing after completion", "object":"held", "check":"present", "response":"NoSuchKey", "outcome":"mismatch"},
+    {"name":"before release", "object":"held", "check":"absent", "response":"NoSuchKey", "outcome":"match"},
+    {"name":"already written", "object":"held", "check":"absent", "response":"object", "outcome":"mismatch"},
+    {"name":"forbidden", "object":"held", "check":"absent", "response":"AccessDenied", "outcome":"unknown"},
+    {"name":"wrong bucket", "object":"held", "check":"absent", "response":"NoSuchBucket", "outcome":"unknown"},
+    {"name":"unclassified 404", "object":"held", "check":"absent", "response":"404", "outcome":"unknown"},
+    {"name":"unreachable", "object":"inventory", "check":"absent", "response":"timeout", "outcome":"unknown"},
+    {"name":"held snapshot", "object":"held", "check":"match", "response":"object", "outcome":"match"},
+    {"name":"later count with equal length", "object":"held", "check":"match", "response":"object",
+      "change":{"body":"{\"id\":\"BCDEFGHIJKLMNOPQRSTUVWXYZ2\",\"status\":\"COMPLETED\",\"count\":3}"}, "outcome":"mismatch"},
+    {"name":"stale metadata", "object":"held", "check":"match", "response":"object",
+      "change":{"metadata":{"report-version":"1","report-id":"ABCDEFGHIJKLMNOPQRSTUVWXYZ"}}, "outcome":"mismatch"},
+    {"name":"short response", "object":"held", "check":"match", "response":"object", "change":{"body":"{\"id\":"}, "outcome":"incomplete"},
+    {"name":"inventory bytes", "object":"inventory", "check":"match", "response":"object", "outcome":"match"},
+    {"name":"wrong media type", "object":"inventory", "check":"match", "response":"object", "change":{"contentType":"application/json"}, "outcome":"mismatch"},
+    {"name":"different batch", "object":"inventory", "check":"match", "response":"object", "change":{"metadata":{"batch":"stock-43"}}, "outcome":"mismatch"}
+  ],
+  "captures": [
+    {"object":"held", "path":"$.body.id", "value":"BCDEFGHIJKLMNOPQRSTUVWXYZ2"},
+    {"object":"held", "path":"$.body.count", "value":2},
+    {"object":"empty", "path":"$.body.count", "value":0},
+    {"object":"held", "path":"$.body.*", "reject":true},
+    {"object":"held", "path":"$.body.missing", "reject":true},
+    {"object":"inventory", "path":"$.metadata.batch", "value":"stock-42"},
+    {"object":"inventory", "path":"$.metadata.id", "reject":true}
+  ],
+  "waits": [
+    {
+      "name":"publication after release", "mode":"eventually", "durationMs":3000, "intervalMs":100,
+      "reads":[{"atMs":0,"result":"pending","detail":"NoSuchKey"},{"atMs":100,"result":"ok"}],
+      "outcome":"success", "elapsedMs":100
+    },
+    {
+      "name":"stop on denial", "mode":"eventually", "durationMs":3000, "intervalMs":100,
+      "reads":[{"atMs":0,"result":"failed","detail":"AccessDenied"}],
+      "outcome":"failure", "elapsedMs":0
+    },
+    {
+      "name":"do not wait out corruption", "mode":"eventually", "durationMs":3000, "intervalMs":100,
+      "reads":[{"atMs":0,"result":"pending","detail":"NoSuchKey"},{"atMs":100,"result":"failed","detail":"digest mismatch"}],
+      "outcome":"failure", "elapsedMs":100
+    },
+    {
+      "name":"deadline excludes next read", "mode":"eventually", "durationMs":200, "intervalMs":100,
+      "reads":[{"atMs":0,"result":"pending","detail":"NoSuchKey"},{"atMs":100,"result":"pending","detail":"NoSuchKey"}],
+      "outcome":"timeout", "elapsedMs":200
+    },
+    {
+      "name":"cancel between reads", "mode":"eventually", "durationMs":3000, "intervalMs":100, "cancelAtMs":50,
+      "reads":[{"atMs":0,"result":"pending","detail":"NoSuchKey"}],
+      "outcome":"cancelled", "elapsedMs":50
+    }
+  ]
+}

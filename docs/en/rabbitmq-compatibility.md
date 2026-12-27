@@ -77,8 +77,8 @@ exactly-once processing. External feedback on provisioning, choosing a
 window and interpreting redacted failures remains open. Use the
 [rollback instructions](rabbitmq-adoption.md#rollback) to return to v0.7.0.
 
-Review the [next integration](https://github.com/stepport/stepport-go/issues/16)
-separately. Start with a filesystem report and independent checks for
-contents, size, digest and partial writes. Review S3 permissions, cost
-and cleanup before using any cloud resources. Version selection, tagging
-and publication need their own decision.
+The [next cycle](https://github.com/stepport/stepport-go/issues/16)
+focuses on [AWS S3](s3.md). Compare a report with its original HTTP
+submission through the S3 API. Review permissions, cost and cleanup
+before any live AWS run. Version selection, tagging and publication
+need their own decision.
