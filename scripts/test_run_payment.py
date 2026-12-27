@@ -138,6 +138,18 @@ class PaymentRunnerTest(unittest.TestCase):
             with self.subTest(base=base, notifications=notifications), self.assertRaises(RuntimeError):
                 check_coverage(base, notifications)
 
+    def test_inventory_and_summary_keep_full_payment_ids(self):
+        tags = ("@P10", "@P99", "@P100", "@P1000")
+        base = BASE + [f"TestPaymentInventory/base/{tag}" for tag in tags]
+        runs = [f"TestPayments/{tag}" for tag in tags]
+        with patch("sys.stdout", new_callable=StringIO) as output:
+            actual = check_coverage(base + runs, NOTIFICATIONS)
+        self.assertEqual(actual, {"base/@P01": 2, "notifications/@P14": 1,
+                                  **{f"base/{tag}": 1 for tag in tags}})
+        self.assertIn("6 scenarios across 7 executions", output.getvalue())
+        with self.assertRaisesRegex(RuntimeError, "coverage mismatch"):
+            check_coverage(base + runs[:-1] + ["TestPayments/@P100"], NOTIFICATIONS)
+
     def test_rejects_skips_and_failed_go_processes(self):
         output = json.dumps({"Action": "skip", "Test": "TestNotifications"})
         with self.assertRaisesRegex(RuntimeError, "TestNotifications"):

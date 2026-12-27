@@ -77,9 +77,11 @@ sensitive data. Normal Go tests also run the saved inputs.
 
 The scenario check parses the [features](acceptance/features), compiles
 Background steps and checks the [grammar](spec/steps.json). Keep each
-scenario ID stable. Give each example one prerequisite tag and describe
-intentional failures in [diagnostics](spec/diagnostics.json). This check
-does not run a service or execute steps.
+[scenario ID](docs/en/design.md#scenario-ids) stable and unique across
+all suites. Use `@P01` through `@P99`, then `@P100` and higher without padding.
+Give each scenario one `@needs-…` prerequisite and describe intentional
+failures in [diagnostics](spec/diagnostics.json). This check does not run
+a service or execute steps.
 
 The documentation checker compares tracked changes from the common ancestor and validates
 the current trees, section IDs, fenced blocks and local Markdown links.

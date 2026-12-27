@@ -40,8 +40,8 @@ including environment overrides.
 
 Use the same binary from the repository root. The URLs and token below
 satisfy the [payment configuration](../../acceptance/stepport.yaml).
-The first command checks P01 with its Background. The second deliberately
-misses every scenario and should exit with status 1.
+The first command checks P01 with its Background. The second both requires
+and excludes P01, so it selects no scenarios and should exit with status 1.
 
 ```sh
 (
@@ -49,7 +49,7 @@ misses every scenario and should exit with status 1.
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
   "$bin/stepport" check --config stepport.yaml --tags '@P01' features
-  "$bin/stepport" check --tags '@P99' features
+  "$bin/stepport" check --tags '@P01 && ~@P01' features
 )
 ```
 

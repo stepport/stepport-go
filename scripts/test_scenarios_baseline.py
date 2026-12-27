@@ -46,6 +46,13 @@ Feature: Failed lookups
             with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
                 list(feature_rows("test.feature", text, forms))
 
+    def test_measurements_keep_full_payment_ids(self):
+        text = self.feature.replace("@P25", "@P99").replace("@P26", "@P100")
+        rows = feature_rows("test.feature", text, self.forms)
+        self.assertEqual([label for label, _, _ in rows], ["P99", "P100"])
+        with self.assertRaisesRegex(ValueError, "payment ID"):
+            list(feature_rows("test.feature", text.replace("@P100", "@P0100"), self.forms))
+
     def test_one_rare_form_excludes_the_entire_scenario_from_top_ten_coverage(self):
         common = list("abcdefghij")
         lines = distribution({"P01": common, "P02": common + ["rare"]})

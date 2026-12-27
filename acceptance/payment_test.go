@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"regexp"
 	"testing"
 
 	"github.com/cucumber/godog"
 	"github.com/stepport/stepport-go"
 	"github.com/stepport/stepport-go/httpclient"
 	"github.com/stepport/stepport-go/httpmock"
+	"github.com/stepport/stepport-go/internal/cataloguetest"
 )
 
 func paymentSuite() *stepport.Suite {
@@ -107,24 +107,21 @@ func TestPaymentInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := regexp.MustCompile(`^@P[0-9]{2}$`)
 	seen := make(map[string]string)
 	for _, feature := range features {
 		for _, scenario := range feature.Pickles {
-			stage, tag := "base", ""
+			tag, err := cataloguetest.PaymentTag(scenario)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tag == "" {
+				t.Fatalf("%q has no payment ID", scenario.Name)
+			}
+			stage := "base"
 			for _, candidate := range scenario.Tags {
 				if candidate.Name == "@needs-notifications" {
 					stage = "notifications"
 				}
-				if id.MatchString(candidate.Name) {
-					if tag != "" {
-						t.Fatalf("%q has multiple @Pnn tags", scenario.Name)
-					}
-					tag = candidate.Name
-				}
-			}
-			if tag == "" {
-				t.Fatalf("%q has no @Pnn tag", scenario.Name)
 			}
 			t.Run(stage+"/"+tag, func(t *testing.T) {
 				if other, ok := seen[tag]; ok {

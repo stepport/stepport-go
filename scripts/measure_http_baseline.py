@@ -14,7 +14,7 @@ import tarfile
 from gherkin.parser import Parser
 from gherkin.pickles.compiler import Compiler
 
-from check_scenarios import check_argument, classify, expression
+from check_scenarios import check_argument, classify, expression, payment_id
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,19 +45,15 @@ def feature_rows(path, text, forms):
     document = dict(Parser().parse(text), uri=path)
     for scenario in Compiler().compile(document):
         tags = [tag["name"] for tag in scenario["tags"]]
-        labels = [t[1:] for t in tags if re.fullmatch(r"@P[0-9]{2}", t)]
-        if path.startswith("examples/http/"):
-            labels = ["health"]
-        if len(labels) != 1:
-            raise ValueError(f"{path} needs one scenario ID")
+        label = "health" if path.startswith("examples/http/") else payment_id(tags, path)
         ids = []
         for step in scenario["steps"]:
             key = classify(step["text"], patterns)
             if key not in forms:
-                raise ValueError(f"{path} {labels[0]} has an {key} step")
+                raise ValueError(f"{path} {label} has an {key} step")
             check_argument(forms[key], step.get("argument", {}))
             ids.append(key)
-        yield labels[0], "@expected-failure" in tags, ids
+        yield label, "@expected-failure" in tags, ids
 
 
 def summary(label, rows):
