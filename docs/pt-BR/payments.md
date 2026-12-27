@@ -160,10 +160,11 @@ Sem `NOTIFICATION_URL`, esse grupo é ignorado.
 ## O que o Playground precisa oferecer
 
 O [contrato de pagamentos](https://github.com/stepport/stepport-playground/issues/2) cobre os resultados a seguir.
-Cada `@Pnn` identifica um cenário. A tag herdada `@needs-…` indica o grupo
-abaixo. Consulte o Background e os steps Given para a preparação e os steps
-Then para os resultados observáveis. Execute cada exemplo com dados e histórico
-de mocks isolados. Ative o envio de notificações só em P14, P15, P39 e P42.
+Cada cenário tem um [ID único](design.md#scenario-ids), como `@P01`.
+A tag `@needs-…` indica o grupo abaixo. Consulte o Background e os steps
+Given para a preparação e os steps Then para os resultados observáveis.
+Execute cada exemplo com dados e histórico de mocks isolados. Ative o
+envio de notificações só em P14, P15, P39 e P42.
 
 | Feature | Cenários e resultados esperados | Dependência do Playground |
 |---|---|---|

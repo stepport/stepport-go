@@ -55,6 +55,20 @@ inválida e conflitos com steps próprios. Duas definições compatíveis tornam
 o step ambíguo mesmo se uma for mais específica. A verificação cobre exemplos
 concretos. O Godog verifica steps nativos na execução em modo estrito.
 
+<a id="scenario-ids"></a>
+## Atribua um ID a um cenário de pagamento
+
+Dê a cada cenário compilado um ID único entre a suíte HTTP e todas as
+suítes opcionais. Preserve P01–P98. Use de `@P01` a `@P99`, depois `@P100`,
+`@P101` e assim por diante, inclusive `@P1000`. Use dígitos ASCII e acrescente
+um zero à esquerda apenas de 1 a 9. O verificador rejeita `@P00`, `@P1` e `@P0100`.
+
+Conte as tags herdadas ao conferir se há um único ID e um único pré-requisito
+`@needs-…`. Para uma falha intencional, acrescente `@expected-failure` e
+registre o ID sem `@` e o ID do último step nos [diagnósticos](../../spec/diagnostics.json).
+O [executor HTTP](payments.md#run) conta apenas os cenários de `acceptance/features/`.
+Execute os cenários opcionais nas respectivas suítes.
+
 <a id="optional-grammar"></a>
 ## Adicione uma forma a uma extensão opcional
 
@@ -92,9 +106,9 @@ específico para Redis e PostgreSQL.
    uma Doc String sem tipo) e `content`.
 3. Inclua o exemplo completo em um cenário de pagamento bem-sucedido em
    `acceptance/<owner>/features/`. Atribua a cada cenário exatamente uma
-   tag `@needs-<owner>` e uma tag `@Pnn` de dois dígitos exclusiva em todo
-   o conjunto. O texto compilado deve coincidir
-   junto com todas as células ou com a Doc String completa e o tipo de mídia.
+   tag `@needs-<owner>` e um [ID de cenário](#scenario-ids) único.
+   Confira o texto compilado e todas as células ou a Doc String completa
+   com o tipo de mídia. Tudo deve coincidir com o exemplo.
    A tag `@expected-failure` exclui o exemplo mesmo quando herdada.
    Inclua os novos cenários executáveis no respectivo executor de aceitação
    com serviços em execução.
@@ -110,9 +124,6 @@ persistência original após a criação e a repetição.
 
 O [cenário P86](../../acceptance/rabbitmq/features/payment.feature) usa
 `@needs-rabbitmq` e as [formas de observação](rabbitmq.md).
-P86–P98 já ocupam todas as tags de pagamento restantes. Reserve P99 para
-[seleções vazias](check.md) e amplie o limite de dois dígitos antes de
-adicionar novos cenários de pagamento.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py

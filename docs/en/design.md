@@ -49,6 +49,20 @@ checks on every request, fixture-based selection and bounded counts.
 custom conflicts. A step with two candidates is ambiguous even if one is
 more specific. The check covers concrete examples. Godog checks native steps at execution in strict mode.
 
+<a id="scenario-ids"></a>
+## Assign a payment scenario ID
+
+Give each compiled scenario one ID unique across HTTP and all optional
+suites. Keep P01–P98 stable. Use `@P01` through `@P99`, then `@P100`,
+`@P101` and onward, including `@P1000`. Use ASCII digits and pad only
+1–9. The checker rejects `@P00`, `@P1` and `@P0100`.
+
+Count inherited tags when checking for one ID and one `@needs-…` prerequisite.
+For an intentional failure, add `@expected-failure` and record the ID
+without `@` and the final step ID in [diagnostics](../../spec/diagnostics.json).
+The [HTTP runner](payments.md#run) counts only `acceptance/features/`.
+Run optional scenarios in their own suites.
+
 <a id="optional-grammar"></a>
 ## Add a form to an optional extension
 
@@ -85,7 +99,7 @@ for messaging. `spec.StorageCatalogue` remains specific to Redis and PostgreSQL.
    and `content`.
 3. Put the full example in a passing payment scenario under
    `acceptance/<owner>/features/`. Give each scenario exactly one
-   `@needs-<owner>` tag and a globally unique two-digit `@Pnn` tag.
+   `@needs-<owner>` tag and a unique [scenario ID](#scenario-ids).
    The compiled text, every cell or the complete Doc String and media type
    must match together. An inherited `@expected-failure` never counts.
    Include new runnable scenarios in the corresponding live acceptance runner.
@@ -100,9 +114,6 @@ P31 also require the original storage check after creation and replay.
 
 [P86](../../acceptance/rabbitmq/features/payment.feature) uses
 `@needs-rabbitmq` and the [observation steps](rabbitmq.md).
-P86–P98 now use all remaining payment tags. Keep P99 for
-[empty selections](check.md) and extend the two-digit limit before adding
-more payment scenarios.
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py

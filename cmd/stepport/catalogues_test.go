@@ -20,7 +20,7 @@ func TestCatalogueSelection(t *testing.T) {
 	writeFile(t, "stepport.yaml", "httpclient: [PRIVATE")
 	t.Setenv("STEPPORT_HTTPCLIENT__BASEURL", "PRIVATE")
 	for _, command := range []string{"steps", "snippets", "check"} {
-		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql", "sample", "RabbitMQ", "rabbitmq-review"} {
+		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql", "sample", "RabbitMQ", "rabbitmq-review", "s3", "s3-review"} {
 			strictRun(t, 2, "Usage:", command, "--catalogue="+bad)
 		}
 		strictRun(t, 2, "Usage:", command, "--catalogue", "redis", "--catalogue", "redis")

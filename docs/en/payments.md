@@ -150,10 +150,11 @@ the payment state and cleanup independently. Without `NOTIFICATION_URL` this gro
 ## What the Playground needs to provide
 
 The [payment contract](https://github.com/stepport/stepport-playground/issues/2) covers the following outcomes.
-Each `@Pnn` identifies a scenario. Its inherited `@needs-…` tag selects a group
-below. Read the Background and Given steps for setup and the Then steps
-for observable results. Run each example with fresh storage and mock history.
-Enable notification delivery only for P14, P15, P39 and P42.
+Each scenario has a [unique ID](design.md#scenario-ids) such as `@P01`.
+Its `@needs-…` tag selects a group below. Read the Background and Given
+steps for setup and the Then steps for observable results. Run each
+example with fresh storage and mock history. Enable notification delivery
+only for P14, P15, P39 and P42.
 
 | Feature | Scenarios and expected outcomes | Playground dependency |
 |---|---|---|

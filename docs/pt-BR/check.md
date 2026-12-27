@@ -41,8 +41,9 @@ sobrescritas por variáveis de ambiente.
 
 Use o mesmo binário a partir da raiz do repositório. As URLs e o token
 abaixo atendem à [configuração de pagamentos](../../acceptance/stepport.yaml).
-O primeiro comando verifica P01 com seu Background. O segundo seleciona
-zero cenários de propósito e deve terminar com código 1.
+O primeiro comando verifica P01 com seu Background. O segundo exige e
+exclui P01 ao mesmo tempo, por isso não seleciona cenários e deve terminar
+com código 1.
 
 ```sh
 (
@@ -50,7 +51,7 @@ zero cenários de propósito e deve terminar com código 1.
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
   "$bin/stepport" check --config stepport.yaml --tags '@P01' features
-  "$bin/stepport" check --tags '@P99' features
+  "$bin/stepport" check --tags '@P01 && ~@P01' features
 )
 ```
 
