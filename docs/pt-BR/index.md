@@ -61,9 +61,9 @@ enviam comandos de estorno e distinguem repetição, reentrega e rejeição.
 Consulte a [compatibilidade da mensageria com a v0.7.0](rabbitmq-compatibility.md)
 antes de adotar a extensão.
 
-Revise offline a [proposta de leitura do AWS S3](s3.md). Compare um
-relatório com a solicitação HTTP original e diferencie um objeto ausente
-de uma leitura negada. A proposta não acrescenta steps executáveis.
+Teste o [leitor interno do AWS S3](s3.md#bindings) com um cliente local
+e diferencie um objeto ausente de uma leitura negada. Os steps públicos
+e os exemplos de aceitação de pagamentos ainda estão em planejamento.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade

@@ -69,6 +69,8 @@ It tests both Go integrations and checks CLI output and request counts
 against a loopback health server. It checks offline catalogues before installing
 optional extensions, verifies the HTTP and CLI dependency graphs, then tests
 PostgreSQL, Redis and RabbitMQ registration and step matching from that module.
+It also checks that the core, HTTP example and installed CLI do not link
+the AWS SDK used by the [internal S3 reader](docs/en/s3.md#bindings).
 These checks need no Docker, database or broker.
 
 The fuzz runner discovers each Go target and runs it for five seconds with
