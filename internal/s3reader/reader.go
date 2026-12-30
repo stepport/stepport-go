@@ -1,7 +1,9 @@
 package s3reader
 
 import (
+	"bytes"
 	"context"
+	"encoding/xml"
 	"errors"
 	"io"
 	"net/http"
@@ -74,9 +76,50 @@ func singleGet(o *s3.Options) {
 		resp, err := local.Do(req)
 		if err == nil {
 			resp.Body = http.MaxBytesReader(nil, resp.Body, maxBody)
+			if resp.StatusCode == http.StatusNotFound {
+				// The SDK flattens duplicate XML codes. Check the original bounded
+				// reply first, then require the SDK to agree on the error below.
+				data, readErr := io.ReadAll(resp.Body)
+				closeErr := resp.Body.Close()
+				if readErr != nil || closeErr != nil || !missingReply(resp.Header, data) {
+					return nil, errors.New("unconfirmed S3 absence")
+				}
+				resp.Body = io.NopCloser(bytes.NewReader(data))
+			}
 		}
 		return resp, err
 	})
+}
+
+func missingReply(header http.Header, data []byte) bool {
+	if codes := header.Values("X-Amz-Error-Code"); len(codes) > 1 || len(codes) == 1 && codes[0] != "NoSuchKey" {
+		return false
+	}
+	var reply struct {
+		XMLName xml.Name `xml:"Error"`
+		Codes   []struct {
+			Value string `xml:",innerxml"`
+		} `xml:"Code"`
+	}
+	d := xml.NewDecoder(bytes.NewReader(data))
+	if d.Decode(&reply) != nil || len(reply.Codes) != 1 || reply.Codes[0].Value != "NoSuchKey" {
+		return false
+	}
+	return len(bytes.TrimSpace(data[d.InputOffset():])) == 0
+}
+
+// A second failure in the chain prevents any conclusion about absence.
+func confirmedMissing(err error) bool {
+	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
+		if _, joined := cause.(interface{ Unwrap() []error }); joined {
+			return false
+		}
+	}
+	var response *smithyhttp.ResponseError
+	var api smithy.APIError
+	return errors.As(err, &response) && response.Response != nil &&
+		response.Response.Response != nil && response.HTTPStatusCode() == http.StatusNotFound &&
+		errors.As(response.Err, &api) && api.ErrorCode() == "NoSuchKey"
 }
 
 // Only a verified NoSuchKey is (false, nil). All other failures discard
@@ -120,11 +163,7 @@ func get(ctx context.Context, reader Reader, in *s3.GetObjectInput, verifiedMiss
 		}()
 	}
 	if err != nil {
-		var response *smithyhttp.ResponseError
-		var api smithy.APIError
-		if out == nil && verifiedMissing && errors.As(err, &response) && response.Response != nil &&
-			response.Response.Response != nil && response.HTTPStatusCode() == http.StatusNotFound &&
-			errors.As(response.Err, &api) && api.ErrorCode() == "NoSuchKey" {
+		if out == nil && verifiedMissing && confirmedMissing(err) {
 			return object{}, false, nil
 		}
 		return object{}, false, err
@@ -144,6 +183,9 @@ func consume(out *s3.GetObjectOutput, limit int) (object, error) {
 	if raw := awsmiddleware.GetRawResponse(out.ResultMetadata); raw != nil {
 		resp, ok := raw.(*smithyhttp.Response)
 		if !ok || resp == nil || resp.Response == nil || resp.StatusCode != http.StatusOK {
+			return object{}, incomplete
+		}
+		if len(resp.Header.Values("Content-Type")) > 1 {
 			return object{}, incomplete
 		}
 		// The SDK can collapse repeated metadata into a single map value.

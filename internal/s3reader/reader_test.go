@@ -15,7 +15,9 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/logging"
+	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
 func sdkOptions(endpoint string, logs io.Writer) s3.Options {
@@ -42,9 +44,13 @@ func TestSDKReader(t *testing.T) {
 		{"present", 200, "private-body", false, true, false},
 		{"empty", 200, "", true, true, false},
 		{"repeated metadata", 200, "private", true, false, false},
+		{"conflicting content type", 200, "private", true, false, false},
 		{"partial", 206, "private", true, false, false},
 		{"unexpected status", 204, "", true, false, false},
 		{"missing", 404, absent, true, false, true},
+		{"duplicate codes", 404, "<Error><Code>NoSuchBucket</Code><Code>NoSuchKey</Code></Error>", true, false, false},
+		{"extra document", 404, absent + "<Error><Code>AccessDenied</Code></Error>", true, false, false},
+		{"conflicting header", 404, absent, true, false, false},
 		{"unverified", 404, absent, false, false, false},
 		{"wrong bucket", 404, "<Error><Code>NoSuchBucket</Code></Error>", true, false, false},
 		{"ambiguous", 404, "", true, false, false},
@@ -67,6 +73,12 @@ func TestSDKReader(t *testing.T) {
 					w.Header().Set("Location", "/other?private")
 				}
 				w.Header().Set("Content-Type", "application/json")
+				if tc.name == "conflicting content type" {
+					w.Header().Add("Content-Type", "text/plain")
+				}
+				if tc.name == "conflicting header" {
+					w.Header().Set("X-Amz-Error-Code", "AccessDenied")
+				}
 				w.Header().Set("X-Amz-Meta-Report-ID", "Case")
 				if tc.name == "repeated metadata" {
 					w.Header().Add("X-Amz-Meta-Report-ID", "private")
@@ -109,6 +121,23 @@ func TestSDKReaderConfig(t *testing.T) {
 		change(&cfg)
 		if validReader(s3.New(cfg)) {
 			t.Fatal("unsafe or incomplete configuration accepted")
+		}
+	}
+}
+
+func TestJoinedFailureCannotConfirmAbsence(t *testing.T) {
+	missing := &smithyhttp.ResponseError{
+		Response: &smithyhttp.Response{Response: &http.Response{StatusCode: http.StatusNotFound}},
+		Err:      &smithy.GenericAPIError{Code: "NoSuchKey"},
+	}
+	for _, failure := range []error{
+		errors.Join(context.DeadlineExceeded, missing),
+		errors.Join(missing, errors.New("private")),
+	} {
+		f := readerCall(func(context.Context) (*s3.GetObjectOutput, error) { return nil, failure })
+		_, present, err := read(t.Context(), f, "reports", "private", true, maxBody)
+		if err == nil || present || strings.Contains(err.Error(), "private") {
+			t.Fatal("mixed evidence must remain indeterminate")
 		}
 	}
 }
