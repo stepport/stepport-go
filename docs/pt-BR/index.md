@@ -70,7 +70,9 @@ bem-sucedida, [salve o ID do relatório](s3.md#capture) para uma nova
 requisição HTTP sem outra leitura no S3.
 No [P105](s3.md#delayed), um terceiro pagamento
 chega antes da liberação. O relatório retido continua com dois pagamentos.
-Um novo relatório registra três.
+Um novo relatório registra três. Se a publicação falhar, [confira a chave
+antes de solicitar outro relatório](s3.md#recovery). A perda da confirmação
+pode deixar um objeto completo no armazenamento.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade
@@ -118,7 +120,7 @@ Execute a [suíte HTTP](payments.md#run) para P01–P29 e P32–P77, a
 [suíte do Redis](redis.md#run) para P31, P78–P81 e P84.
 Execute a [suíte do RabbitMQ](rabbitmq.md#run) duas vezes para P86–P98 e
 o [exemplo de estoque](rabbitmq-adoption.md#live).
-Execute a [suíte do S3](s3.md#run) duas vezes para P99–P105.
+Execute a [suíte do S3](s3.md#run) duas vezes para P99–P105 e os testes de recuperação.
 Consulte o [guia de contribuição](../../CONTRIBUTING.md) para executar o
 lint, a verificação de vulnerabilidades e o fuzzing. Confira se as traduções
 têm o mesmo sentido antes de enviar um pull request.

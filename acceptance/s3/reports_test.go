@@ -9,10 +9,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -39,18 +37,20 @@ type reads struct {
 	http.RoundTripper
 	requests []string
 	bodies   []*timedBody
-	fail     bool
+	fault    string
 	onClose  context.CancelFunc
 }
 
 type timedBody struct {
-	io.ReadCloser
+	io.Reader
+	closer        io.Closer
+	status        int
 	start, closed time.Time
 	onClose       context.CancelFunc
 }
 
 func (b *timedBody) Close() error {
-	err := b.ReadCloser.Close()
+	err := b.closer.Close()
 	b.closed = time.Now()
 	if b.onClose != nil {
 		b.onClose()
@@ -58,15 +58,33 @@ func (b *timedBody) Close() error {
 	return err
 }
 
+// Hold a real response open until the reader's deadline cancels the request.
+type stalledRead struct{ context.Context }
+
+func (r stalledRead) Read([]byte) (int, error) {
+	<-r.Done()
+	return 0, r.Err()
+}
+
 func (r *reads) RoundTrip(req *http.Request) (*http.Response, error) {
 	start := time.Now()
 	r.requests = append(r.requests, req.Method+" "+req.URL.EscapedPath())
-	if r.fail {
+	if r.fault == "transport" {
 		return nil, errors.New(transportMarker)
 	}
 	resp, err := r.RoundTripper.RoundTrip(req)
 	if err == nil {
-		body := &timedBody{ReadCloser: resp.Body, start: start, onClose: r.onClose}
+		body := &timedBody{Reader: resp.Body, closer: resp.Body, status: resp.StatusCode, start: start, onClose: r.onClose}
+		switch r.fault {
+		case "timeout":
+			body.Reader = stalledRead{req.Context()}
+		case "incomplete", "incomplete-missing":
+			// Preserve the status and declared length. Drop the final byte
+			// of the actual 200 object or 404 NoSuchKey XML response.
+			if resp.ContentLength > 1 {
+				body.Reader = io.LimitReader(resp.Body, resp.ContentLength-1)
+			}
+		}
 		r.bodies = append(r.bodies, body)
 		resp.Body = body
 	}
@@ -110,30 +128,54 @@ func TestS3Reports(t *testing.T) {
 		{"wrong-bucket", absent, "NoSuchBucket", indeterminate},
 		{"invalid-binding", `the S3 object "unknown" should be absent`, "", "s3.absent: unregistered S3 binding"},
 		{"transport", absent, "", indeterminate},
+		{"timeout", absent, "", "s3.absent: context deadline exceeded"},
+		{"incomplete", absent, "", indeterminate},
+		{"incomplete-missing", absent, "NoSuchKey", indeterminate},
 		{"wait-missing", waitReport, "NoSuchKey", "s3.waitMatch: S3 object absent after 8 attempts"},
 		{"wait-wrong", waitReport, "", "s3.waitMatch: S3 wait attempt 1: S3 body mismatch"},
 		{"wait-denied", waitReport, "AccessDenied", "s3.waitMatch: S3 wait attempt 1: indeterminate S3 read"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := reportCase{fixture: f, name: tc.name, id: published, bucket: bucket, prefix: f.prefix}
-			switch tc.name {
-			case "neighbor", "wait-missing":
+			if tc.code == "NoSuchKey" {
 				c.id += "-neighbor"
+			}
+			switch tc.name {
 			case "wait-wrong":
 				c.id = populated
 			case "denied", "wait-denied":
 				c.prefix = "runs/other/"
 			case "wrong-bucket":
 				c.bucket = "missing-bucket"
-			case "transport":
-				c.reads.fail = true
+			case "transport", "timeout", "incomplete", "incomplete-missing":
+				c.reads.fault = tc.name
 			}
 			if err := f.check(t.Context(), c.bucket, c.prefix, c.id, tc.code); err != nil {
 				t.Fatal(err)
 			}
 			c.run(t, tc.step, tc.failure)
+			if c.reads.fault != "" && c.reads.fault != "transport" {
+				status := http.StatusOK
+				if tc.code == "NoSuchKey" {
+					status = http.StatusNotFound
+				}
+				bodies := c.reads.bodies
+				if len(bodies) != 1 || bodies[0].status != status || bodies[0].closed.IsZero() {
+					t.Fatal("expected one closed response from the controlled GET")
+				}
+			}
 		})
 	}
+	t.Run("unexpected", func(t *testing.T) {
+		// The original reports are intact, yet a fifth key must fail the
+		// same inventory check used at cleanup. Remove only the extra copy.
+		f.controlCopy(t, "unexpected", published, expectedReport(published, 0))
+		f.verifyReports(t)
+		if _, err := f.inventory(t.Context(), 4); !errors.Is(err, errUnexpectedObjects) {
+			t.Fatal("unexpected scoped object went undetected")
+		}
+		f.counts(t, 5, 5)
+	})
 	f.integrityControls(t, populated, published)
 	f.verifyReports(t)
 	f.counts(t, 5, 4)
@@ -154,6 +196,7 @@ func (f *fixture) verifyReports(t *testing.T) {
 
 type reportCase struct {
 	*fixture
+	fault                    *writeFault
 	name, id, bucket, prefix string
 	reads                    reads
 	observations             []string
@@ -187,9 +230,11 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 	}
 	var output bytes.Buffer
 	options := &godog.Options{
-		Format: "progress", Output: &output, NoColors: true, DefaultContext: ctx, Strict: true, Concurrency: 1,
+		Format: "progress,junit", Output: &output, NoColors: true, DefaultContext: ctx, Strict: true, Concurrency: 1,
 	}
-	if control == "" {
+	if c.fault != nil {
+		options.FeatureContents = []godog.Feature{{Name: "fault.feature", Contents: []byte(c.fault.feature())}}
+	} else if control == "" {
 		options.Paths, options.Tags = []string{"features/reports.feature"}, "@"+c.name
 	} else {
 		feature := "Feature: S3 controls\n  Scenario: Reject incorrect evidence\n    Then " + control + "\n"
@@ -224,6 +269,9 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 			if control != "" {
 				sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 					state, _ := stepport.FromContext(ctx)
+					if control == matchNext {
+						return ctx, state.Set("nextId", c.id)
+					}
 					return ctx, state.Set("reportId", c.id)
 				})
 			}
@@ -235,20 +283,7 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 		},
 	}
 	status := runner.Run()
-	if regexp.MustCompile(`(?i)[0-9a-f]{64}`).Match(output.Bytes()) {
-		t.Fatal("report diagnostics exposed a digest or credential")
-	}
-	for id := range c.reports {
-		if strings.Contains(output.String(), id) {
-			t.Fatal("report diagnostics exposed a report ID")
-		}
-	}
-	for _, value := range []string{c.endpoint, c.prefix, c.id, transportMarker, "Authorization", "X-Amz-", `"count":`,
-		os.Getenv("PLAYGROUND_TOKEN"), os.Getenv("S3_READER_SECRET"), os.Getenv("S3_SETUP_SECRET"), os.Getenv("S3_CLEANUP_SECRET")} {
-		if value != "" && strings.Contains(output.String(), value) {
-			t.Fatal("report diagnostics exposed private data")
-		}
-	}
+	c.verifyDiagnostics(t, output.String(), control, want)
 	if runs != 1 {
 		t.Fatalf("expected one S3 report scenario, got %d", runs)
 	}
@@ -259,7 +294,7 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 		if status != 0 || failure != nil {
 			t.Fatalf("report scenario or independent check failed after %d S3 requests", len(c.reads.requests))
 		}
-	} else if status == 0 || failure == nil || failure.Error() != want || !strings.Contains(output.String(), want) {
+	} else if status != 1 || failure == nil || failure.Error() != want {
 		t.Fatalf("expected controlled failure %q", want)
 	}
 }
@@ -276,6 +311,9 @@ func (c *reportCase) saveID(state *stepport.Scenario, variable string, dest *str
 }
 
 func (c *reportCase) afterStep(ctx context.Context, step *godog.Step) (context.Context, error) {
+	if c.fault != nil {
+		return ctx, c.afterFault(ctx, step.Text)
+	}
 	if c.name == "P105" {
 		return ctx, c.afterDelayed(ctx, step.Text)
 	}
@@ -337,6 +375,9 @@ func (c *reportCase) history(ctx context.Context) error {
 	var got, want, observations []string
 	for _, call := range httpclient.History(ctx) {
 		got = append(got, fmt.Sprintf("%s %d", call.Method, call.Status))
+	}
+	if c.fault != nil {
+		return c.faultHistory(got)
 	}
 	switch c.name {
 	case "P99":

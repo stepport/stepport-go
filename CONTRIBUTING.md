@@ -123,6 +123,10 @@ Exercise the [S3 wait cases](spec/s3-waits.json) with `testing/synctest`.
 Verify that only confirmed absence can trigger another read. Keep writes
 and HTTP polling outside the S3 wait. Test [capture](spec/s3-captures.json)
 after independent deletion and confirm that the extension makes no extra read.
+Keep [write failures and recovery](docs/en/s3.md#recovery) in private
+acceptance tests. Require independent evidence for each failed key and
+the next healthy job. Check both concurrent projects, partial setup,
+cleanup, progress and JUnit diagnostics without forwarding raw output.
 When the shared Playground pin changes, rerun all suites.
 
 ## Check a release candidate
