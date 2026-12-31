@@ -20,7 +20,7 @@ func TestCatalogueSelection(t *testing.T) {
 	writeFile(t, "stepport.yaml", "httpclient: [PRIVATE")
 	t.Setenv("STEPPORT_HTTPCLIENT__BASEURL", "PRIVATE")
 	for _, command := range []string{"steps", "snippets", "check"} {
-		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql", "sample", "RabbitMQ", "rabbitmq-review", "s3", "s3-review"} {
+		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql", "sample", "RabbitMQ", "rabbitmq-review", "S3", "s3-review"} {
 			strictRun(t, 2, "Usage:", command, "--catalogue="+bad)
 		}
 		strictRun(t, 2, "Usage:", command, "--catalogue", "redis", "--catalogue", "redis")
@@ -29,6 +29,10 @@ func TestCatalogueSelection(t *testing.T) {
 	}
 	strictRun(t, 2, "Usage:", "run", "--catalogue", "redis")
 	strictRun(t, 2, "Usage:", "run", "--catalogue", "rabbitmq")
+	strictRun(t, 2, "Usage:", "run", "--catalogue", "s3")
+	strictRun(t, 1, "no matching built-in", "steps", "--family", "objects")
+	strictRun(t, 0, "s3.New", "steps", "--family", "objects", "--catalogue", "s3")
+	strictRun(t, 0, "at this instant", "steps", "--catalogue", "s3", "aws", "absent")
 	strictRun(t, 1, "no matching built-in", "steps", "--family", "messaging")
 	strictRun(t, 0, "read-only", "steps", "--family", "messaging", "--catalogue", "rabbitmq")
 	strictRun(t, 0, "rabbitmq.send", "steps", "--catalogue", "rabbitmq", "amqp", "command")
@@ -38,8 +42,8 @@ func TestCatalogueSelection(t *testing.T) {
 	strictRun(t, 0, "postgresql.rows", "steps", "--family", "query", "--catalogue=postgresql")
 	for _, args := range [][]string{{"steps"}, {"snippets"}, {"snippets", "--guided"}} {
 		var a, b, diag strings.Builder
-		if run(append(args, "--catalogue=redis,rabbitmq,postgresql"), &a, &diag) != 0 ||
-			run(append(args, "--catalogue", "postgresql", "--catalogue", "redis", "--catalogue=rabbitmq"), &b, &diag) != 0 ||
+		if run(append(args, "--catalogue=redis,rabbitmq,s3,postgresql"), &a, &diag) != 0 ||
+			run(append(args, "--catalogue", "s3,postgresql", "--catalogue", "redis", "--catalogue=rabbitmq"), &b, &diag) != 0 ||
 			diag.Len() != 0 || a.String() != b.String() || strings.Contains(a.String(), "PRIVATE") {
 			t.Fatalf("unstable or configuration-dependent output for %v: %s", args, diag.String())
 		}
@@ -77,7 +81,7 @@ func TestCatalogueExamples(t *testing.T) {
 	for _, tc := range []struct {
 		owner, family string
 		count         int
-	}{{"redis", "cache", 8}, {"postgresql", "query", 4}, {"rabbitmq", "messaging", 5}} {
+	}{{"redis", "cache", 8}, {"postgresql", "query", 4}, {"rabbitmq", "messaging", 5}, {"s3", "objects", 2}} {
 		steps := passingSteps(t, "../../acceptance/"+tc.owner+"/features")
 		var contract cataloguetest.Contract
 		if err := json.Unmarshal([]byte(available[tc.owner].contract), &contract); err != nil {
@@ -134,7 +138,7 @@ func TestNonStorageCatalogue(t *testing.T) {
 	clearOverrides(t)
 	t.Chdir(t.TempDir())
 	writeFile(t, "stepport.yaml", "{}")
-	for _, name := range []string{"sample", "rabbitmq", "unknown"} {
+	for _, name := range []string{"sample", "rabbitmq", "s3", "unknown"} {
 		if spec.StorageCatalogue(name) != "" {
 			t.Fatalf("%s is not a storage catalogue", name)
 		}
@@ -231,10 +235,15 @@ func TestCatalogueChecks(t *testing.T) {
 		t.Setenv(key, "http://127.0.0.1:1/"+key)
 	}
 	t.Setenv("PLAYGROUND_TOKEN", "PRIVATE")
-	for owner, want := range map[string]string{"redis": "Checked 6 scenarios, 173 steps.", "postgresql": "Checked 4 scenarios, 98 steps.", "rabbitmq": "Checked 13 scenarios, 382 steps."} {
+	for owner, want := range map[string]string{
+		"redis":      "Checked 6 scenarios, 173 steps.",
+		"postgresql": "Checked 4 scenarios, 98 steps.",
+		"rabbitmq":   "Checked 13 scenarios, 382 steps.",
+		"s3":         "Checked 3 scenarios, 43 steps.",
+	} {
 		t.Run(owner, func(t *testing.T) {
 			t.Chdir("../../acceptance/" + owner)
-			for _, args := range [][]string{{"check", "--catalogue", owner}, {"check", "--strict", "--catalogue", "redis,postgresql,rabbitmq"}} {
+			for _, args := range [][]string{{"check", "--catalogue", owner}, {"check", "--strict", "--catalogue", "redis,postgresql,rabbitmq,s3"}} {
 				diag := strictRun(t, 0, want, args...)
 				if !strings.Contains(diag, ": "+owner+".") || !strings.Contains(diag, "deferred: run the registered Go suite") {
 					t.Fatal("missing runtime guidance")
@@ -269,4 +278,28 @@ func TestCatalogueChecks(t *testing.T) {
 		check("@missing", 1, "no scenarios selected")
 	}
 	strictRun(t, 1, "undefined step", "check", "--catalogue", "postgresql", "item.feature")
+}
+
+func TestS3OfflineChecks(t *testing.T) {
+	clearOverrides(t)
+	t.Chdir(t.TempDir())
+	writeFile(t, "stepport.yaml", "{}")
+	for _, state := range []string{"present", "absent"} {
+		for _, args := range [][]string{{"check", "--catalogue", "s3"}, {"check", "--strict", "--catalogue=s3"}} {
+			check := func(name, extra string, code int, want string) {
+				t.Helper()
+				writeFile(t, "object.feature", "Feature: PRIVATE\n  Scenario: PRIVATE\n    Then the S3 object \""+name+"\" should be "+state+extra+"\n")
+				strictRun(t, code, "s3."+state+want, append(args, "object.feature")...)
+			}
+			for _, name := range []string{"_", "PRIVATE", "_" + strings.Repeat("1", 62)} {
+				check(name, "", 0, ": deferred: run the registered Go suite")
+			}
+			for _, name := range []string{"s3://PRIVATE/key", "PRIVATE.json", "1PRIVATE", "${PRIVATE}", strings.Repeat("a", 64)} {
+				check(name, "", 1, ": expected an S3 binding name")
+			}
+			for _, extra := range []string{"\n      | PRIVATE |", "\n      \"\"\"\n      PRIVATE\n      \"\"\""} {
+				check("report", extra, 1, " does not accept a Data Table or Doc String")
+			}
+		}
+	}
 }

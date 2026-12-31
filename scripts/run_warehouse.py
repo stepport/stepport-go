@@ -12,7 +12,8 @@ import subprocess
 import tempfile
 import time
 
-from rabbitmq_fixture import BROKER, cancel_run, check_removed
+from compose_checks import cancel_run, check_removed
+from rabbitmq_fixture import BROKER
 from run_payment import ROOT
 
 MODULE = "github.com/stepport/stepport-go"

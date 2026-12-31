@@ -1,0 +1,226 @@
+//go:build acceptance
+
+package s3_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/cucumber/godog"
+	"github.com/stepport/stepport-go"
+	"github.com/stepport/stepport-go/httpclient"
+	"github.com/stepport/stepport-go/s3"
+)
+
+const (
+	present         = `the S3 object "report" should be present`
+	absent          = `the S3 object "report" should be absent`
+	transportMarker = "private transport detail"
+)
+
+// Count actual requests at the extension's transport boundary. Independent
+// probes and cleanup use separate clients and cannot satisfy these checks.
+type reads struct {
+	http.RoundTripper
+	requests []string
+	fail     bool
+}
+
+func (r *reads) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.requests = append(r.requests, req.Method+" "+req.URL.EscapedPath())
+	if r.fail {
+		return nil, errors.New(transportMarker)
+	}
+	return r.RoundTripper.RoundTrip(req)
+}
+
+func TestS3Reports(t *testing.T) {
+	f := newFixture(t)
+	var published string
+	for _, name := range []string{"P99", "P100", "P101"} {
+		c := reportCase{fixture: f, name: name, bucket: bucket, prefix: f.prefix}
+		if !t.Run(name, func(t *testing.T) {
+			c.run(t, "", "")
+			if name == "P99" {
+				published = c.id
+				f.counts(t, 1, 1)
+			} else {
+				f.counts(t, 2, 2)
+			}
+		}) {
+			return
+		}
+	}
+
+	// Keep the real P99 result in place while checking a neighboring
+	// missing key. All controls run without another application request.
+	const indeterminate = "s3.absent: indeterminate S3 read"
+	for _, tc := range []struct{ name, step, code, failure string }{
+		{"neighbor", present, "NoSuchKey", "s3.present: S3 object absent"},
+		{"present", absent, "", "s3.absent: S3 object present"},
+		{"denied", absent, "AccessDenied", indeterminate},
+		{"wrong-bucket", absent, "NoSuchBucket", indeterminate},
+		{"invalid-binding", `the S3 object "unknown" should be absent`, "", "s3.absent: unregistered S3 binding"},
+		{"transport", absent, "", indeterminate},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := reportCase{fixture: f, name: tc.name, id: published, bucket: bucket, prefix: f.prefix}
+			switch tc.name {
+			case "neighbor":
+				c.id += "-neighbor"
+			case "denied":
+				c.prefix = "runs/other/"
+			case "wrong-bucket":
+				c.bucket = "missing-bucket"
+			case "transport":
+				c.reads.fail = true
+			}
+			if err := f.check(t.Context(), c.bucket, c.prefix, c.id, tc.code); err != nil {
+				t.Fatal(err)
+			}
+			c.run(t, tc.step, tc.failure)
+		})
+	}
+	if err := f.check(t.Context(), bucket, f.prefix, published, ""); err != nil {
+		t.Error(err)
+	}
+	f.counts(t, 2, 2)
+}
+
+type reportCase struct {
+	*fixture
+	name, id, bucket, prefix string
+	reads                    reads
+	observations             []string
+}
+
+func (c *reportCase) run(t *testing.T, control, want string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	suite := stepport.New(stepport.WithConfig("stepport.yaml"))
+	cfg := s3.Config{
+		Reader: c.client(t, "reader", &c.reads), Bucket: c.bucket, Prefix: c.prefix,
+		MaxBytes: 64 << 10, ConfirmMissing: true,
+	}
+	suite.Use(httpclient.New(), s3.New(cfg, report()))
+	if suite.Validate() != nil {
+		t.Fatal("invalid S3 report suite")
+	}
+	var output bytes.Buffer
+	options := &godog.Options{
+		Format: "progress", Output: &output, NoColors: true, DefaultContext: ctx, Strict: true, Concurrency: 1,
+	}
+	if control == "" {
+		options.Paths, options.Tags = []string{"features/reports.feature"}, "@"+c.name
+	} else {
+		feature := "Feature: S3 controls\n  Scenario: Reject incorrect evidence\n    Then " + control + "\n"
+		options.FeatureContents = []godog.Feature{{Name: "control.feature", Contents: []byte(feature)}}
+	}
+	var runs int
+	var failure, history error
+	runner := godog.TestSuite{
+		Name: "s3-reports", Options: options,
+		ScenarioInitializer: func(sc *godog.ScenarioContext) {
+			suite.Register(sc)
+			if control != "" {
+				sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
+					state, _ := stepport.FromContext(ctx)
+					return ctx, state.Set("reportId", c.id)
+				})
+			} else {
+				sc.StepContext().After(c.afterStep)
+			}
+			sc.After(func(ctx context.Context, _ *godog.Scenario, err error) (context.Context, error) {
+				runs++
+				failure, history = err, c.history(ctx)
+				return ctx, nil
+			})
+		},
+	}
+	status := runner.Run()
+	for _, value := range []string{c.endpoint, c.prefix, c.id, transportMarker, "Authorization", "X-Amz-", `"count":`,
+		os.Getenv("PLAYGROUND_TOKEN"), os.Getenv("S3_READER_SECRET"), os.Getenv("S3_SETUP_SECRET"), os.Getenv("S3_CLEANUP_SECRET")} {
+		if value != "" && strings.Contains(output.String(), value) {
+			t.Fatal("report diagnostics exposed private data")
+		}
+	}
+	if runs != 1 {
+		t.Fatalf("expected one S3 report scenario, got %d", runs)
+	}
+	if history != nil {
+		t.Error(history)
+	}
+	if want == "" {
+		if status != 0 || failure != nil {
+			t.Fatalf("report scenario or independent check failed after %d S3 requests", len(c.reads.requests))
+		}
+	} else if status == 0 || failure == nil || failure.Error() != want || !strings.Contains(output.String(), want) {
+		t.Fatalf("expected controlled failure %q", want)
+	}
+}
+
+func (c *reportCase) afterStep(ctx context.Context, step *godog.Step, status godog.StepResultStatus, _ error) (context.Context, error) {
+	if status != godog.StepPassed {
+		return ctx, nil
+	}
+	state, _ := stepport.FromContext(ctx)
+	raw, _ := state.Get("reportId")
+	id, _ := raw.(string)
+	switch step.Text {
+	case `I save the HTTP response field "$.id" as "reportId"`:
+		if _, seen := c.ids[id]; seen || !regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$").MatchString(id) {
+			return ctx, errors.New("expected a fresh report ID")
+		}
+		c.id, c.ids[id] = id, c.name != "P101"
+	case present, absent:
+		location, _ := state.Get("statusURL")
+		if c.id == "" || id != c.id || location != "/reports/"+c.id {
+			return ctx, errors.New("lost original report ID or Location")
+		}
+		c.observations = append(c.observations, fmt.Sprintf("%d %s", len(httpclient.History(ctx)), step.Text))
+		code := ""
+		if step.Text == absent {
+			code = "NoSuchKey"
+		}
+		return ctx, c.check(ctx, bucket, c.prefix, c.id, code)
+	}
+	return ctx, nil
+}
+
+func (c *reportCase) history(ctx context.Context) error {
+	// History records only the terminal GET from the Location poll.
+	var got, want, observations []string
+	for _, call := range httpclient.History(ctx) {
+		got = append(got, fmt.Sprintf("%s %d", call.Method, call.Status))
+	}
+	switch c.name {
+	case "P99":
+		want, observations = []string{"POST 202", "GET 200"}, []string{"2 " + present}
+	case "P100":
+		want = []string{"POST 202", "GET 200", "PUT 204", "GET 200"}
+		observations = []string{"2 " + absent, "4 " + present}
+	case "P101":
+		want, observations = []string{"POST 202", "GET 200"}, []string{"2 " + absent}
+	}
+	reads := []string{"GET /" + c.bucket + "/" + key(c.prefix, c.id)}
+	switch c.name {
+	case "P100":
+		reads = append(reads, reads[0])
+	case "invalid-binding":
+		reads = nil
+	}
+	if !slices.Equal(got, want) || !slices.Equal(c.observations, observations) || !slices.Equal(c.reads.requests, reads) {
+		return errors.New("unexpected HTTP or S3 observation sequence")
+	}
+	return nil
+}

@@ -1,12 +1,12 @@
 <a id="overview"></a>
-# Check HTTP, storage and messaging scenarios offline
+# Check scenarios offline
 
 Before starting a service, use `stepport check` to catch an empty tag selection,
 a configuration error or a step that the built-in HTTP suite cannot recognise.
 The command reads local files and environment variables. It starts no scenarios
 and sends no requests to your service or WireMock.
-Use [stepport run](run.md) for built-in steps. For [storage](#storage)
-and [RabbitMQ](#messaging), execute the scenarios in Go.
+Use [stepport run](run.md) for built-in steps. For [storage](#storage),
+[RabbitMQ](#messaging) and [S3](#objects), execute the scenarios in Go.
 
 <a id="example"></a>
 ## Try the HTTP example
@@ -191,6 +191,27 @@ consumer effect. The CLI runs no hooks and publishes nothing. To check
 a mixed feature select `--catalogue rabbitmq,redis,postgresql` before
 the paths. Unknown or repeated names fail with 2. `stepport run` rejects
 the flag and handles only built-ins.
+
+<a id="objects"></a>
+## Check S3 scenarios offline
+
+From the repository root, use the [CLI from this checkout](steps.md#cli)
+with `STEPPORT_` overrides unset. No S3 endpoint or credentials are needed.
+
+```sh
+(
+  cd acceptance/s3
+  APP_URL=http://127.0.0.1:8080 PLAYGROUND_TOKEN=offline \
+  stepport check --strict --catalogue s3 features
+)
+```
+
+Expect `Checked 3 scenarios, 43 steps.` on stdout. With or without
+`--strict`, each [S3 step](steps.md#objects)
+requires a literal binding name matching `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
+and takes no Data Table or Doc String. A `deferred:` diagnostic leaves
+the binding, variable values and actual read to the [Go suite](s3.md#bindings).
+A successful check makes no claim about access or object state.
 
 <a id="limits"></a>
 ## Understand the result

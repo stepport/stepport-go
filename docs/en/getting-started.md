@@ -162,7 +162,7 @@ steps check their fixtures in both modes.
 ## Run against a test service
 
 Use a running test service with the same health contract. To try the
-[Playground](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/index.md#run), start its Compose stack in a separate terminal and
+[Playground](https://github.com/stepport/stepport-playground/blob/528df4fae8832b0dd1262424ef5303f8c433c2f7/docs/en/index.md#run), start its Compose stack in a separate terminal and
 leave it running. The disposable payment runner uses temporary ports and
 shuts down after the tests. From the consumer module, use the base URL
 without `/health`. The CLI and Go test each send one request.
@@ -237,7 +237,7 @@ revision and register the extension in a [Go suite](core.md#existing).
 Review the [upgrade guide](release-notes.md#compatibility) and keep the
 [v0.7.0 rollback commands](release-notes.md#rollback) with your CI configuration.
 
-This checkout tests [Playground 4b892b4](https://github.com/stepport/stepport-playground/tree/4b892b40162337d4649e880e1848f143f444e2dc)
+This checkout tests [Playground 528df4f](https://github.com/stepport/stepport-playground/tree/528df4fae8832b0dd1262424ef5303f8c433c2f7)
 with WireMock 3.13.2-3. The Playground is versioned independently.
-See its [image checks](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/release.md#build)
-and [rollback procedure](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/release.md#rollback).
+See its [image checks](https://github.com/stepport/stepport-playground/blob/528df4fae8832b0dd1262424ef5303f8c433c2f7/docs/en/release.md#build)
+and [rollback procedure](https://github.com/stepport/stepport-playground/blob/528df4fae8832b0dd1262424ef5303f8c433c2f7/docs/en/release.md#rollback).

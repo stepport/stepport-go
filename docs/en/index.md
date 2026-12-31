@@ -61,9 +61,9 @@ commands and distinguish replays, redelivery and rejection.
 Review [messaging compatibility with v0.7.0](rabbitmq-compatibility.md)
 before adopting the extension.
 
-Test the [internal AWS S3 reader](s3.md#bindings) with a local client
-and distinguish a missing object from a denied read. Public steps and
-payment acceptance examples are still planned.
+Check whether a report reaches its exact key with the [optional AWS S3
+steps](s3.md). Use the ID saved at submission. A denied read fails both
+checks. Confirmed absence applies only at the instant of the read.
 
 <a id="compatibility"></a>
 ## Check compatibility
@@ -109,6 +109,7 @@ P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30, P82,
 [Redis suite](redis.md#run) for P31, P78–P81 and P84.
 Run the [RabbitMQ suite](rabbitmq.md#run) twice for P86–P98 and
 the [warehouse example](rabbitmq-adoption.md#live).
+Run the [S3 suite](s3.md#run) twice for P99–P101.
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning
 before submitting a pull request.

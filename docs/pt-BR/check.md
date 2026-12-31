@@ -1,12 +1,12 @@
 <a id="overview"></a>
-# Verifique cenários HTTP, de persistência e de mensageria offline
+# Verifique cenários offline
 
 Antes de iniciar um serviço, use `stepport check` para detectar um filtro
 sem cenários, um erro de configuração ou um step que a suíte HTTP padrão
 não reconhece. O comando lê arquivos locais e variáveis de ambiente. Ele
 não inicia cenários nem envia requisições ao serviço ou ao WireMock.
-Use [stepport run](run.md) para os steps integrados. Para [persistência](#storage)
-e [RabbitMQ](#messaging), execute os cenários em Go.
+Use [stepport run](run.md) para os steps integrados. Para [persistência](#storage),
+[RabbitMQ](#messaging) e [S3](#objects), execute os cenários em Go.
 
 <a id="example"></a>
 ## Experimente o exemplo HTTP
@@ -201,6 +201,28 @@ A CLI não executa hooks nem publica mensagens. Para verificar uma feature
 mista, selecione `--catalogue rabbitmq,redis,postgresql` antes dos caminhos.
 Nomes desconhecidos ou repetidos resultam em 2. O `stepport run` rejeita
 a opção e aceita apenas steps integrados.
+
+<a id="objects"></a>
+## Verifique cenários do S3 offline
+
+Na raiz do repositório, use a [CLI desta revisão](steps.md#cli) sem
+sobrescritas `STEPPORT_`. A verificação dispensa endpoint e credenciais do S3.
+
+```sh
+(
+  cd acceptance/s3
+  APP_URL=http://127.0.0.1:8080 PLAYGROUND_TOKEN=offline \
+  stepport check --strict --catalogue s3 features
+)
+```
+
+Espere `Checked 3 scenarios, 43 steps.` na saída padrão. Com ou sem
+`--strict`, cada [step do S3](steps.md#objects)
+exige um nome de vínculo literal que siga `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
+e não aceita Data Table nem Doc String. O aviso `deferred:` indica que
+a [suíte Go](s3.md#bindings) ainda precisa conferir o vínculo, os valores
+das variáveis e a leitura real. O sucesso da verificação offline não
+comprova o acesso nem o estado do objeto.
 
 <a id="limits"></a>
 ## Interprete o resultado

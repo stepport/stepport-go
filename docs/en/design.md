@@ -19,14 +19,14 @@ The step text must match exactly after Gherkin removes the keyword.
 validated separately at runtime. These slots describe the portable examples,
 without assuming a particular Godog expression implementation.
 
-The [PostgreSQL](../../spec/postgresql.json), [RabbitMQ](../../spec/rabbitmq.json)
-and [Redis](../../spec/redis.json)
-contracts each define their own [optional grammar](#optional-grammar). A Go suite recognises
-[`postgresql.row`](postgresql.md#read), [`rabbitmq.send`](rabbitmq.md) or
-[`redis.record`](redis.md#read)
-only after registering the corresponding extension. The CLI uses the built-in
-catalogue by default. Select [storage](steps.md#storage) and
-[messaging](steps.md#messaging) forms for offline use.
+[PostgreSQL](../../spec/postgresql.json), [RabbitMQ](../../spec/rabbitmq.json),
+[Redis](../../spec/redis.json) and [S3](../../spec/s3.json) each define an
+[optional grammar](#optional-grammar). A Go suite recognises
+[`postgresql.row`](postgresql.md#read), [`rabbitmq.send`](rabbitmq.md),
+[`redis.record`](redis.md#read) or [`s3.present`](s3.md#bindings) only
+after registering the corresponding extension. The CLI uses the built-in
+catalogue by default. Select [storage](steps.md#storage),
+[messaging](steps.md#messaging) or [object](steps.md#objects) steps for offline use.
 
 Use the operation's `name` and `value` Data Table for request options.
 Keep repeated query rows in order. Options override defaults for one send,
@@ -53,7 +53,7 @@ more specific. The check covers concrete examples. Godog checks native steps at 
 ## Assign a payment scenario ID
 
 Give each compiled scenario one ID unique across HTTP and all optional
-suites. Keep P01–P98 stable. Use `@P01` through `@P99`, then `@P100`,
+suites. Keep P01–P101 stable. Use `@P01` through `@P99`, then `@P100`,
 `@P101` and onward, including `@P1000`. Use ASCII digits and pad only
 1–9. The checker rejects `@P00`, `@P1` and `@P0100`.
 
@@ -72,7 +72,7 @@ Count the original once. Keep one shared `stepCases` array for the extension.
 The [three-form sample](../../internal/cataloguetest/testdata/multiple.json)
 and its [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercise a synthetic owner, `sample`, in Go and Python. They stay outside
-the 99 built-ins and the 17 optional forms in this checkout.
+the 99 built-ins and the 19 optional forms in this checkout.
 
 For a new extension, add its name to the sorted
 [list of optional catalogues](../../spec/optional-catalogues.json) with
@@ -80,12 +80,13 @@ For a new extension, add its name to the sorted
 change. Only list implemented owners. Use a lowercase name starting
 with a letter, followed by letters, digits, underscores or hyphens.
 The CLI's [offline definitions](../../cmd/stepport/catalogues.go)
-cover all three owners. Each definition supplies a contract, a task
+cover all four owners. Each definition supplies a contract, a task
 family, descriptions and its own checks. The CLI only accepts optional
 forms with pattern slots and no Data Table or Doc String. Add checker and
 editor support before publishing other argument shapes. Execution requires
 the registered Go suite. `spec.RabbitMQCatalogue` provides the five forms
-for messaging. `spec.StorageCatalogue` remains specific to Redis and PostgreSQL.
+for messaging and `spec.S3Catalogue` the two object checks.
+`spec.StorageCatalogue` remains specific to Redis and PostgreSQL.
 
 1. Give each form a unique, owner-qualified `id`, a unique `pattern` and
    a concrete `example` without the Gherkin keyword. Register the same
@@ -114,11 +115,13 @@ P31 also require the original storage check after creation and replay.
 
 [P86](../../acceptance/rabbitmq/features/payment.feature) uses
 `@needs-rabbitmq` and the [observation steps](rabbitmq.md).
+[P99–P101](../../acceptance/s3/features/reports.feature) use `@needs-s3`
+and the [presence and absence steps](s3.md#run).
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios.py'
-go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis ./acceptance/rabbitmq
+go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis ./acceptance/rabbitmq ./acceptance/s3
 ```
 
 <a id="standalone"></a>
