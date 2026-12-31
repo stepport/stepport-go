@@ -53,7 +53,7 @@ more specific. The check covers concrete examples. Godog checks native steps at 
 ## Assign a payment scenario ID
 
 Give each compiled scenario one ID unique across HTTP and all optional
-suites. Keep P01–P101 stable. Use `@P01` through `@P99`, then `@P100`,
+suites. Keep P01–P102 stable. Use `@P01` through `@P99`, then `@P100`,
 `@P101` and onward, including `@P1000`. Use ASCII digits and pad only
 1–9. The checker rejects `@P00`, `@P1` and `@P0100`.
 
@@ -115,7 +115,7 @@ P31 also require the original storage check after creation and replay.
 
 [P86](../../acceptance/rabbitmq/features/payment.feature) uses
 `@needs-rabbitmq` and the [observation steps](rabbitmq.md).
-[P99–P101](../../acceptance/s3/features/reports.feature) use `@needs-s3`
+[P99–P102](../../acceptance/s3/features/reports.feature) use `@needs-s3`
 and the [presence, absence and comparison steps](s3.md#run).
 
 ```sh

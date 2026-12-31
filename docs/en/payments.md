@@ -22,7 +22,7 @@ in a separate Redis project.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/528df4fae8832b0dd1262424ef5303f8c433c2f7),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/7b2b7921eb8248f69806a580351c4e1d683a9230),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 For P14, P15, P39 and P42 it adds a third instance and recreates the Playground with
 notifications enabled. It uses temporary loopback ports and removes its stack
@@ -124,7 +124,7 @@ for routing, inspection and isolation.
 ## Verify notifications
 
 For external services, first finish the run above. Start the Playground
-with its [notification overlay](https://github.com/stepport/stepport-playground/blob/528df4fae8832b0dd1262424ef5303f8c433c2f7/docs/en/index.md#notifications).
+with its [notification overlay](https://github.com/stepport/stepport-playground/blob/7b2b7921eb8248f69806a580351c4e1d683a9230/docs/en/index.md#notifications).
 Keep the other environment variables and update any changed ports.
 Run just the [notification tests](../../acceptance/notifications_test.go)
 using [notifications.yaml](../../acceptance/notifications.yaml).
@@ -185,6 +185,7 @@ only for P14, P15, P39 and P42.
 | [Reports in Redis](../../acceptance/redis/features/reports.feature) | P78–P81 submission count, release, failure and unchanged expiry | [Optional report cache](https://github.com/stepport/stepport-playground/issues/56) |
 | [Redis wait](../../acceptance/redis/features/reports.feature) | P84 wait for the submitted count and capture the report ID | [Independent timing checks](https://github.com/stepport/stepport-playground/issues/59) |
 | [PostgreSQL wait](../../acceptance/postgresql/features/wait.feature) | P85 check the creation, capture the ID and fetch the payment | [Commit before 201](postgresql.md#storage) |
+| [S3 reports](../../acceptance/s3/features/reports.feature) | P99–P102 check presence, absence and integrity against the submitted payments | [Independent report checks](https://github.com/stepport/stepport-playground/issues/79) |
 
 A decline creates a payment record, so P02 expects 201 with `DECLINED`.
 P03 creates nothing. Retry a customer GET once on 503. Do not replay a

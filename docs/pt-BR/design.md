@@ -59,7 +59,7 @@ concretos. O Godog verifica steps nativos na execução em modo estrito.
 ## Atribua um ID a um cenário de pagamento
 
 Dê a cada cenário compilado um ID único entre a suíte HTTP e todas as
-suítes opcionais. Preserve P01–P101. Use de `@P01` a `@P99`, depois `@P100`,
+suítes opcionais. Preserve P01–P102. Use de `@P01` a `@P99`, depois `@P100`,
 `@P101` e assim por diante, inclusive `@P1000`. Use dígitos ASCII e acrescente
 um zero à esquerda apenas de 1 a 9. O verificador rejeita `@P00`, `@P1` e `@P0100`.
 
@@ -125,7 +125,7 @@ persistência original após a criação e a repetição.
 
 O [cenário P86](../../acceptance/rabbitmq/features/payment.feature) usa
 `@needs-rabbitmq` e as [formas de observação](rabbitmq.md).
-[P99–P101](../../acceptance/s3/features/reports.feature) usam `@needs-s3`
+[P99–P102](../../acceptance/s3/features/reports.feature) usam `@needs-s3`
 e os [steps de presença, ausência e comparação](s3.md#run).
 
 ```sh
