@@ -22,7 +22,7 @@ instante de expiração no Redis após cada requisição. Os
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/7b2b7921eb8248f69806a580351c4e1d683a9230),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/8a5197b97bb3394c0b74298ebbf43f2807947019),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Para P14, P15, P39 e P42, adiciona uma terceira instância
 e recria o Playground com notificações ativadas. Usa portas locais temporárias
@@ -132,7 +132,7 @@ Consulte o [guia de mocks](http-mock.md) para roteamento, inspeção e isolament
 ## Verifique as notificações
 
 Para serviços externos, termine primeiro a execução acima. Inicie o Playground
-com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/7b2b7921eb8248f69806a580351c4e1d683a9230/docs/pt-BR/index.md#notifications).
+com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/8a5197b97bb3394c0b74298ebbf43f2807947019/docs/pt-BR/index.md#notifications).
 Mantenha as demais variáveis de ambiente e atualize as portas que mudaram.
 Execute apenas os [testes de notificação](../../acceptance/notifications_test.go)
 com [notifications.yaml](../../acceptance/notifications.yaml).
@@ -196,6 +196,7 @@ envio de notificações só em P14, P15, P39 e P42.
 | [Espera no Redis](../../acceptance/redis/features/reports.feature) | P84 aguarde a contagem do envio e capture o ID do relatório | [Verificações independentes de tempo](https://github.com/stepport/stepport-playground/issues/59) |
 | [Espera no PostgreSQL](../../acceptance/postgresql/features/wait.feature) | P85 confira a criação, capture o ID e consulte o pagamento | [Commit antes do 201](postgresql.md#storage) |
 | [Relatórios no S3](../../acceptance/s3/features/reports.feature) | P99–P104 verificam presença, ausência, integridade com base nos pagamentos enviados, [publicação antes das consultas HTTP](s3.md#wait) e [reutilização do ID capturado no HTTP](s3.md#capture) | [Verificações independentes dos relatórios](https://github.com/stepport/stepport-playground/issues/79) |
+| [Publicação adiada no S3](../../acceptance/s3/features/reports.feature) | P105 confere o ID capturado com o da resposta 202 original e o do cabeçalho `Location`. HTTP e S3 mostram dois pagamentos no relatório liberado e três em um novo relatório. A segunda retenção expira sem publicação. | [Retenções simultâneas e expiração](https://github.com/stepport/stepport-playground/issues/80) |
 
 Uma recusa cria um registro de pagamento, por isso P02 espera 201 com `DECLINED`.
 P03 não cria registro. Repita o GET de cliente uma vez em caso de 503. Não

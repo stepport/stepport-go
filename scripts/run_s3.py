@@ -11,17 +11,34 @@ import secrets
 import signal
 import subprocess
 import tempfile
+import time
+from typing import NamedTuple
 
 from compose_checks import cancel_run, check_removed
 from run_payment import PLAYGROUND, ROOT, check_contract_fixtures, checkout
 
 CUSTOMER = "11111111-1111-4111-8111-111111111111"
-PAYMENTS = (1250, 9999)
-TEST = "TestS3Reports"
-CASES = ("P99", "P100", "P101", "P103", "P104", "P102", "neighbor", "present", "denied", "wrong-bucket", "invalid-binding",
-         "transport", "wait-missing", "wait-wrong", "wait-denied",
-         "valid", "reordered", "stale-id", "wrong-count", "truncated", "content-type",
-         "missing-metadata", "changed-metadata")
+
+
+class Suite(NamedTuple):
+    test: str
+    cases: tuple[str, ...]
+    payments: tuple[int, ...]
+
+
+REPORTS = Suite(
+    "TestS3Reports",
+    ("P99", "P100", "P101", "P103", "P104", "P102", "neighbor", "present", "denied", "wrong-bucket", "invalid-binding",
+     "transport", "wait-missing", "wait-wrong", "wait-denied",
+     "valid", "reordered", "stale-id", "wrong-count", "truncated", "content-type",
+     "missing-metadata", "changed-metadata"),
+    (1250, 9999),
+)
+DELAYED = Suite(
+    "TestS3Delayed",
+    ("P105", "stale-id", "recomputed-count", "unrelated", "missing", "cancelled"),
+    (1250, 9999, 2000),
+)
 
 
 def environments():
@@ -114,9 +131,9 @@ def check_journals(ports, amounts=()):
     raise RuntimeError(f"expected {len(amounts)} correlated payments in both request journals")
 
 
-def verify_tests(result):
+def verify_tests(result, suite):
     """Do not forward SDK diagnostics, test output or Compose configuration."""
-    expected = Counter([TEST, *(TEST + "/" + name for name in CASES)])
+    expected = Counter([suite.test, *(suite.test + "/" + name for name in suite.cases)])
     passed = Counter()
     for line in result.stdout.splitlines():
         try:
@@ -125,6 +142,8 @@ def verify_tests(result):
         except (ValueError, TypeError, KeyError):
             raise RuntimeError("invalid S3 test output") from None
         name = event.get("Test")
+        if name is not None and not isinstance(name, str):
+            raise RuntimeError("invalid S3 test name")
         if action in ("skip", "fail"):
             label = name if name in expected else "package"
             raise RuntimeError(f"failed or skipped S3 check: {label}")
@@ -134,8 +153,8 @@ def verify_tests(result):
         raise RuntimeError("missing, repeated or unsuccessful S3 checks")
 
 
-def run(directory):
-    check_contract_fixtures(directory)
+def run_project(directory, suite):
+    started = time.monotonic()
     stack, tests = environments()
     project = "stepport-s3-" + secrets.token_hex(16)
     print(f"Starting disposable project {project}", flush=True)
@@ -162,13 +181,13 @@ def run(directory):
         try:
             result = subprocess.run(
                 ["go", "test", "-race", "-count=1", "-json", "-tags=acceptance", "-timeout=60s",
-                 "-run", f"^{TEST}$", "./acceptance/s3"],
+                 "-run", f"^{suite.test}$", "./acceptance/s3"],
                 cwd=ROOT, env=tests, text=True, capture_output=True, timeout=240,
             )
         except subprocess.TimeoutExpired:
             raise TimeoutError("S3 tests exceeded their deadline") from None
-        verify_tests(result)
-        check_journals(journals, PAYMENTS)
+        verify_tests(result, suite)
+        check_journals(journals, suite.payments)
     finally:
         previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
         try:
@@ -176,8 +195,15 @@ def run(directory):
             check_removed(project, stack)
         finally:
             signal.pthread_sigmask(signal.SIG_SETMASK, previous)
-    print("Verified P99–P104, capture after deletion, nine read controls, eight integrity cases, "
-          "two payments and project removal.")
+    print(f"Verified {suite.test} ({len(suite.cases)} cases, {len(suite.payments)} payments) "
+          f"and project removal in {time.monotonic() - started:.2f}s.", flush=True)
+
+
+def run(directory):
+    check_contract_fixtures(directory)
+    # P105 must start with an empty collection, independent of P102.
+    run_project(directory, REPORTS)
+    run_project(directory, DELAYED)
 
 
 if __name__ == "__main__":

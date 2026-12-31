@@ -8,7 +8,7 @@ from pathlib import Path
 import signal
 import subprocess
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import run_s3
 
@@ -17,14 +17,14 @@ def result(output="", code=0):
     return subprocess.CompletedProcess([], code, output, "private")
 
 
-def passes():
-    return [json.dumps({"Action": "pass", "Test": run_s3.TEST + "/" + case}) for case in run_s3.CASES] + [
-        json.dumps({"Action": "pass", "Test": run_s3.TEST})]
+def passes(suite):
+    return [json.dumps({"Action": "pass", "Test": suite.test + "/" + case}) for case in suite.cases] + [
+        json.dumps({"Action": "pass", "Test": suite.test})]
 
 
-def journal(bank):
+def journal(bank, amounts=(1250, 9999)):
     requests = []
-    for i, amount in enumerate((1250, 9999)):
+    for i, amount in enumerate(amounts):
         headers = {"X-Correlation-ID": f"fa000000-0000-4000-8000-00000000000{i}"}
         request = {"method": "GET", "url": "/customers/" + run_s3.CUSTOMER, "headers": headers}
         if bank:
@@ -33,7 +33,7 @@ def journal(bank):
             request.update(method="POST", url="/authorizations", body=json.dumps(body))
         requests.insert(0, {"id": str(i), "request": request, "wasMatched": True, "stubMapping": {"id": "matched"},
                             "response": {"status": 200}, "responseDefinition": {"status": 200}})
-    return {"requests": requests, "meta": {"total": 2}}
+    return {"requests": requests, "meta": {"total": len(requests)}}
 
 
 class S3Test(unittest.TestCase):
@@ -80,7 +80,7 @@ class S3Test(unittest.TestCase):
     def test_correlated_payments_only(self):
         def check(customer, bank):
             with patch("run_s3.probe", side_effect=[json.dumps(customer), json.dumps(bank)]):
-                run_s3.check_journals([1, 2], run_s3.PAYMENTS)
+                run_s3.check_journals([1, 2], run_s3.REPORTS.payments)
 
         check(journal(False), journal(True))
         for change in (
@@ -102,24 +102,45 @@ class S3Test(unittest.TestCase):
                 check(customer, bank)
             self.assertNotIn("private", str(ctx.exception))
 
+    def test_delayed_journals_require_the_third_payment_once(self):
+        expected = (1250, 9999, 2000)
+        for amounts in (expected, expected[:-1], expected + (2000,), (1250, 2000, 9999)):
+            replies = [json.dumps(journal(bank, amounts)) for bank in (False, True)]
+            with patch("run_s3.probe", side_effect=replies):
+                if amounts == expected:
+                    run_s3.check_journals([1, 2], run_s3.DELAYED.payments)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "expected 3"):
+                        run_s3.check_journals([1, 2], run_s3.DELAYED.payments)
+
     def test_complete_inventory(self):
-        lines = passes()
-        run_s3.verify_tests(result("\n".join(lines)))
-        for bad in (lines[:-1], lines[1:], lines + lines[:1], lines + ["private"],
-                    lines + ['{"Action":"skip"}'], lines + ['{"Action":"fail","Test":"private"}']):
-            with self.assertRaises(RuntimeError) as ctx:
-                run_s3.verify_tests(result("\n".join(bad)))
-            self.assertNotIn("private", str(ctx.exception))
-        with self.assertRaises(RuntimeError):
-            run_s3.verify_tests(result("\n".join(lines), 1))
+        for suite, other in ((run_s3.REPORTS, run_s3.DELAYED), (run_s3.DELAYED, run_s3.REPORTS)):
+            lines = passes(suite)
+            run_s3.verify_tests(result("\n".join(lines)), suite)
+            for bad in (lines[:-1], lines[1:], lines + lines[:1], passes(other), lines + ["private"],
+                        lines + ['{"Action":"pass","Test":["private"]}'],
+                        lines + ['{"Action":"skip"}'], lines + ['{"Action":"fail","Test":"private"}']):
+                with self.assertRaises(RuntimeError) as ctx:
+                    run_s3.verify_tests(result("\n".join(bad)), suite)
+                self.assertNotIn("private", str(ctx.exception))
+            with self.assertRaises(RuntimeError):
+                run_s3.verify_tests(result("\n".join(lines), 1), suite)
+
+    def test_independent_projects(self):
+        self.exercise()
 
     def test_project_cleanup(self):
-        for failure in (None, "up", "timeout", "cancel", "test"):
-            with self.subTest(failure=failure):
-                self.exercise(failure)
+        for target in (1, 2):
+            for failure, error in (
+                ("up", RuntimeError), ("timeout", TimeoutError), ("cancel-up", KeyboardInterrupt),
+                ("test", RuntimeError), ("test-timeout", TimeoutError), ("cancel-test", KeyboardInterrupt),
+            ):
+                with self.subTest(target=target, failure=failure):
+                    self.exercise(target, failure, error)
 
-    def exercise(self, failure):
+    def exercise(self, target=0, failure=None, error=None):
         calls = []
+        stacks = []
 
         def invoke(args, **options):
             calls.append(args)
@@ -127,38 +148,67 @@ class S3Test(unittest.TestCase):
                 self.assertNotIn("input", options)
                 self.assertNotIn("-", args)
                 if "up" in args:
-                    if failure == "up":
-                        return result("private", 1)
-                    if failure == "timeout":
-                        raise subprocess.TimeoutExpired(args, 1, "private")
-                    if failure == "cancel":
-                        run_s3.cancel_run(signal.SIGTERM, None)
+                    stacks.append(options["env"])
+                    if len(stacks) == target:
+                        if failure == "up":
+                            return result("private", 1)
+                        if failure == "timeout":
+                            raise subprocess.TimeoutExpired(args, 1, "private")
+                        if failure == "cancel-up":
+                            run_s3.cancel_run(signal.SIGTERM, None)
                 if "port" in args:
                     return result("127.0.0.1:1234")
             if args[0] == "go":
+                suite = (run_s3.REPORTS, run_s3.DELAYED)[len(stacks) - 1]
+                self.assertIn(f"^{suite.test}$", args)
+                self.assertIn("-timeout=60s", args)
+                self.assertEqual(options["timeout"], 240)
                 self.assertNotIn("PLAYGROUND_S3_WRITER_SECRET", options["env"])
-                self.assertIn("^TestS3Reports$", args)
-                return result("private" if failure == "test" else "\n".join(passes()))
+                self.assertNotIn(stacks[-1]["PLAYGROUND_S3_WRITER_SECRET"], options["env"].values())
+                self.assertEqual(options["env"]["S3_PREFIX"], stacks[-1]["PLAYGROUND_S3_PREFIX"])
+                if len(stacks) == target:
+                    if failure == "cancel-test":
+                        run_s3.cancel_run(signal.SIGTERM, None)
+                    if failure == "test-timeout":
+                        raise subprocess.TimeoutExpired(args, 1, "private")
+                    return result("private", 1)
+                return result("\n".join(passes(suite)))
             return result()
 
         output = StringIO()
-        with (patch.dict(os.environ, {}, clear=True), patch("run_s3.check_contract_fixtures"),
+        with (patch.dict(os.environ, {}, clear=True), patch("run_s3.check_contract_fixtures") as fixtures,
               patch("subprocess.run", side_effect=invoke), patch("run_s3.probe"),
+              patch("run_s3.time.monotonic", side_effect=[0, 1, 2, 5]),
               patch("run_s3.check_journals") as journals, redirect_stdout(output)):
             if failure:
-                expected = {"cancel": KeyboardInterrupt, "timeout": TimeoutError}.get(failure, RuntimeError)
-                with self.assertRaises(expected) as ctx:
+                with self.assertRaises(error) as ctx:
                     run_s3.run(Path("fixture"))
                 self.assertNotIn("private", str(ctx.exception))
             else:
                 run_s3.run(Path("fixture"))
-                self.assertEqual(journals.call_count, 2)
-                journals.assert_called_with((1234, 1234), (1250, 9999))
+                ports = (1234, 1234)
+                self.assertEqual(journals.call_args_list, [
+                    call(ports), call(ports, (1250, 9999)), call(ports), call(ports, (1250, 9999, 2000)),
+                ])
+                self.assertRegex(output.getvalue(), r"TestS3Reports .*in 1\.00s")
+                self.assertRegex(output.getvalue(), r"TestS3Delayed .*in 3\.00s")
+        fixtures.assert_called_once_with(Path("fixture"))
         self.assertNotIn("private", output.getvalue())
-        project = calls[0][3]
-        self.assertRegex(project, "^stepport-s3-[0-9a-f]{32}$")
-        self.assertEqual(calls[-4][3], project)
-        self.assertEqual(calls[-4][-4:], ["down", "--volumes", "--rmi", "local"])
-        self.assertEqual([c[1] for c in calls[-3:]], ["container", "network", "volume"])
-        for command in calls[-3:]:
-            self.assertIn("label=com.docker.compose.project=" + project, command)
+        starts = [i for i, args in enumerate(calls) if "up" in args]
+        self.assertEqual(len(starts), target or 2)
+        self.assertEqual(len({calls[i][3] for i in starts}), len(starts))
+        self.assertEqual(len({s["PLAYGROUND_S3_PREFIX"] for s in stacks}), len(stacks))
+        secrets = [v for s in stacks for k, v in s.items() if k.endswith(("_TOKEN", "_SECRET"))]
+        self.assertEqual(len(set(secrets)), 5 * len(stacks))
+        for secret in secrets:
+            self.assertNotIn(secret, output.getvalue())
+        # Each project must be fully removed before the next one starts.
+        for start, end in zip(starts, starts[1:] + [len(calls)]):
+            project = calls[start][3]
+            self.assertRegex(project, "^stepport-s3-[0-9a-f]{32}$")
+            down, *checks = calls[end-4:end]
+            self.assertEqual(down[3], project)
+            self.assertEqual(down[-4:], ["down", "--volumes", "--rmi", "local"])
+            self.assertEqual([c[1] for c in checks], ["container", "network", "volume"])
+            for command in checks:
+                self.assertIn("label=com.docker.compose.project=" + project, command)

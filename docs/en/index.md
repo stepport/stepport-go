@@ -67,6 +67,9 @@ in one read after completion, or [wait for publication](s3.md#wait)
 before polling HTTP. Only confirmed absence permits another read.
 A denied read fails the check. After a successful comparison,
 [save the report ID](s3.md#capture) for a new HTTP request without another S3 read.
+In [P105](s3.md#delayed), a third payment
+arrives before release. The held report still counts two payments. A new
+report counts three.
 
 <a id="compatibility"></a>
 ## Check compatibility
@@ -112,7 +115,7 @@ P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30, P82,
 [Redis suite](redis.md#run) for P31, P78–P81 and P84.
 Run the [RabbitMQ suite](rabbitmq.md#run) twice for P86–P98 and
 the [warehouse example](rabbitmq-adoption.md#live).
-Run the [S3 suite](s3.md#run) twice for P99–P104.
+Run the [S3 suite](s3.md#run) twice for P99–P105.
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning
 before submitting a pull request.

@@ -59,7 +59,7 @@ concretos. O Godog verifica steps nativos na execução em modo estrito.
 ## Atribua um ID a um cenário de pagamento
 
 Dê a cada cenário compilado um ID único entre a suíte HTTP e todas as
-suítes opcionais. Preserve P01–P104. Use de `@P01` a `@P99`, depois `@P100`,
+suítes opcionais. Preserve P01–P105. Use de `@P01` a `@P99`, depois `@P100`,
 `@P101` e assim por diante, inclusive `@P1000`. Use dígitos ASCII e acrescente
 um zero à esquerda apenas de 1 a 9. O verificador rejeita `@P00`, `@P1` e `@P0100`.
 
@@ -78,7 +78,7 @@ Conte o original uma única vez. Use um único array `stepCases` para a extensã
 O [exemplo com três formas](../../internal/cataloguetest/testdata/multiple.json)
 e sua [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercitam uma extensão fictícia, `sample`, em Go e Python. Ficam fora
-das 99 formas integradas e das 20 formas opcionais desta revisão.
+das 99 formas integradas e das 22 formas opcionais desta revisão.
 
 Para uma nova extensão, inclua o nome na
 [lista ordenada de catálogos opcionais](../../spec/optional-catalogues.json)
@@ -125,7 +125,7 @@ persistência original após a criação e a repetição.
 
 O [cenário P86](../../acceptance/rabbitmq/features/payment.feature) usa
 `@needs-rabbitmq` e as [formas de observação](rabbitmq.md).
-[P99–P104](../../acceptance/s3/features/reports.feature) usam `@needs-s3`
+[P99–P105](../../acceptance/s3/features/reports.feature) usam `@needs-s3`
 e os [steps de presença, ausência, comparação, espera e captura](s3.md#run).
 
 ```sh

@@ -288,7 +288,9 @@ def check_s3(cli, empty, source, defaults, guided, env):
 
     # Preflight must reject the unregistered S3 step before any HTTP submission.
     directory = source / "acceptance/s3"
-    if "s3.capture" in expected:
+    if (directory / "fixtures/three.json").is_file():
+        counts = "7 scenarios, 168 steps"
+    elif "s3.capture" in expected:
         counts = "6 scenarios, 92 steps"
     elif "s3.waitMatch" in expected:
         counts = "5 scenarios, 73 steps"

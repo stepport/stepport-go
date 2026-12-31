@@ -144,14 +144,17 @@ stepport steps --catalogue s3 --id s3.capture
 | ID do step | Exemplo | Cenário |
 |---|---|---|
 | `s3.present` | `the S3 object "report" should be present` | [P99](../../acceptance/s3/features/reports.feature) |
-| `s3.absent` | `the S3 object "report" should be absent` | [P100, P101](../../acceptance/s3/features/reports.feature) |
+| `s3.absent` | `the S3 object "report" should be absent` | [P100, P101, P105](../../acceptance/s3/features/reports.feature) |
+| `s3.absent` | `the S3 object "expiring" should be absent` | [P105](../../acceptance/s3/features/reports.feature) |
 | `s3.match` | `the S3 object "report" should match "report.json"` | [P100, P104](../../acceptance/s3/features/reports.feature) |
 | `s3.match` | `the S3 object "report" should match "populated.json"` | [P102](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "next" should match "three.json"` | [P105](../../acceptance/s3/features/reports.feature) |
 | `s3.waitMatch` | `the S3 object "report" should match "report.json" within "3s"` | [P103](../../acceptance/s3/features/reports.feature) |
-| `s3.capture` | `I save the S3 object "report" field "$.body.id" as "objectReportId"` | [P104](../../acceptance/s3/features/reports.feature) |
+| `s3.waitMatch` | `the S3 object "report" should match "populated.json" within "3s"` | [P105](../../acceptance/s3/features/reports.feature) |
+| `s3.capture` | `I save the S3 object "report" field "$.body.id" as "objectReportId"` | [P104, P105](../../acceptance/s3/features/reports.feature) |
 
-[Registre o vínculo](s3.md#bindings) em Go. As três primeiras formas leem a chave
-exata uma vez. A ausência vale apenas para o instante da leitura.
+[Registre cada vínculo](s3.md#bindings) em Go. `s3.present`, `s3.absent`
+e `s3.match` leem a chave exata uma vez. A ausência vale apenas para o instante da leitura.
 Só [`s3.waitMatch`](s3.md#wait) repete a leitura após confirmar a ausência.
 As duas [comparações](s3.md#match) conferem todos os campos da primeira
 resposta completa. Após qualquer uma delas, a [captura](s3.md#capture)

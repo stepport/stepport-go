@@ -53,7 +53,7 @@ more specific. The check covers concrete examples. Godog checks native steps at 
 ## Assign a payment scenario ID
 
 Give each compiled scenario one ID unique across HTTP and all optional
-suites. Keep P01–P104 stable. Use `@P01` through `@P99`, then `@P100`,
+suites. Keep P01–P105 stable. Use `@P01` through `@P99`, then `@P100`,
 `@P101` and onward, including `@P1000`. Use ASCII digits and pad only
 1–9. The checker rejects `@P00`, `@P1` and `@P0100`.
 
@@ -72,7 +72,7 @@ Count the original once. Keep one shared `stepCases` array for the extension.
 The [three-form sample](../../internal/cataloguetest/testdata/multiple.json)
 and its [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercise a synthetic owner, `sample`, in Go and Python. They stay outside
-the 99 built-ins and the 20 optional forms in this checkout.
+the 99 built-ins and the 22 optional forms in this checkout.
 
 For a new extension, add its name to the sorted
 [list of optional catalogues](../../spec/optional-catalogues.json) with
@@ -115,7 +115,7 @@ P31 also require the original storage check after creation and replay.
 
 [P86](../../acceptance/rabbitmq/features/payment.feature) uses
 `@needs-rabbitmq` and the [observation steps](rabbitmq.md).
-[P99–P104](../../acceptance/s3/features/reports.feature) use `@needs-s3`
+[P99–P105](../../acceptance/s3/features/reports.feature) use `@needs-s3`
 and the [presence, absence, comparison, wait and capture steps](s3.md#run).
 
 ```sh
