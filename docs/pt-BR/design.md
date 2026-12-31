@@ -59,7 +59,7 @@ concretos. O Godog verifica steps nativos na execução em modo estrito.
 ## Atribua um ID a um cenário de pagamento
 
 Dê a cada cenário compilado um ID único entre a suíte HTTP e todas as
-suítes opcionais. Preserve P01–P102. Use de `@P01` a `@P99`, depois `@P100`,
+suítes opcionais. Preserve P01–P103. Use de `@P01` a `@P99`, depois `@P100`,
 `@P101` e assim por diante, inclusive `@P1000`. Use dígitos ASCII e acrescente
 um zero à esquerda apenas de 1 a 9. O verificador rejeita `@P00`, `@P1` e `@P0100`.
 
@@ -91,7 +91,7 @@ família de tarefas, descrições e suas próprias verificações. A CLI só ace
 formas opcionais com parâmetros no padrão e sem Data Table ou Doc String.
 Adicione suporte no verificador e no editor antes de publicar outros formatos
 de argumento. A execução exige o registro na suíte Go. `spec.RabbitMQCatalogue`
-fornece as cinco formas de mensageria e `spec.S3Catalogue`, as três
+fornece as cinco formas de mensageria e `spec.S3Catalogue`, as quatro
 verificações de objetos. `spec.StorageCatalogue` continua específico para
 Redis e PostgreSQL.
 
@@ -125,8 +125,8 @@ persistência original após a criação e a repetição.
 
 O [cenário P86](../../acceptance/rabbitmq/features/payment.feature) usa
 `@needs-rabbitmq` e as [formas de observação](rabbitmq.md).
-[P99–P102](../../acceptance/s3/features/reports.feature) usam `@needs-s3`
-e os [steps de presença, ausência e comparação](s3.md#run).
+[P99–P103](../../acceptance/s3/features/reports.feature) usam `@needs-s3`
+e os [steps de presença, ausência, comparação e espera](s3.md#run).
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py

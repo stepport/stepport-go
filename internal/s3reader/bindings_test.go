@@ -141,7 +141,7 @@ func TestExactBindings(t *testing.T) {
 	suite.Use(reader, testSteps{check: func(ctx context.Context) error {
 		sc, _ := stepport.FromContext(ctx)
 		for _, name := range []string{"report", "Report", "private", "inventory", "https://private", ""} {
-			if result, err := Observe(ctx, name); err == nil || result.State != Indeterminate || strings.Contains(err.Error(), "private") {
+			if result, err := observe(ctx, name); err == nil || result.State != Indeterminate || strings.Contains(err.Error(), "private") {
 				return errors.New("unknown binding or unresolved variable did not fail safely")
 			}
 		}
@@ -149,7 +149,7 @@ func TestExactBindings(t *testing.T) {
 			if err := sc.Set("reportId", value); err != nil {
 				return err
 			}
-			if result, err := Observe(ctx, "report"); err == nil || result.State != Indeterminate || strings.Contains(err.Error(), "private") {
+			if result, err := observe(ctx, "report"); err == nil || result.State != Indeterminate || strings.Contains(err.Error(), "private") {
 				return errors.New("unsafe substitution")
 			}
 		}
@@ -159,7 +159,7 @@ func TestExactBindings(t *testing.T) {
 			}
 		}
 		for _, name := range []string{"report", "inventory"} {
-			result, err := Observe(ctx, name)
+			result, err := observe(ctx, name)
 			if err != nil || result.State != Present || string(result.Body) != "complete" || result.ContentType != "text/plain" || result.Metadata["version"] != "1" {
 				return errors.New("unexpected observation")
 			}
@@ -194,7 +194,7 @@ func TestScopedAbsence(t *testing.T) {
 		cfg.ConfirmMissing = verified
 		suite := stepport.New()
 		suite.Use(New(cfg, Binding{Name: "empty", Template: "empty"}), testSteps{check: func(ctx context.Context) error {
-			result, err := Observe(ctx, "empty")
+			result, err := observe(ctx, "empty")
 			if verified && (err != nil || result.State != Missing) || !verified && (err == nil || result.State != Indeterminate) {
 				return errors.New("unexpected absence evidence")
 			}
@@ -226,7 +226,7 @@ func TestReaderFailureAndCleanup(t *testing.T) {
 					return sc.Set("reportId", "privateId")
 				},
 				check: func(ctx context.Context) error {
-					result, err := Observe(ctx, "report")
+					result, err := observe(ctx, "report")
 					if result.State != Indeterminate || err == nil || strings.Contains(err.Error(), "private") {
 						return nil
 					}
@@ -238,7 +238,7 @@ func TestReaderFailureAndCleanup(t *testing.T) {
 				format == "junit" && !strings.Contains(output, "<testcase") {
 				t.Fatal("expected sanitized failure report")
 			}
-			if result, err := Observe(retained, "report"); err == nil || result.State != Indeterminate || !strings.Contains(err.Error(), "unavailable") {
+			if result, err := observe(retained, "report"); err == nil || result.State != Indeterminate || !strings.Contains(err.Error(), "unavailable") {
 				t.Fatal("scope survived scenario cleanup")
 			}
 			if failSetup && calls != 0 || !failSetup && calls != 1 {
@@ -275,7 +275,7 @@ func TestConcurrentScopes(t *testing.T) {
 				if err := sc.Set("reportId", run); err != nil {
 					return err
 				}
-				result, err := Observe(ctx, "report")
+				result, err := observe(ctx, "report")
 				if err != nil || result.State != Present || string(result.Body) != run {
 					return errors.New("crossed scope")
 				}
@@ -295,4 +295,13 @@ func TestConcurrentScopes(t *testing.T) {
 	}
 	close(release)
 	wg.Wait()
+}
+
+// Observe performs a single check without retaining the result.
+func observe(ctx context.Context, name string) (Observation, error) {
+	target, err := Begin(ctx, name)
+	if err != nil {
+		return Observation{}, err
+	}
+	return target.Read(ctx)
 }

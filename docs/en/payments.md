@@ -185,7 +185,7 @@ only for P14, P15, P39 and P42.
 | [Reports in Redis](../../acceptance/redis/features/reports.feature) | P78–P81 submission count, release, failure and unchanged expiry | [Optional report cache](https://github.com/stepport/stepport-playground/issues/56) |
 | [Redis wait](../../acceptance/redis/features/reports.feature) | P84 wait for the submitted count and capture the report ID | [Independent timing checks](https://github.com/stepport/stepport-playground/issues/59) |
 | [PostgreSQL wait](../../acceptance/postgresql/features/wait.feature) | P85 check the creation, capture the ID and fetch the payment | [Commit before 201](postgresql.md#storage) |
-| [S3 reports](../../acceptance/s3/features/reports.feature) | P99–P102 check presence, absence and integrity against the submitted payments | [Independent report checks](https://github.com/stepport/stepport-playground/issues/79) |
+| [S3 reports](../../acceptance/s3/features/reports.feature) | P99–P103 check presence, absence, integrity against submitted payments and [publication before HTTP polling](s3.md#wait) | [Independent report checks](https://github.com/stepport/stepport-playground/issues/79) |
 
 A decline creates a payment record, so P02 expects 201 with `DECLINED`.
 P03 creates nothing. Retry a customer GET once on 503. Do not replay a

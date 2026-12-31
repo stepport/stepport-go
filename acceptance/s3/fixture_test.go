@@ -231,5 +231,5 @@ func (f *fixture) removeReports(t *testing.T) {
 		}
 		f.remove(t, f.prefix, id)
 	}
-	f.counts(t, 3, 0)
+	f.counts(t, 4, 0)
 }

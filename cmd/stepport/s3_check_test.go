@@ -6,8 +6,17 @@ import (
 )
 
 func TestS3MatchChecks(t *testing.T) {
+	const match = `the S3 object "report" should match "report.json"`
+	t.Run("immediate", func(t *testing.T) {
+		checkS3Match(t, "s3.match", match)
+	})
+	t.Run("bounded", func(t *testing.T) {
+		checkS3Match(t, "s3.waitMatch", match+` within "3s"`)
+	})
+}
+
+func checkS3Match(t *testing.T, id, step string) {
 	strictProject(t)
-	const step = `the S3 object "report" should match "report.json"`
 	const descriptor = `{"contentType":"application/json","metadata":{"id":"${id}"},"lengthFrom":"length.txt","json":"body.json"}`
 	const body = `{"id":"${id}","count":"#{number}"}`
 	feature := func(text string) {
@@ -23,11 +32,11 @@ func TestS3MatchChecks(t *testing.T) {
 	writeFile(t, "fixtures/body.json", body)
 	writeFile(t, "fixtures/length.txt", `{"id":"${id}","count":0}`)
 	feature(step)
-	check(0, "s3.match: deferred:")
+	check(0, id+": deferred:")
 	const digest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	for _, field := range []string{`"sha256":"` + digest + `"`, `"sha256From":"length.txt"`} {
 		writeFile(t, "fixtures/report.json", strings.TrimSuffix(descriptor, "}")+","+field+"}")
-		check(0, "s3.match: deferred:")
+		check(0, id+": deferred:")
 	}
 	for _, tc := range []struct{ field, want string }{
 		{`"sha256":"` + strings.ToUpper(digest) + `"`, "S3 SHA-256 digest"},
@@ -43,7 +52,7 @@ func TestS3MatchChecks(t *testing.T) {
 	strictRun(t, 1, "undefined step", "run", "report.feature")
 	for _, tc := range []struct{ from, to, want string }{
 		{`"report"`, `"PRIVATE.id"`, "expected an S3 binding"},
-		{"report.json", "../PRIVATE.json", "s3.match:"},
+		{"report.json", "../PRIVATE.json", id + ":"},
 		{"report.json", "${PRIVATE}.json", "literal S3"},
 		{step, step + "\n      | PRIVATE |", "does not accept a Data Table"},
 		{step, step + "\n      \"\"\"\n      PRIVATE\n      \"\"\"", "does not accept a Data Table"},
@@ -70,25 +79,47 @@ func TestS3MatchChecks(t *testing.T) {
 	writeFile(t, "fixtures/body.json", `{"x":"#{regex:[PRIVATE}"}`)
 	check(1, "body fixture matcher")
 	writeFile(t, "stepport.yaml", strictConfig+"assertions:\n  fixtures:\n    body.json: {literal: true}\n")
-	check(0, "s3.match: deferred:")
+	check(0, id+": deferred:")
 	// The binary expectation is never decoded, interpolated or parsed as a matcher.
 	writeFile(t, "fixtures/report.bin", "\xff\x00${PRIVATE}")
 	writeFile(t, "fixtures/report.json", `{"contentType":"application/octet-stream","metadata":{},"length":12,"bytes":"report.bin","sha256From":"report.bin"}`)
-	check(0, "s3.match: deferred:")
+	check(0, id+": deferred:")
+}
+
+func TestS3WaitDuration(t *testing.T) {
+	strictProject(t)
+	writeFile(t, "fixtures/report.json", `{"contentType":"application/octet-stream","metadata":{},"length":1,"bytes":"report.bin"}`)
+	writeFile(t, "fixtures/report.bin", "x")
+	check := func(timeout string, code int, want string) {
+		t.Helper()
+		writeFile(t, "report.feature", `Feature: PRIVATE
+  Scenario: PRIVATE
+    Then the S3 object "report" should match "report.json" within "`+timeout+`"
+`)
+		strictRun(t, code, want, "check", "--catalogue", "s3", "report.feature")
+		strictRun(t, code, want, "check", "--strict", "--catalogue", "s3", "report.feature")
+	}
+	for _, timeout := range []string{"1ns", "1s500ms", "3s"} {
+		check(timeout, 0, "s3.waitMatch: deferred:")
+	}
+	for _, timeout := range []string{"0s", "-1s", "3.000000001s", "1", " 1s", "PRIVATE", "${PRIVATE}", "9223372036854775808ns"} {
+		check(timeout, 1, "s3.waitMatch: expected a positive S3 wait duration of at most 3s")
+	}
 }
 
 func TestS3StrictReferences(t *testing.T) {
 	strictProject(t)
-	writeFile(t, "report.feature", `Feature: PRIVATE
-  Scenario: PRIVATE
-    Then the S3 object "report" should match "report.json"
-`)
 	for _, source := range []string{"metadata", "body", "length"} {
 		values := map[string]string{source: "${PRIVATE}"}
 		writeFile(t, "fixtures/report.json", `{"contentType":"application/json","lengthFrom":"body.txt","sha256From":"body.txt","json":"body.json","metadata":{"id":"`+values["metadata"]+`"}}`)
 		writeFile(t, "fixtures/body.txt", values["length"])
 		writeFile(t, "fixtures/body.json", `{"id":"`+values["body"]+`"}`)
-		strictRun(t, 0, "s3.match: deferred:", "check", "--catalogue", "s3", "report.feature")
-		strictRun(t, 1, "define its scenario value", "check", "--strict", "--catalogue", "s3", "report.feature")
+		for id, suffix := range map[string]string{"s3.match": "", "s3.waitMatch": ` within "3s"`} {
+			writeFile(t, "report.feature", `Feature: PRIVATE
+  Scenario: PRIVATE
+    Then the S3 object "report" should match "report.json"`+suffix+"\n")
+			strictRun(t, 0, id+": deferred:", "check", "--catalogue", "s3", "report.feature")
+			strictRun(t, 1, "define its scenario value", "check", "--strict", "--catalogue", "s3", "report.feature")
+		}
 	}
 }

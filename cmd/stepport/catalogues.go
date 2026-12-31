@@ -75,13 +75,14 @@ func optionalCatalogues() map[string]catalogueDefinition {
 			usesFixtureOptions: true,
 			family: stepFamily{
 				ID: "objects", Level: "optional", Keywords: "s3 aws object storage bucket key report",
-				Scope:   "Use s3.New in a registered Go suite for one read per check. The CLI only checks offline.",
+				Scope:   "Use s3.New in a registered Go suite for one read per attempt. The CLI only checks offline.",
 				Related: []string{"reports", "values"},
 			},
 			purpose: map[string]string{
-				"s3.present": "Confirm a complete read at the exact bound key.",
-				"s3.absent":  "Confirm absence at the exact bound key at this instant.",
-				"s3.match":   "Compare content, length and selected metadata in one read.",
+				"s3.present":   "Confirm a complete read at the exact bound key.",
+				"s3.absent":    "Confirm absence at the exact bound key at this instant.",
+				"s3.match":     "Compare content, length and selected metadata in one read.",
+				"s3.waitMatch": "Wait for publication at the exact key and compare the first complete response.",
 			},
 		},
 		"rabbitmq": {

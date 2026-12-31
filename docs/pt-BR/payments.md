@@ -195,7 +195,7 @@ envio de notificações só em P14, P15, P39 e P42.
 | [Relatórios no Redis](../../acceptance/redis/features/reports.feature) | P78–P81 contagem no envio, liberação, falha e expiração inalterada | [Cache opcional de relatórios](https://github.com/stepport/stepport-playground/issues/56) |
 | [Espera no Redis](../../acceptance/redis/features/reports.feature) | P84 aguarde a contagem do envio e capture o ID do relatório | [Verificações independentes de tempo](https://github.com/stepport/stepport-playground/issues/59) |
 | [Espera no PostgreSQL](../../acceptance/postgresql/features/wait.feature) | P85 confira a criação, capture o ID e consulte o pagamento | [Commit antes do 201](postgresql.md#storage) |
-| [Relatórios no S3](../../acceptance/s3/features/reports.feature) | P99–P102 verificam presença, ausência e integridade com base nos pagamentos enviados | [Verificações independentes dos relatórios](https://github.com/stepport/stepport-playground/issues/79) |
+| [Relatórios no S3](../../acceptance/s3/features/reports.feature) | P99–P103 verificam presença, ausência, integridade com base nos pagamentos enviados e [publicação antes das consultas HTTP](s3.md#wait) | [Verificações independentes dos relatórios](https://github.com/stepport/stepport-playground/issues/79) |
 
 Uma recusa cria um registro de pagamento, por isso P02 espera 201 com `DECLINED`.
 P03 não cria registro. Repita o GET de cliente uma vez em caso de 503. Não

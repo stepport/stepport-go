@@ -14,6 +14,11 @@
       "id": "s3.match",
       "pattern": "the S3 object {string} should match {string}",
       "example": "the S3 object \"report\" should match \"report.json\""
+    },
+    {
+      "id": "s3.waitMatch",
+      "pattern": "the S3 object {string} should match {string} within {string}",
+      "example": "the S3 object \"report\" should match \"report.json\" within \"3s\""
     }
   ],
   "stepCases": [
@@ -71,6 +76,34 @@
     },
     {
       "text": "the S3 object \"report\" should match \"report.json\" within \"3s\"",
+      "expected": "s3.waitMatch"
+    },
+    {
+      "text": "the S3 object report should match \"report.json\" within \"3s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match report.json within \"3s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\" within 3s",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"\" should match \"report.json\" within \"3s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"\" within \"3s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\" within \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\" within \"3s\" every \"1s\"",
       "expected": "undefined"
     }
   ]

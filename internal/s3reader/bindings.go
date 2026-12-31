@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -124,8 +125,17 @@ func (b Binding) key(sc *stepport.Scenario, prefix string) (string, error) {
 type scope struct {
 	config      Config
 	definitions map[string]Binding
+	verified    map[string]verifiedObject
 }
 type scopeKey struct{}
+
+// Save the exact key with the verified bytes. Only selected metadata
+// and JSON bodies are eligible for subsequent selection.
+type verifiedObject struct {
+	key, body string
+	json      bool
+	metadata  map[string]string
+}
 
 func (e extension) Register(r *stepport.Registry) error {
 	cfg := e.cfg
@@ -144,7 +154,7 @@ func (e extension) Register(r *stepport.Registry) error {
 	}
 	r.Before(func(ctx context.Context) (context.Context, error) {
 		sc, _ := stepport.FromContext(ctx)
-		s := &scope{cfg, definitions}
+		s := &scope{config: cfg, definitions: definitions, verified: make(map[string]verifiedObject)}
 		sc.Cleanup(func(context.Context) error {
 			*s = scope{}
 			return nil
@@ -171,23 +181,35 @@ type Observation struct {
 	Metadata    map[string]string
 }
 
-// Observe performs one attempt. Invalid inputs fail before reaching the reader.
-func Observe(ctx context.Context, name string) (Observation, error) {
+// Target fixes the key for all attempts of one check.
+type Target struct {
+	scope     *scope
+	name, key string
+}
+
+// Begin invalidates a previous match even when validation of the new check fails.
+func Begin(ctx context.Context, name string) (Target, error) {
 	s, ok := ctx.Value(scopeKey{}).(*scope)
 	sc, active := stepport.FromContext(ctx)
 	if !ok || !active || s.definitions == nil {
-		return Observation{}, errors.New("S3 scenario unavailable")
+		return Target{}, errors.New("S3 scenario unavailable")
 	}
+	delete(s.verified, name)
 	b, ok := s.definitions[name]
 	if !ok {
-		return Observation{}, errors.New("unregistered S3 binding")
+		return Target{}, errors.New("unregistered S3 binding")
 	}
-	cfg := s.config
-	key, err := b.key(sc, cfg.Prefix)
+	key, err := b.key(sc, s.config.Prefix)
 	if err != nil {
-		return Observation{}, err
+		return Target{}, err
 	}
-	obj, present, err := read(ctx, cfg.Reader, cfg.Bucket, key, cfg.ConfirmMissing, cfg.MaxBytes)
+	return Target{s, name, key}, nil
+}
+
+// Read performs one bounded attempt. It never schedules another request.
+func (t Target) Read(ctx context.Context) (Observation, error) {
+	cfg := t.scope.config
+	obj, present, err := read(ctx, cfg.Reader, cfg.Bucket, t.key, cfg.ConfirmMissing, cfg.MaxBytes)
 	if err != nil {
 		return Observation{}, err
 	}
@@ -195,4 +217,21 @@ func Observe(ctx context.Context, name string) (Observation, error) {
 		return Observation{State: Missing}, nil
 	}
 	return Observation{State: Present, Body: obj.Body, ContentType: obj.ContentType, Metadata: obj.Metadata}, nil
+}
+
+// Retain copies the successful comparison into this scenario alone.
+func (t Target) Retain(ctx context.Context, got Observation, json bool, selected map[string]string) error {
+	meta := make(map[string]string, len(selected))
+	for name := range selected {
+		meta[name] = got.Metadata[name]
+	}
+	result := verifiedObject{key: t.key, body: string(got.Body), json: json, metadata: meta}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+		return context.DeadlineExceeded
+	}
+	t.scope.verified[t.name] = result
+	return nil
 }
