@@ -36,7 +36,7 @@ Feature: Observe report publication at the exact key for the submitted job
     Then the HTTP response status for "submission" should be 202
     And the HTTP response status should be 200
     And the HTTP response body should match "completed.json"
-    And the S3 object "report" should be present
+    And the S3 object "report" should match "report.json"
 
   @P101
   Scenario: A report that explicitly fails before publication is absent at the check

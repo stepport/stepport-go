@@ -1,0 +1,9 @@
+{
+  "contentType": "application/json",
+  "metadata": {
+    "report-id": "${reportId}",
+    "report-version": "1"
+  },
+  "lengthFrom": "report.txt",
+  "json": "completed.json"
+}

@@ -132,15 +132,19 @@ Use the CLI from this checkout to inspect the `objects` family offline.
 ```sh
 stepport steps --catalogue s3 --family objects
 stepport steps --catalogue s3 --id s3.present
+stepport steps --catalogue s3 --id s3.match
 ```
 
 | Step ID | Example | Scenario |
 |---|---|---|
-| `s3.present` | `the S3 object "report" should be present` | [P99, P100](../../acceptance/s3/features/reports.feature) |
+| `s3.present` | `the S3 object "report" should be present` | [P99](../../acceptance/s3/features/reports.feature) |
 | `s3.absent` | `the S3 object "report" should be absent` | [P100, P101](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "report" should match "report.json"` | [P100](../../acceptance/s3/features/reports.feature) |
 
-[Register the binding](s3.md#bindings) in Go. Both steps read the exact
-key once. Absence applies only at the time of the read. Use `--catalogue s3`
+[Register the binding](s3.md#bindings) in Go. Each step reads the exact
+key once. Absence applies only at the time of the read. A
+[comparison](s3.md#match) checks all fields from the same response.
+Use `--catalogue s3`
 for [snippets](snippets.md#objects) and [offline checks](check.md#objects).
 
 <a id="essential"></a>

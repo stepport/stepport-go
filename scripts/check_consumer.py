@@ -274,7 +274,10 @@ def check_messaging(cli, empty, source, defaults, guided, env):
 
 def check_s3(cli, empty, source, defaults, guided, env):
     ids = check_catalogue(cli, empty, source, defaults, guided, "s3", "redis,postgresql,rabbitmq")
-    require(ids == {"s3.present", "s3.absent"}, "unexpected S3 forms")
+    expected = {"s3.present", "s3.absent"}
+    if (source / "internal/s3match").is_dir():
+        expected.add("s3.match")
+    require(ids == expected, "unexpected S3 forms")
     flags = ("--catalogue", "s3")
     guide = cli("steps", *flags, "--family", "objects", cwd=empty)
     require("s3.New" in guide and "at this instant" in guide, "missing S3 registration or absence guidance")
@@ -286,14 +289,14 @@ def check_s3(cli, empty, source, defaults, guided, env):
         cli("run", *flags, cwd=directory, code=2)
         for command in ("check", "run"):
             cli(command, cwd=directory, code=1, diagnostic=("undefined",))
+        deferred = tuple(f"{step}: deferred:" for step in sorted(ids))
         for options in ((), ("--strict",)):
-            summary = cli("check", *options, *flags, cwd=directory,
-                          diagnostic=("s3.present: deferred:", "s3.absent: deferred:", "registered Go suite"))
+            summary = cli("check", *options, *flags, cwd=directory, diagnostic=(*deferred, "registered Go suite"))
             require(summary == "Checked 3 scenarios, 43 steps.\n", "incomplete S3 corpus")
     finally:
         env.pop("APP_URL")
         env.pop("PLAYGROUND_TOKEN")
-    print("Both S3 checks and P99–P101 passed offline before installation, with zero application calls.")
+    print(f"All {len(ids)} S3 checks and P99–P101 passed offline before installation, with zero application calls.")
 
 
 def exercise(server, binary, example, source, env, *, author_tools, storage_tools, messaging_tools, s3_tools):

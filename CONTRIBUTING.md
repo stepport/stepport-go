@@ -115,8 +115,9 @@ with the v0.7.0 tag and run `python3 -B scripts/compare_messaging.py`.
 
 For [S3](docs/en/s3.md#run) changes, run `python3 -B scripts/run_s3.py`
 twice. Keep the [S3 grammar](spec/s3.json) aligned with P99–P101 and use
-a fresh prefix and disposable identities for each run. When the shared
-Playground pin changes, rerun all suites.
+a fresh prefix and disposable identities for each run. Check [object comparisons](docs/en/s3.md#match)
+against one response and validate the same local fixtures with the offline CLI.
+When the shared Playground pin changes, rerun all suites.
 
 ## Check a release candidate
 

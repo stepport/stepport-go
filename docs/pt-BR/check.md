@@ -224,6 +224,14 @@ a [suíte Go](s3.md#bindings) ainda precisa conferir o vínculo, os valores
 das variáveis e a leitura real. O sucesso da verificação offline não
 comprova o acesso nem o estado do objeto.
 
+Para `s3.match`, ambos os modos validam o [descritor](s3.md#match), os
+arquivos locais indicados, os tamanhos estáticos e a sintaxe de templates
+e matchers de JSON. `--strict` também confere se o cenário já definiu as
+referências nos valores dos metadados, em `lengthFrom` e no corpo estruturado.
+Os arquivos binários permanecem literais nos dois modos. Somente a suíte
+pode conferir os valores resolvidos, o limite configurado de bytes e a
+resposta do S3.
+
 <a id="limits"></a>
 ## Interprete o resultado
 

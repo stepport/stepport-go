@@ -61,9 +61,10 @@ commands and distinguish replays, redelivery and rejection.
 Review [messaging compatibility with v0.7.0](rabbitmq-compatibility.md)
 before adopting the extension.
 
-Check whether a report reaches its exact key with the [optional AWS S3
-steps](s3.md). Use the ID saved at submission. A denied read fails both
-checks. Confirmed absence applies only at the instant of the read.
+Use the [optional AWS S3 steps](s3.md) to check the exact key derived
+from the original report ID. [Compare the body and metadata](s3.md#match)
+in one read. A denied read fails all three checks. Confirmed absence
+applies only at the instant of the read.
 
 <a id="compatibility"></a>
 ## Check compatibility

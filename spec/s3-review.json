@@ -57,7 +57,15 @@
     {"name":"short response", "object":"held", "check":"match", "response":"object", "change":{"body":"{\"id\":"}, "outcome":"incomplete"},
     {"name":"inventory bytes", "object":"inventory", "check":"match", "response":"object", "outcome":"match"},
     {"name":"wrong media type", "object":"inventory", "check":"match", "response":"object", "change":{"contentType":"application/json"}, "outcome":"mismatch"},
-    {"name":"different batch", "object":"inventory", "check":"match", "response":"object", "change":{"metadata":{"batch":"stock-43"}}, "outcome":"mismatch"}
+    {"name":"different batch", "object":"inventory", "check":"match", "response":"object", "change":{"metadata":{"batch":"stock-43"}}, "outcome":"mismatch"},
+    {"name":"missing report ID metadata", "object":"empty", "check":"match", "response":"object",
+      "change":{"metadata":{"report-version":"1"}}, "outcome":"mismatch"},
+    {"name":"equal-length byte substitution", "object":"inventory", "check":"match", "response":"object",
+      "change":{"body":"sku,quantity\nbook-1,3\n"}, "outcome":"mismatch"},
+    {"name":"trailing byte with correct declared length", "object":"inventory", "check":"match", "response":"object",
+      "change":{"body":"sku,quantity\nbook-1,2\n\n","size":23}, "outcome":"mismatch"},
+    {"name":"short declared length", "object":"inventory", "check":"match", "response":"object",
+      "change":{"size":21}, "outcome":"incomplete"}
   ],
   "captures": [
     {"object":"held", "path":"$.body.id", "value":"BCDEFGHIJKLMNOPQRSTUVWXYZ2"},

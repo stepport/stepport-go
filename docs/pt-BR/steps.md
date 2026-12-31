@@ -136,15 +136,18 @@ Use a CLI desta revisão para consultar a família `objects` offline.
 ```sh
 stepport steps --catalogue s3 --family objects
 stepport steps --catalogue s3 --id s3.present
+stepport steps --catalogue s3 --id s3.match
 ```
 
 | ID do step | Exemplo | Cenário |
 |---|---|---|
-| `s3.present` | `the S3 object "report" should be present` | [P99, P100](../../acceptance/s3/features/reports.feature) |
+| `s3.present` | `the S3 object "report" should be present` | [P99](../../acceptance/s3/features/reports.feature) |
 | `s3.absent` | `the S3 object "report" should be absent` | [P100, P101](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "report" should match "report.json"` | [P100](../../acceptance/s3/features/reports.feature) |
 
-[Registre o vínculo](s3.md#bindings) em Go. Ambos os steps leem a chave
-exata uma vez. A ausência vale apenas para o instante da leitura. Use
+[Registre o vínculo](s3.md#bindings) em Go. Cada step lê a chave exata
+uma vez. A ausência vale apenas para o instante da leitura. A
+[comparação](s3.md#match) confere todos os campos da mesma resposta. Use
 `--catalogue s3` nos [snippets](snippets.md#objects) e nas
 [verificações offline](check.md#objects).
 
