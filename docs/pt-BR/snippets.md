@@ -88,20 +88,22 @@ e [verifique a feature](check.md#messaging) antes de executá-la.
 ## Adicione sugestões do S3
 
 Com a [CLI desta revisão](steps.md#cli), use `sp-s3-present`,
-`sp-s3-absent`, `sp-s3-match` ou `sp-s3-waitMatch` após uma palavra-chave
+`sp-s3-absent`, `sp-s3-match`, `sp-s3-waitMatch` ou `sp-s3-capture` após uma palavra-chave
 do Gherkin. Informe um nome [registrado em Go](s3.md#bindings). As duas
 comparações exigem um [descritor local](s3.md#match). Para a
 [espera](s3.md#wait), preencha o último campo com uma duração como `3s`.
+Após qualquer uma das comparações, use a [captura](s3.md#capture) para
+salvar um campo como `$.body.id` em uma variável de cenário.
 O modo guiado também aceita `sp-objects-present`, `sp-objects-absent`,
-`sp-objects-match` e `sp-objects-waitMatch`.
+`sp-objects-match`, `sp-objects-waitMatch` e `sp-objects-capture`.
 
 ```sh
 stepport snippets --catalogue s3
 stepport snippets --guided --catalogue postgresql,rabbitmq,redis,s3
 ```
 
-Selecionar o S3 acrescenta quatro steps e totaliza 103 entradas, ou 105 no
-modo guiado. Os quatro catálogos juntos somam 120 entradas, ou 122 no
+Selecionar o S3 acrescenta cinco steps e totaliza 104 entradas, ou 106 no
+modo guiado. Os quatro catálogos juntos somam 121 entradas, ou 123 no
 modo guiado.
 
 <a id="example"></a>

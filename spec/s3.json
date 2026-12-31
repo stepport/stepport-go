@@ -19,6 +19,11 @@
       "id": "s3.waitMatch",
       "pattern": "the S3 object {string} should match {string} within {string}",
       "example": "the S3 object \"report\" should match \"report.json\" within \"3s\""
+    },
+    {
+      "id": "s3.capture",
+      "pattern": "I save the S3 object {string} field {string} as {string}",
+      "example": "I save the S3 object \"report\" field \"$.body.id\" as \"objectReportId\""
     }
   ],
   "stepCases": [
@@ -104,6 +109,38 @@
     },
     {
       "text": "the S3 object \"report\" should match \"report.json\" within \"3s\" every \"1s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"$.body.id\" as \"objectReportId\"",
+      "expected": "s3.capture"
+    },
+    {
+      "text": "I save the S3 object report field \"$.body.id\" as \"objectReportId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field $.body.id as \"objectReportId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"$.body.id\" as objectReportId",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"\" field \"$.body.id\" as \"objectReportId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"\" as \"objectReportId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"$.body.id\" as \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"$.body.id\" as \"objectReportId\" within \"3s\"",
       "expected": "undefined"
     }
   ]

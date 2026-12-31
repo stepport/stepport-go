@@ -216,7 +216,7 @@ sobrescritas `STEPPORT_`. A verificação dispensa endpoint e credenciais do S3.
 )
 ```
 
-Espere `Checked 5 scenarios, 73 steps.` na saída padrão. Com ou sem
+Espere `Checked 6 scenarios, 92 steps.` na saída padrão. Com ou sem
 `--strict`, cada [step do S3](steps.md#objects)
 exige um nome de vínculo literal que siga `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
 e não aceita Data Table nem Doc String. O aviso `deferred:` indica que
@@ -234,6 +234,14 @@ referências nos valores dos metadados, em `lengthFrom` e no corpo estruturado.
 Os arquivos binários permanecem literais nos dois modos. Somente a suíte
 pode conferir os valores resolvidos, o limite configurado de bytes e a
 resposta do S3.
+
+Para [`s3.capture`](s3.md#capture), ambos os modos conferem o JSONPath e
+o nome da variável de primeiro nível. `--strict` exige uma comparação
+anterior no mesmo vínculo e cenário. Uma verificação de presença ou
+ausência nesse vínculo limpa a seleção. A última comparação deve usar
+`json` para um campo do corpo ou indicar o metadado solicitado no
+descritor. Os próximos steps podem usar a variável. Somente a suíte pode
+confirmar a chave exata e um único valor não nulo.
 
 <a id="limits"></a>
 ## Interprete o resultado

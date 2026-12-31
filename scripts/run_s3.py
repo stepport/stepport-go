@@ -18,7 +18,7 @@ from run_payment import PLAYGROUND, ROOT, check_contract_fixtures, checkout
 CUSTOMER = "11111111-1111-4111-8111-111111111111"
 PAYMENTS = (1250, 9999)
 TEST = "TestS3Reports"
-CASES = ("P99", "P100", "P101", "P103", "P102", "neighbor", "present", "denied", "wrong-bucket", "invalid-binding",
+CASES = ("P99", "P100", "P101", "P103", "P104", "P102", "neighbor", "present", "denied", "wrong-bucket", "invalid-binding",
          "transport", "wait-missing", "wait-wrong", "wait-denied",
          "valid", "reordered", "stale-id", "wrong-count", "truncated", "content-type",
          "missing-metadata", "changed-metadata")
@@ -176,7 +176,8 @@ def run(directory):
             check_removed(project, stack)
         finally:
             signal.pthread_sigmask(signal.SIG_SETMASK, previous)
-    print("Verified P99–P103, nine read controls, eight integrity cases, two payments and project removal.")
+    print("Verified P99–P104, capture after deletion, nine read controls, eight integrity cases, "
+          "two payments and project removal.")
 
 
 if __name__ == "__main__":

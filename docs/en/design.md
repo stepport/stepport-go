@@ -53,7 +53,7 @@ more specific. The check covers concrete examples. Godog checks native steps at 
 ## Assign a payment scenario ID
 
 Give each compiled scenario one ID unique across HTTP and all optional
-suites. Keep P01–P103 stable. Use `@P01` through `@P99`, then `@P100`,
+suites. Keep P01–P104 stable. Use `@P01` through `@P99`, then `@P100`,
 `@P101` and onward, including `@P1000`. Use ASCII digits and pad only
 1–9. The checker rejects `@P00`, `@P1` and `@P0100`.
 
@@ -85,7 +85,7 @@ family, descriptions and its own checks. The CLI only accepts optional
 forms with pattern slots and no Data Table or Doc String. Add checker and
 editor support before publishing other argument shapes. Execution requires
 the registered Go suite. `spec.RabbitMQCatalogue` provides the five forms
-for messaging and `spec.S3Catalogue` the four object checks.
+for messaging and `spec.S3Catalogue` the four object checks and one capture.
 `spec.StorageCatalogue` remains specific to Redis and PostgreSQL.
 
 1. Give each form a unique, owner-qualified `id`, a unique `pattern` and
@@ -115,8 +115,8 @@ P31 also require the original storage check after creation and replay.
 
 [P86](../../acceptance/rabbitmq/features/payment.feature) uses
 `@needs-rabbitmq` and the [observation steps](rabbitmq.md).
-[P99–P103](../../acceptance/s3/features/reports.feature) use `@needs-s3`
-and the [presence, absence, comparison and wait steps](s3.md#run).
+[P99–P104](../../acceptance/s3/features/reports.feature) use `@needs-s3`
+and the [presence, absence, comparison, wait and capture steps](s3.md#run).
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py

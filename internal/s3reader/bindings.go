@@ -123,6 +123,7 @@ func (b Binding) key(sc *stepport.Scenario, prefix string) (string, error) {
 }
 
 type scope struct {
+	owner       *stepport.Scenario
 	config      Config
 	definitions map[string]Binding
 	verified    map[string]verifiedObject
@@ -154,7 +155,7 @@ func (e extension) Register(r *stepport.Registry) error {
 	}
 	r.Before(func(ctx context.Context) (context.Context, error) {
 		sc, _ := stepport.FromContext(ctx)
-		s := &scope{config: cfg, definitions: definitions, verified: make(map[string]verifiedObject)}
+		s := &scope{owner: sc, config: cfg, definitions: definitions, verified: make(map[string]verifiedObject)}
 		sc.Cleanup(func(context.Context) error {
 			*s = scope{}
 			return nil
@@ -191,7 +192,7 @@ type Target struct {
 func Begin(ctx context.Context, name string) (Target, error) {
 	s, ok := ctx.Value(scopeKey{}).(*scope)
 	sc, active := stepport.FromContext(ctx)
-	if !ok || !active || s.definitions == nil {
+	if !ok || !active || s.owner != sc {
 		return Target{}, errors.New("S3 scenario unavailable")
 	}
 	delete(s.verified, name)

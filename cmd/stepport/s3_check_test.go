@@ -123,3 +123,60 @@ func TestS3StrictReferences(t *testing.T) {
 		}
 	}
 }
+
+func TestS3CaptureChecks(t *testing.T) {
+	strictProject(t)
+	const (
+		match   = `the S3 object "report" should match "report.json"`
+		raw     = `the S3 object "report" should match "bytes.json"`
+		capture = `I save the S3 object "report" field "$.body.value" as "itemId"`
+		request = `I send an HTTP request to "item"`
+	)
+	writeFile(t, "fixtures/report.json", `{"contentType":"application/json","metadata":{"Report-ID":"PRIVATE"},"length":11,"json":"ok.json"}`)
+	writeFile(t, "fixtures/bytes.json", `{"contentType":"text/plain","metadata":{"batch":"PRIVATE"},"length":1,"bytes":"body.bin"}`)
+	writeFile(t, "fixtures/body.bin", "x")
+	feature := func(steps ...string) {
+		t.Helper()
+		writeFile(t, "report.feature", "Feature: PRIVATE\n  Scenario: PRIVATE\n    Given "+strings.Join(steps, "\n    And ")+"\n")
+	}
+	check := func(code int, want string, steps ...string) {
+		t.Helper()
+		feature(steps...)
+		strictRun(t, code, want, "check", "--strict", "--catalogue", "s3", "report.feature")
+	}
+	for _, tc := range []struct{ from, to, want string }{
+		{"report", "PRIVATE.invalid", "S3 binding name"},
+		{"$.body.value", "$.body..PRIVATE", "S3 JSON body field"},
+		{"$.body.value", "$.metadata.*", "S3 JSON body field"},
+		{"$.body.value", "$.metadata.PRIVATE", "S3 JSON body field"},
+		{"$.body.value", "$.key", "S3 JSON body field"},
+		{"itemId", "PRIVATE[0]", "top-level scenario key"},
+		{capture, capture + "\n      | PRIVATE |", "does not accept a Data Table"},
+		{capture, capture + "\n      \"\"\"\n      PRIVATE\n      \"\"\"", "does not accept a Data Table"},
+	} {
+		check(1, tc.want, strings.Replace(capture, tc.from, tc.to, 1))
+		strictRun(t, 1, tc.want, "check", "--catalogue", "s3", "report.feature")
+	}
+
+	const deferred = "s3.capture: deferred:"
+	const needMatch = "match this S3 object"
+	for _, steps := range [][]string{
+		{capture}, {match, `the S3 object "report" should be present`, capture},
+		{match, `the S3 object "report" should be absent`, capture},
+		{match, strings.Replace(capture, "report", "other", 1)},
+		{match + "\n  Scenario: PRIVATE\n    Given " + capture},
+	} {
+		check(1, needMatch, steps...)
+		strictRun(t, 0, deferred, "check", "--catalogue", "s3", "report.feature")
+	}
+	metadata := strings.Replace(capture, "$.body.value", "$.metadata['report-id']", 1)
+	batch := strings.Replace(capture, "$.body.value", "$.metadata.batch", 1)
+	check(1, "select this metadata name", match, batch)
+	check(1, "select this metadata name", match, raw, metadata)
+	check(1, "compare a JSON body", match, raw, capture)
+	check(0, deferred, raw, batch, request)
+	check(0, deferred, match, capture, request)
+	check(0, deferred, match+` within "1s"`, strings.Replace(raw, "report", "other", 1), capture, metadata, request)
+	// Only the live response can establish a unique, non-null body value.
+	check(0, deferred, match, strings.Replace(capture, "$.body.value", "$['body'].items[*].id", 1))
+}
