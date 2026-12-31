@@ -22,6 +22,20 @@ def passes():
         json.dumps({"Action": "pass", "Test": run_s3.TEST})]
 
 
+def journal(bank):
+    requests = []
+    for i, amount in enumerate((1250, 9999)):
+        headers = {"X-Correlation-ID": f"fa000000-0000-4000-8000-00000000000{i}"}
+        request = {"method": "GET", "url": "/customers/" + run_s3.CUSTOMER, "headers": headers}
+        if bank:
+            headers["Content-Type"] = "application/json"
+            body = {"customerId": run_s3.CUSTOMER, "amount": amount, "currency": "BRL"}
+            request.update(method="POST", url="/authorizations", body=json.dumps(body))
+        requests.insert(0, {"id": str(i), "request": request, "wasMatched": True, "stubMapping": {"id": "matched"},
+                            "response": {"status": 200}, "responseDefinition": {"status": 200}})
+    return {"requests": requests, "meta": {"total": 2}}
+
+
 class S3Test(unittest.TestCase):
     def test_no_ambient_settings(self):
         for key in ("AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3", "PLAYGROUND_S3_PREFIX", "S3_READER_SECRET"):
@@ -29,7 +43,7 @@ class S3Test(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "overrides"):
                     run_s3.environments()
         keys = ("AWS_ACCESS_KEY_ID", "AWS_PROFILE", "PLAYGROUND_TOKEN", "STEPPORT_HTTP_BASEURL",
-                "BANK_PORT", "CUSTOMER_PORT", "APP_URL", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME")
+                "BANK_PORT", "CUSTOMER_PORT", "APP_URL", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "BANK_TIMEOUT")
         ambient = dict.fromkeys(keys, "private") | {"GOWORK": "/external/go.work"}
         with patch.dict(os.environ, ambient, clear=True):
             stack, tests = run_s3.environments()
@@ -37,6 +51,7 @@ class S3Test(unittest.TestCase):
         self.assertEqual(tests["GOWORK"], "off")
         self.assertNotIn("private", (*stack.values(), *tests.values()))
         self.assertEqual(stack["COMPOSE_DISABLE_ENV_FILE"], "1")
+        self.assertEqual(stack["BANK_TIMEOUT"], "2s")
         self.assertTrue(all(stack[k + "_PORT"] == "0" for k in ("CUSTOMER", "BANK", "PLAYGROUND")))
         self.assertRegex(tests["S3_PREFIX"], "^runs/[0-9a-f]{32}/$")
         self.assertEqual(tests["S3_PREFIX"], stack["PLAYGROUND_S3_PREFIX"])
@@ -59,8 +74,33 @@ class S3Test(unittest.TestCase):
         for invalid in (empty | {"requestJournalDisabled": True}, empty | {"requests": ["private"]},
                         empty | {"meta": {"total": 1}}, {}, None):
             with patch("run_s3.probe", side_effect=[json.dumps(empty), json.dumps(invalid)]):
-                with self.assertRaisesRegex(RuntimeError, "empty"):
+                with self.assertRaisesRegex(RuntimeError, "expected 0"):
                     run_s3.check_journals([1, 2])
+
+    def test_correlated_payments_only(self):
+        def check(customer, bank):
+            with patch("run_s3.probe", side_effect=[json.dumps(customer), json.dumps(bank)]):
+                run_s3.check_journals([1, 2], run_s3.PAYMENTS)
+
+        check(journal(False), journal(True))
+        for change in (
+            lambda c, b: c.append(c[0]),
+            lambda c, b: c[0]["request"].update(url="/private"),
+            lambda c, b: c[0]["request"]["headers"].update(Authorization="private"),
+            lambda c, b: c.reverse(),
+            lambda c, b: b[0].update(wasMatched=False),
+            lambda c, b: b[0].update(id=b[1]["id"]),
+            lambda c, b: b[0]["response"].update(status=404),
+            lambda c, b: b[0]["request"].update(body="private"),
+            lambda c, b: b[0]["request"].update(body=b[1]["request"]["body"]),
+            lambda c, b: b[0]["request"]["headers"].update({"x-correlation-id": "private"}),
+            lambda c, b: b[0]["request"]["headers"].update({"Idempotency-Key": "private"}),
+        ):
+            customer, bank = journal(False), journal(True)
+            change(customer["requests"], bank["requests"])
+            with self.assertRaisesRegex(RuntimeError, "expected 2") as ctx:
+                check(customer, bank)
+            self.assertNotIn("private", str(ctx.exception))
 
     def test_complete_inventory(self):
         lines = passes()
@@ -84,7 +124,8 @@ class S3Test(unittest.TestCase):
         def invoke(args, **options):
             calls.append(args)
             if args[:2] == ["docker", "compose"]:
-                self.assertIn("!reset []", options["input"])
+                self.assertNotIn("input", options)
+                self.assertNotIn("-", args)
                 if "up" in args:
                     if failure == "up":
                         return result("private", 1)
@@ -112,6 +153,7 @@ class S3Test(unittest.TestCase):
             else:
                 run_s3.run(Path("fixture"))
                 self.assertEqual(journals.call_count, 2)
+                journals.assert_called_with((1234, 1234), (1250, 9999))
         self.assertNotIn("private", output.getvalue())
         project = calls[0][3]
         self.assertRegex(project, "^stepport-s3-[0-9a-f]{32}$")

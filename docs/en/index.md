@@ -110,7 +110,7 @@ P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30, P82,
 [Redis suite](redis.md#run) for P31, P78–P81 and P84.
 Run the [RabbitMQ suite](rabbitmq.md#run) twice for P86–P98 and
 the [warehouse example](rabbitmq-adoption.md#live).
-Run the [S3 suite](s3.md#run) twice for P99–P101.
+Run the [S3 suite](s3.md#run) twice for P99–P102.
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning
 before submitting a pull request.

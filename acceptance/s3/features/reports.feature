@@ -52,3 +52,24 @@ Feature: Observe report publication at the exact key for the submitted job
     And the HTTP response status should be 200
     And the HTTP response body should match "failed.json"
     And the S3 object "report" should be absent
+
+  @P102
+  Scenario: A report includes both the authorized and the declined payment
+    When I send an HTTP request to "POST /payments" using "authorize.json"
+    Then the HTTP response status should be 201
+    And the HTTP response field "$.status" should equal "AUTHORIZED"
+    When I send an HTTP request to "POST /payments" using "decline.json"
+    Then the HTTP response status should be 201
+    And the HTTP response field "$.status" should equal "DECLINED"
+    When I name the next HTTP request "submission"
+    And I send an HTTP request to "POST /reports"
+    Then the HTTP response status should be 202
+    And I save the HTTP response field "$.id" as "reportId"
+    And I save the HTTP response header "Location" as "statusURL"
+    And the HTTP response header "Location" should equal "/reports/${reportId}"
+    And the HTTP response body should match "pending.json"
+    When I poll the HTTP Location until "$.status" changes from "PENDING" to "COMPLETED" within "3s"
+    Then the HTTP response status for "submission" should be 202
+    And the HTTP response status should be 200
+    And the HTTP response body should match "two-payments.json"
+    And the S3 object "report" should match "populated.json"

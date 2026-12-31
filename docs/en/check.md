@@ -206,7 +206,7 @@ with `STEPPORT_` overrides unset. No S3 endpoint or credentials are needed.
 )
 ```
 
-Expect `Checked 3 scenarios, 43 steps.` on stdout. With or without
+Expect `Checked 4 scenarios, 61 steps.` on stdout. With or without
 `--strict`, each [S3 step](steps.md#objects)
 requires a literal binding name matching `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
 and takes no Data Table or Doc String. A `deferred:` diagnostic leaves

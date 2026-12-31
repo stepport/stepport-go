@@ -216,7 +216,7 @@ sobrescritas `STEPPORT_`. A verificação dispensa endpoint e credenciais do S3.
 )
 ```
 
-Espere `Checked 3 scenarios, 43 steps.` na saída padrão. Com ou sem
+Espere `Checked 4 scenarios, 61 steps.` na saída padrão. Com ou sem
 `--strict`, cada [step do S3](steps.md#objects)
 exige um nome de vínculo literal que siga `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
 e não aceita Data Table nem Doc String. O aviso `deferred:` indica que

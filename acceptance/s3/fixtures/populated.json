@@ -1,0 +1,10 @@
+{
+  "contentType": "application/json",
+  "metadata": {
+    "report-id": "${reportId}",
+    "report-version": "1"
+  },
+  "lengthFrom": "populated.txt",
+  "sha256From": "populated.txt",
+  "json": "two-payments.json"
+}

@@ -112,7 +112,7 @@ Execute a [suíte HTTP](payments.md#run) para P01–P29 e P32–P77, a
 [suíte do Redis](redis.md#run) para P31, P78–P81 e P84.
 Execute a [suíte do RabbitMQ](rabbitmq.md#run) duas vezes para P86–P98 e
 o [exemplo de estoque](rabbitmq-adoption.md#live).
-Execute a [suíte do S3](s3.md#run) duas vezes para P99–P101.
+Execute a [suíte do S3](s3.md#run) duas vezes para P99–P102.
 Consulte o [guia de contribuição](../../CONTRIBUTING.md) para executar o
 lint, a verificação de vulnerabilidades e o fuzzing. Confira se as traduções
 têm o mesmo sentido antes de enviar um pull request.

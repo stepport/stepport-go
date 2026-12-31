@@ -284,6 +284,8 @@ def check_s3(cli, empty, source, defaults, guided, env):
 
     # Preflight must reject the unregistered S3 step before any HTTP submission.
     directory = source / "acceptance/s3"
+    populated = (directory / "fixtures/populated.json").is_file()
+    counts = "4 scenarios, 61 steps" if populated else "3 scenarios, 43 steps"
     env.update(APP_URL=env["EXAMPLE_URL"], PLAYGROUND_TOKEN="private-payment")
     try:
         cli("run", *flags, cwd=directory, code=2)
@@ -292,11 +294,11 @@ def check_s3(cli, empty, source, defaults, guided, env):
         deferred = tuple(f"{step}: deferred:" for step in sorted(ids))
         for options in ((), ("--strict",)):
             summary = cli("check", *options, *flags, cwd=directory, diagnostic=(*deferred, "registered Go suite"))
-            require(summary == "Checked 3 scenarios, 43 steps.\n", "incomplete S3 corpus")
+            require(summary == f"Checked {counts}.\n", "incomplete S3 corpus")
     finally:
         env.pop("APP_URL")
         env.pop("PLAYGROUND_TOKEN")
-    print(f"All {len(ids)} S3 checks and P99–P101 passed offline before installation, with zero application calls.")
+    print(f"All {len(ids)} S3 checks and {counts} passed offline before installation, with zero application calls.")
 
 
 def exercise(server, binary, example, source, env, *, author_tools, storage_tools, messaging_tools, s3_tools):

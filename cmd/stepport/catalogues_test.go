@@ -240,7 +240,7 @@ func TestCatalogueChecks(t *testing.T) {
 		"redis":      "Checked 6 scenarios, 173 steps.",
 		"postgresql": "Checked 4 scenarios, 98 steps.",
 		"rabbitmq":   "Checked 13 scenarios, 382 steps.",
-		"s3":         "Checked 3 scenarios, 43 steps.",
+		"s3":         "Checked 4 scenarios, 61 steps.",
 	} {
 		t.Run(owner, func(t *testing.T) {
 			t.Chdir("../../acceptance/" + owner)

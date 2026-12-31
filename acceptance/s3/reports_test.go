@@ -24,6 +24,7 @@ import (
 const (
 	present         = `the S3 object "report" should be present`
 	matchReport     = `the S3 object "report" should match "report.json"`
+	matchPopulated  = `the S3 object "report" should match "populated.json"`
 	absent          = `the S3 object "report" should be absent`
 	transportMarker = "private transport detail"
 )
@@ -46,15 +47,19 @@ func (r *reads) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func TestS3Reports(t *testing.T) {
 	f := newFixture(t)
-	var published string
-	for _, name := range []string{"P99", "P100", "P101"} {
+	var published, populated string
+	for _, name := range []string{"P99", "P100", "P101", "P102"} {
 		c := reportCase{fixture: f, name: name, bucket: bucket, prefix: f.prefix}
 		if !t.Run(name, func(t *testing.T) {
 			c.run(t, "", "")
-			if name == "P99" {
+			switch name {
+			case "P99":
 				published = c.id
 				f.counts(t, 1, 1)
-			} else {
+			case "P102":
+				populated = c.id
+				f.counts(t, 3, 3)
+			default:
 				f.counts(t, 2, 2)
 			}
 		}) {
@@ -91,10 +96,17 @@ func TestS3Reports(t *testing.T) {
 			c.run(t, tc.step, tc.failure)
 		})
 	}
-	if err := f.check(t.Context(), bucket, f.prefix, published, ""); err != nil {
-		t.Error(err)
+	f.integrityControls(t, populated, published)
+	for id, expected := range f.reports {
+		code := ""
+		if expected == nil {
+			code = "NoSuchKey"
+		}
+		if err := f.check(t.Context(), bucket, f.prefix, id, code); err != nil {
+			t.Error(err)
+		}
 	}
-	f.counts(t, 2, 2)
+	f.counts(t, 3, 3)
 }
 
 type reportCase struct {
@@ -149,6 +161,14 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 		},
 	}
 	status := runner.Run()
+	if regexp.MustCompile(`(?i)[0-9a-f]{64}`).Match(output.Bytes()) {
+		t.Fatal("report diagnostics exposed a digest or credential")
+	}
+	for id := range c.reports {
+		if strings.Contains(output.String(), id) {
+			t.Fatal("report diagnostics exposed a report ID")
+		}
+	}
 	for _, value := range []string{c.endpoint, c.prefix, c.id, transportMarker, "Authorization", "X-Amz-", `"count":`,
 		os.Getenv("PLAYGROUND_TOKEN"), os.Getenv("S3_READER_SECRET"), os.Getenv("S3_SETUP_SECRET"), os.Getenv("S3_CLEANUP_SECRET")} {
 		if value != "" && strings.Contains(output.String(), value) {
@@ -179,11 +199,19 @@ func (c *reportCase) afterStep(ctx context.Context, step *godog.Step, status god
 	id, _ := raw.(string)
 	switch step.Text {
 	case `I save the HTTP response field "$.id" as "reportId"`:
-		if _, seen := c.ids[id]; seen || !regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$").MatchString(id) {
+		if _, seen := c.reports[id]; seen || !regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$").MatchString(id) {
 			return ctx, errors.New("expected a fresh report ID")
 		}
-		c.id, c.ids[id] = id, c.name != "P101"
-	case present, absent, matchReport:
+		c.id = id
+		switch c.name {
+		case "P101":
+			c.reports[id] = nil
+		case "P102":
+			c.reports[id] = expectedReport(id, 2)
+		default:
+			c.reports[id] = expectedReport(id, 0)
+		}
+	case present, absent, matchReport, matchPopulated:
 		location, _ := state.Get("statusURL")
 		if c.id == "" || id != c.id || location != "/reports/"+c.id {
 			return ctx, errors.New("lost original report ID or Location")
@@ -212,6 +240,9 @@ func (c *reportCase) history(ctx context.Context) error {
 		observations = []string{"2 " + absent, "4 " + matchReport}
 	case "P101":
 		want, observations = []string{"POST 202", "GET 200"}, []string{"2 " + absent}
+	case "P102":
+		want = []string{"POST 201", "POST 201", "POST 202", "GET 200"}
+		observations = []string{"4 " + matchPopulated}
 	}
 	reads := []string{"GET /" + c.bucket + "/" + key(c.prefix, c.id)}
 	switch c.name {
