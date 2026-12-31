@@ -88,3 +88,25 @@ Feature: Observe report publication at the exact key for the submitted job
     Then the HTTP response status for "submission" should be 202
     And the HTTP response status should be 200
     And the HTTP response body should match "completed.json"
+
+  @P104
+  Scenario: Use the verified report ID for a subsequent status request
+    Given I name the next HTTP request "submission"
+    When I send an HTTP request to "POST /reports"
+    Then the HTTP response status should be 202
+    And I save the HTTP response field "$.id" as "reportId"
+    And I save the HTTP response header "Location" as "statusURL"
+    And the HTTP response header "Location" should equal "/reports/${reportId}"
+    And the HTTP response body should match "pending.json"
+    When I poll the HTTP Location until "$.status" changes from "PENDING" to "COMPLETED" within "3s"
+    Then the HTTP response status for "submission" should be 202
+    And the HTTP response status should be 200
+    And the HTTP response body should match "completed.json"
+    And the S3 object "report" should match "report.json"
+    And I save the S3 object "report" field "$.body.id" as "objectReportId"
+    And I save the S3 object "report" field "$.metadata['report-id']" as "metadataReportId"
+    When I send an HTTP request to "GET /reports/${objectReportId}"
+    Then the HTTP response status should be 200
+    And the HTTP response field "$.id" should equal "${reportId}"
+    And the HTTP response field "$.id" should equal "${metadataReportId}"
+    And the HTTP response body should match "completed.json"

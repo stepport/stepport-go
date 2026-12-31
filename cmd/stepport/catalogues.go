@@ -83,6 +83,7 @@ func optionalCatalogues() map[string]catalogueDefinition {
 				"s3.absent":    "Confirm absence at the exact bound key at this instant.",
 				"s3.match":     "Compare content, length and selected metadata in one read.",
 				"s3.waitMatch": "Wait for publication at the exact key and compare the first complete response.",
+				"s3.capture":   "Save one field from the verified object without another read.",
 			},
 		},
 		"rabbitmq": {

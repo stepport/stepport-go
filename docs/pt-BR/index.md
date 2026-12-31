@@ -65,7 +65,9 @@ Use os [steps opcionais do AWS S3](s3.md) para conferir a chave exata
 derivada do ID original do relatório. [Compare o corpo e os metadados](s3.md#match)
 em uma leitura após a conclusão ou [aguarde a publicação](s3.md#wait)
 antes de consultar o status HTTP. Só a ausência confirmada permite outra
-leitura. Uma leitura negada faz as quatro verificações falharem.
+leitura. Uma leitura negada faz a verificação falhar. Após uma comparação
+bem-sucedida, [salve o ID do relatório](s3.md#capture) para uma nova
+requisição HTTP sem outra leitura no S3.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade
@@ -113,7 +115,7 @@ Execute a [suíte HTTP](payments.md#run) para P01–P29 e P32–P77, a
 [suíte do Redis](redis.md#run) para P31, P78–P81 e P84.
 Execute a [suíte do RabbitMQ](rabbitmq.md#run) duas vezes para P86–P98 e
 o [exemplo de estoque](rabbitmq-adoption.md#live).
-Execute a [suíte do S3](s3.md#run) duas vezes para P99–P103.
+Execute a [suíte do S3](s3.md#run) duas vezes para P99–P104.
 Consulte o [guia de contribuição](../../CONTRIBUTING.md) para executar o
 lint, a verificação de vulnerabilidades e o fuzzing. Confira se as traduções
 têm o mesmo sentido antes de enviar um pull request.

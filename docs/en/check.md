@@ -206,7 +206,7 @@ with `STEPPORT_` overrides unset. No S3 endpoint or credentials are needed.
 )
 ```
 
-Expect `Checked 5 scenarios, 73 steps.` on stdout. With or without
+Expect `Checked 6 scenarios, 92 steps.` on stdout. With or without
 `--strict`, each [S3 step](steps.md#objects)
 requires a literal binding name matching `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
 and takes no Data Table or Doc String. A `deferred:` diagnostic leaves
@@ -222,6 +222,14 @@ named by `sha256From`. `--strict` checks references in metadata values,
 `lengthFrom` and the structured body against earlier scenario definitions.
 Binary fixtures remain literal in both modes. Only the suite can check
 the rendered values, the configured byte limit and the S3 response.
+
+For [`s3.capture`](s3.md#capture), both modes check the JSONPath and the
+top-level variable name. `--strict` requires a preceding comparison on the
+same binding in this scenario. A presence or absence check on that binding
+clears the selection. The latest comparison must use `json` for a body field
+or name the requested metadata in its descriptor. Later steps may reference
+the variable. Only the suite can confirm the exact key and a single
+non-null value.
 
 <a id="limits"></a>
 ## Understand the result

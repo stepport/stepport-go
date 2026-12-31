@@ -79,6 +79,7 @@ func newStrictChecker(path string, suite *stepport.Suite, available map[string]c
 type strictState struct {
 	// Presence means started. True means a unique RabbitMQ delivery is possible.
 	observers                             map[string]bool
+	s3Objects                             map[string]s3Selection
 	keys, active, observed, named         map[string]bool
 	streams, streamFormats                map[string]string
 	name, attemptName                     string
@@ -91,6 +92,7 @@ type strictState struct {
 func (c *strictChecker) reset() {
 	c.strictState = strictState{
 		observers: make(map[string]bool),
+		s3Objects: make(map[string]s3Selection),
 		keys:      make(map[string]bool), active: make(map[string]bool),
 		observed: make(map[string]bool), named: make(map[string]bool),
 		streams: make(map[string]string), streamFormats: make(map[string]string),

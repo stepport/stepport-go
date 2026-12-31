@@ -35,7 +35,7 @@ const (
 type fixture struct {
 	endpoint, prefix      string
 	probe, setup, cleanup *awss3.Client
-	reports               map[string]*reportObject // nil for a failed submission
+	reports               map[string]*reportObject // nil for a failed or independently removed report
 }
 
 func localAddress(t *testing.T, endpoint string) string {
@@ -211,15 +211,21 @@ func (f *fixture) counts(t *testing.T, attempts, objects int) {
 
 func (f *fixture) remove(t *testing.T, prefix, id string) {
 	t.Helper()
-	parent := context.WithoutCancel(t.Context())
+	if err := f.deleteAndVerify(context.WithoutCancel(t.Context()), prefix, id); err != nil {
+		t.Error(err)
+	}
+}
+
+func (f *fixture) deleteAndVerify(parent context.Context, prefix, id string) error {
 	ctx, cancel := context.WithTimeout(parent, deadline)
 	defer cancel()
 	out, err := f.cleanup.DeleteObject(ctx, &awss3.DeleteObjectInput{
 		Bucket: aws.String(bucket), Key: aws.String(key(prefix, id)),
 	})
 	if err != nil || out == nil || headers(out.ResultMetadata, 204) == nil || f.check(parent, bucket, prefix, id, "NoSuchKey") != nil {
-		t.Error("cannot verify scoped report cleanup")
+		return errors.New("cannot verify scoped report cleanup")
 	}
+	return nil
 }
 
 func (f *fixture) removeReports(t *testing.T) {
@@ -231,5 +237,5 @@ func (f *fixture) removeReports(t *testing.T) {
 		}
 		f.remove(t, f.prefix, id)
 	}
-	f.counts(t, 4, 0)
+	f.counts(t, 5, 0)
 }

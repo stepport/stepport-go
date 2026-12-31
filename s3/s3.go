@@ -81,6 +81,11 @@ func (e extension) Register(r *stepport.Registry) error {
 		Usage:   "Wait for publication at the exact key and compare the first complete response.",
 		Example: `the S3 object "report" should match "report.json" within "3s"`,
 	}, match(r.Fixtures(), e.maxBytes, true))
+	r.Step(stepport.Step{
+		ID: "s3.capture", Pattern: "I save the S3 object {string} field {string} as {string}",
+		Usage:   "Save one field from the verified object without another read.",
+		Example: `I save the S3 object "report" field "$.body.id" as "objectReportId"`,
+	}, capture)
 	return nil
 }
 

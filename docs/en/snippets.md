@@ -86,20 +86,23 @@ before running it.
 ## Add S3 completions
 
 With the [CLI from this checkout](steps.md#cli), use `sp-s3-present`,
-`sp-s3-absent`, `sp-s3-match` or `sp-s3-waitMatch` after a Gherkin keyword.
+`sp-s3-absent`, `sp-s3-match`, `sp-s3-waitMatch` or `sp-s3-capture` after a
+Gherkin keyword.
 Supply a name [registered in Go](s3.md#bindings). Both comparisons need
 a [local descriptor](s3.md#match). For the [wait](s3.md#wait), set the
-last field to a duration such as `3s`. Guided mode also accepts
-`sp-objects-present`, `sp-objects-absent`, `sp-objects-match` and
-`sp-objects-waitMatch`.
+last field to a duration such as `3s`. After either comparison, use
+[capture](s3.md#capture) to save a field such as `$.body.id` in a scenario
+variable. Guided mode also accepts
+`sp-objects-present`, `sp-objects-absent`, `sp-objects-match`,
+`sp-objects-waitMatch` and `sp-objects-capture`.
 
 ```sh
 stepport snippets --catalogue s3
 stepport snippets --guided --catalogue postgresql,rabbitmq,redis,s3
 ```
 
-Selecting S3 adds four steps for 103 entries, or 105 in guided mode.
-All four catalogues together give 120 entries, or 122 in guided mode.
+Selecting S3 adds five steps for 104 entries, or 106 in guided mode.
+All four catalogues together give 121 entries, or 123 in guided mode.
 
 <a id="example"></a>
 ## Start with a passing scenario

@@ -26,6 +26,8 @@ const (
 	present         = `the S3 object "report" should be present`
 	matchReport     = `the S3 object "report" should match "report.json"`
 	waitReport      = matchReport + ` within "3s"`
+	captureID       = `I save the S3 object "report" field "$.body.id" as "objectReportId"`
+	captureMetadata = `I save the S3 object "report" field "$.metadata['report-id']" as "metadataReportId"`
 	matchPopulated  = `the S3 object "report" should match "populated.json"`
 	absent          = `the S3 object "report" should be absent`
 	transportMarker = "private transport detail"
@@ -69,8 +71,8 @@ func (r *reads) RoundTrip(req *http.Request) (*http.Response, error) {
 func TestS3Reports(t *testing.T) {
 	f := newFixture(t)
 	var published, populated string
-	// P103 expects an empty collection. Only P102 creates payments.
-	for _, name := range []string{"P99", "P100", "P101", "P103", "P102"} {
+	// Only P102 creates payments. Run it after the empty reports.
+	for _, name := range []string{"P99", "P100", "P101", "P103", "P104", "P102"} {
 		c := reportCase{fixture: f, name: name, bucket: bucket, prefix: f.prefix}
 		if !t.Run(name, func(t *testing.T) {
 			c.run(t, "", "")
@@ -80,9 +82,11 @@ func TestS3Reports(t *testing.T) {
 				f.counts(t, 1, 1)
 			case "P103":
 				f.counts(t, 3, 3)
+			case "P104":
+				f.counts(t, 4, 3)
 			case "P102":
 				populated = c.id
-				f.counts(t, 4, 4)
+				f.counts(t, 5, 4)
 			default:
 				f.counts(t, 2, 2)
 			}
@@ -135,7 +139,7 @@ func TestS3Reports(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	f.counts(t, 4, 4)
+	f.counts(t, 5, 4)
 }
 
 type reportCase struct {
@@ -262,7 +266,29 @@ func (c *reportCase) afterStep(ctx context.Context, step *godog.Step) (context.C
 		if step.Text == absent {
 			code = "NoSuchKey"
 		}
-		return ctx, c.check(ctx, bucket, c.prefix, c.id, code)
+		if err := c.check(ctx, bucket, c.prefix, c.id, code); err != nil {
+			return ctx, err
+		}
+		if c.name == "P104" && step.Text == matchReport {
+			// Remove the independently verified object before either capture.
+			// A second extension GET would now see only NoSuchKey.
+			if err := c.deleteAndVerify(ctx, c.prefix, c.id); err != nil {
+				return ctx, err
+			}
+			c.reports[c.id] = nil
+		}
+	case captureID, captureMetadata:
+		variable := "objectReportId"
+		if step.Text == captureMetadata {
+			variable = "metadataReportId"
+		}
+		value, _ := state.Get(variable)
+		location, _ := state.Get("statusURL")
+		if c.id == "" || id != c.id || location != "/reports/"+c.id || value != c.id ||
+			c.reports[c.id] != nil || len(c.reads.requests) != 1 {
+			return ctx, errors.New("unexpected capture after independent removal")
+		}
+		c.observations = append(c.observations, fmt.Sprintf("%d %s", len(httpclient.History(ctx)), step.Text))
 	}
 	return ctx, nil
 }
@@ -286,6 +312,9 @@ func (c *reportCase) history(ctx context.Context) error {
 		observations = []string{"4 " + matchPopulated}
 	case "P103":
 		want, observations = []string{"POST 202", "GET 200"}, []string{"1 " + waitReport}
+	case "P104":
+		want = []string{"POST 202", "GET 200", "GET 200"}
+		observations = []string{"2 " + matchReport, "2 " + captureID, "2 " + captureMetadata}
 	}
 	reads := []string{"GET /" + c.bucket + "/" + key(c.prefix, c.id)}
 	switch c.name {

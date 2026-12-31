@@ -114,12 +114,13 @@ For the [compatibility review](docs/en/rabbitmq-compatibility.md), use a clone
 with the v0.7.0 tag and run `python3 -B scripts/compare_messaging.py`.
 
 For [S3](docs/en/s3.md#run) changes, run `python3 -B scripts/run_s3.py`
-twice. Keep the [S3 grammar](spec/s3.json) aligned with P99–P103 and use
+twice. Keep the [S3 grammar](spec/s3.json) aligned with P99–P104 and use
 a fresh prefix and disposable identities for each run. Check [object comparisons](docs/en/s3.md#match)
 against one response and validate the same local fixtures with the offline CLI.
 Exercise the [S3 wait cases](spec/s3-waits.json) with `testing/synctest`.
 Verify that only confirmed absence can trigger another read. Keep writes
-and HTTP polling outside the S3 wait.
+and HTTP polling outside the S3 wait. Test [capture](spec/s3-captures.json)
+after independent deletion and confirm that the extension makes no extra read.
 When the shared Playground pin changes, rerun all suites.
 
 ## Check a release candidate
