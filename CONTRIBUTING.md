@@ -68,9 +68,9 @@ module replacement in a temporary project with `GOWORK=off`, just as CI does.
 It tests both Go integrations and checks CLI output and request counts
 against a loopback health server. It checks offline catalogues before installing
 optional extensions, verifies the HTTP and CLI dependency graphs, then tests
-PostgreSQL, Redis and RabbitMQ registration and step matching from that module.
+PostgreSQL, Redis, RabbitMQ and S3 registration and step matching from that module.
 It also checks that the core, HTTP example and installed CLI do not link
-the AWS SDK used by the [internal S3 reader](docs/en/s3.md#bindings).
+the AWS SDK used by the [optional S3 extension](docs/en/s3.md#bindings).
 These checks need no Docker, database or broker.
 
 The fuzz runner discovers each Go target and runs it for five seconds with
@@ -112,6 +112,11 @@ includes the [warehouse trials](docs/en/rabbitmq-adoption.md#live) in a fresh
 consumer module. Use `python3 -B scripts/run_warehouse.py` for just that part.
 For the [compatibility review](docs/en/rabbitmq-compatibility.md), use a clone
 with the v0.7.0 tag and run `python3 -B scripts/compare_messaging.py`.
+
+For [S3](docs/en/s3.md#run) changes, run `python3 -B scripts/run_s3.py`
+twice. Keep the [S3 grammar](spec/s3.json) aligned with P99–P101 and use
+a fresh prefix and disposable identities for each run. When the shared
+Playground pin changes, rerun all suites.
 
 ## Check a release candidate
 

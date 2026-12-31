@@ -69,6 +69,19 @@ type catalogueDefinition struct {
 
 func optionalCatalogues() map[string]catalogueDefinition {
 	return map[string]catalogueDefinition{
+		"s3": {
+			contract: spec.S3Catalogue(),
+			check:    checkS3,
+			family: stepFamily{
+				ID: "objects", Level: "optional", Keywords: "s3 aws object storage bucket key report",
+				Scope:   "Use s3.New in a registered Go suite for one read per check. The CLI only checks offline.",
+				Related: []string{"reports", "values"},
+			},
+			purpose: map[string]string{
+				"s3.present": "Confirm a complete read at the exact bound key.",
+				"s3.absent":  "Confirm absence at the exact bound key at this instant.",
+			},
+		},
 		"rabbitmq": {
 			contract:           spec.RabbitMQCatalogue(),
 			check:              (*strictChecker).rabbitMQ,
@@ -122,6 +135,15 @@ func optionalCatalogues() map[string]catalogueDefinition {
 			},
 		},
 	}
+}
+
+// Both immediate checks take one literal name. Only the suite knows which
+// binding, scenario variables and permissions apply to the object.
+func checkS3(_ *strictChecker, _ string, values []string) strictIssue {
+	if len(values) != 1 || !storageName.MatchString(values[0]) {
+		return strictIssue{message: "expected an S3 binding name with 1 to 63 identifier characters"}
+	}
+	return strictIssue{deferred: true, message: "run the registered Go suite to verify the S3 binding and read the exact key"}
 }
 
 // Reuse the suite's pattern compiler, duplicate checks and ambiguity rules.

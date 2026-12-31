@@ -82,6 +82,22 @@ a command. Guided mode also accepts `sp-messaging-observe` and
 [Go suite](rabbitmq-adoption.md#overview) and [check the feature](check.md#messaging)
 before running it.
 
+<a id="objects"></a>
+## Add S3 completions
+
+With the [CLI from this checkout](steps.md#cli), use `sp-s3-present` or
+`sp-s3-absent` after a Gherkin keyword. Replace `report` with a name
+[registered in Go](s3.md#bindings). Guided mode also accepts
+`sp-objects-present` and `sp-objects-absent`.
+
+```sh
+stepport snippets --catalogue s3
+stepport snippets --guided --catalogue postgresql,rabbitmq,redis,s3
+```
+
+Selecting S3 adds two steps for 101 entries, or 103 in guided mode.
+All four catalogues together give 118 entries, or 120 in guided mode.
+
 <a id="example"></a>
 ## Start with a passing scenario
 

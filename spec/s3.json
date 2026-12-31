@@ -1,0 +1,48 @@
+{
+  "step": {
+    "id": "s3.present",
+    "pattern": "the S3 object {string} should be present",
+    "example": "the S3 object \"report\" should be present"
+  },
+  "additionalSteps": [
+    {
+      "id": "s3.absent",
+      "pattern": "the S3 object {string} should be absent",
+      "example": "the S3 object \"report\" should be absent"
+    }
+  ],
+  "stepCases": [
+    {
+      "text": "the S3 object \"report\" should be present",
+      "expected": "s3.present"
+    },
+    {
+      "text": "the S3 object report should be present",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"\" should be present",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" in \"bucket\" should be present",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should be absent",
+      "expected": "s3.absent"
+    },
+    {
+      "text": "the S3 object report should be absent",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"\" should be absent",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should be absent at \"key\"",
+      "expected": "undefined"
+    }
+  ]
+}

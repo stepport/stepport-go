@@ -14,6 +14,8 @@ The 99 built-in steps and 12 optional storage forms remain available.
 
 [Try RabbitMQ](docs/en/rabbitmq-adoption.md) · [Experimente o RabbitMQ](docs/pt-BR/rabbitmq-adoption.md)
 
+[Check S3 reports in this checkout](docs/en/s3.md) · [Verifique relatórios no S3 nesta revisão](docs/pt-BR/s3.md)
+
 ## Try v0.8.0 without Docker
 
 In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and

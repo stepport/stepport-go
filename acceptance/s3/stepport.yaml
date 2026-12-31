@@ -1,0 +1,7 @@
+fixtures: fixtures
+httpclient:
+  baseURL: "${env.APP_URL}"
+  timeout: 5s
+  headers:
+    Authorization: "Bearer ${env.PLAYGROUND_TOKEN}"
+    X-Correlation-ID: "${uuid()}"

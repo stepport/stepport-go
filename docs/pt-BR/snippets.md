@@ -84,6 +84,23 @@ O modo guiado também aceita `sp-messaging-observe` e `sp-messaging-send`.
 Use os nomes e caminhos das fixtures da [suíte Go](rabbitmq-adoption.md#overview)
 e [verifique a feature](check.md#messaging) antes de executá-la.
 
+<a id="objects"></a>
+## Adicione sugestões do S3
+
+Com a [CLI desta revisão](steps.md#cli), use `sp-s3-present` ou
+`sp-s3-absent` após uma palavra-chave do Gherkin. Substitua `report` por
+um nome [registrado em Go](s3.md#bindings). O modo guiado também
+aceita `sp-objects-present` e `sp-objects-absent`.
+
+```sh
+stepport snippets --catalogue s3
+stepport snippets --guided --catalogue postgresql,rabbitmq,redis,s3
+```
+
+Selecionar o S3 acrescenta dois steps e totaliza 101 entradas, ou 103 no
+modo guiado. Os quatro catálogos juntos somam 118 entradas, ou 120 no
+modo guiado.
+
 <a id="example"></a>
 ## Comece com um cenário que passa
 
