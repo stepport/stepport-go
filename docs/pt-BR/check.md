@@ -216,7 +216,7 @@ sobrescritas `STEPPORT_`. A verificação dispensa endpoint e credenciais do S3.
 )
 ```
 
-Espere `Checked 4 scenarios, 61 steps.` na saída padrão. Com ou sem
+Espere `Checked 5 scenarios, 73 steps.` na saída padrão. Com ou sem
 `--strict`, cada [step do S3](steps.md#objects)
 exige um nome de vínculo literal que siga `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
 e não aceita Data Table nem Doc String. O aviso `deferred:` indica que
@@ -224,7 +224,9 @@ a [suíte Go](s3.md#bindings) ainda precisa conferir o vínculo, os valores
 das variáveis e a leitura real. O sucesso da verificação offline não
 comprova o acesso nem o estado do objeto.
 
-Para `s3.match`, ambos os modos validam o [descritor](s3.md#match), os
+Para [`s3.waitMatch`](s3.md#wait), ambos os modos exigem uma duração literal
+no formato do Go, positiva e de até `3s`. Rejeitam placeholders como
+`${timeout}`. Para `s3.match` e `s3.waitMatch`, validam o [descritor](s3.md#match), os
 arquivos locais indicados, os tamanhos estáticos e a sintaxe de templates
 e matchers de JSON. Também conferem o formato de `sha256` ou a fixture
 indicada em `sha256From`. `--strict` confere se o cenário já definiu as

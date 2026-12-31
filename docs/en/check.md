@@ -206,14 +206,16 @@ with `STEPPORT_` overrides unset. No S3 endpoint or credentials are needed.
 )
 ```
 
-Expect `Checked 4 scenarios, 61 steps.` on stdout. With or without
+Expect `Checked 5 scenarios, 73 steps.` on stdout. With or without
 `--strict`, each [S3 step](steps.md#objects)
 requires a literal binding name matching `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
 and takes no Data Table or Doc String. A `deferred:` diagnostic leaves
 the binding, variable values and actual read to the [Go suite](s3.md#bindings).
 A successful check makes no claim about access or object state.
 
-For `s3.match`, both modes validate the [descriptor](s3.md#match), the
+For [`s3.waitMatch`](s3.md#wait), both modes require a literal, positive
+Go duration of at most `3s`. They reject placeholders such as `${timeout}`.
+For both `s3.match` and `s3.waitMatch`, they validate the [descriptor](s3.md#match), the
 local files it names, static lengths and the syntax of templates and
 JSON matchers. They also check the format of `sha256` or the fixture
 named by `sha256From`. `--strict` checks references in metadata values,

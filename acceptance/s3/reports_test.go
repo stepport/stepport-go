@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"regexp"
@@ -24,6 +25,7 @@ import (
 const (
 	present         = `the S3 object "report" should be present`
 	matchReport     = `the S3 object "report" should match "report.json"`
+	waitReport      = matchReport + ` within "3s"`
 	matchPopulated  = `the S3 object "report" should match "populated.json"`
 	absent          = `the S3 object "report" should be absent`
 	transportMarker = "private transport detail"
@@ -34,21 +36,41 @@ const (
 type reads struct {
 	http.RoundTripper
 	requests []string
+	bodies   []*timedBody
 	fail     bool
 }
 
+type timedBody struct {
+	io.ReadCloser
+	start, closed time.Time
+}
+
+func (b *timedBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.closed = time.Now()
+	return err
+}
+
 func (r *reads) RoundTrip(req *http.Request) (*http.Response, error) {
+	start := time.Now()
 	r.requests = append(r.requests, req.Method+" "+req.URL.EscapedPath())
 	if r.fail {
 		return nil, errors.New(transportMarker)
 	}
-	return r.RoundTripper.RoundTrip(req)
+	resp, err := r.RoundTripper.RoundTrip(req)
+	if err == nil {
+		body := &timedBody{ReadCloser: resp.Body, start: start}
+		r.bodies = append(r.bodies, body)
+		resp.Body = body
+	}
+	return resp, err
 }
 
 func TestS3Reports(t *testing.T) {
 	f := newFixture(t)
 	var published, populated string
-	for _, name := range []string{"P99", "P100", "P101", "P102"} {
+	// P103 expects an empty collection. Only P102 creates payments.
+	for _, name := range []string{"P99", "P100", "P101", "P103", "P102"} {
 		c := reportCase{fixture: f, name: name, bucket: bucket, prefix: f.prefix}
 		if !t.Run(name, func(t *testing.T) {
 			c.run(t, "", "")
@@ -56,9 +78,11 @@ func TestS3Reports(t *testing.T) {
 			case "P99":
 				published = c.id
 				f.counts(t, 1, 1)
+			case "P103":
+				f.counts(t, 3, 3)
 			case "P102":
 				populated = c.id
-				f.counts(t, 3, 3)
+				f.counts(t, 4, 4)
 			default:
 				f.counts(t, 2, 2)
 			}
@@ -77,13 +101,18 @@ func TestS3Reports(t *testing.T) {
 		{"wrong-bucket", absent, "NoSuchBucket", indeterminate},
 		{"invalid-binding", `the S3 object "unknown" should be absent`, "", "s3.absent: unregistered S3 binding"},
 		{"transport", absent, "", indeterminate},
+		{"wait-missing", waitReport, "NoSuchKey", "s3.waitMatch: S3 object absent after 8 attempts"},
+		{"wait-wrong", waitReport, "", "s3.waitMatch: S3 wait attempt 1: S3 body mismatch"},
+		{"wait-denied", waitReport, "AccessDenied", "s3.waitMatch: S3 wait attempt 1: indeterminate S3 read"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := reportCase{fixture: f, name: tc.name, id: published, bucket: bucket, prefix: f.prefix}
 			switch tc.name {
-			case "neighbor":
+			case "neighbor", "wait-missing":
 				c.id += "-neighbor"
-			case "denied":
+			case "wait-wrong":
+				c.id = populated
+			case "denied", "wait-denied":
 				c.prefix = "runs/other/"
 			case "wrong-bucket":
 				c.bucket = "missing-bucket"
@@ -106,7 +135,7 @@ func TestS3Reports(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	f.counts(t, 3, 3)
+	f.counts(t, 4, 4)
 }
 
 type reportCase struct {
@@ -114,6 +143,8 @@ type reportCase struct {
 	name, id, bucket, prefix string
 	reads                    reads
 	observations             []string
+	waitStart                time.Time
+	waitElapsed              time.Duration
 }
 
 func (c *reportCase) run(t *testing.T, control, want string) {
@@ -145,13 +176,26 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 		Name: "s3-reports", Options: options,
 		ScenarioInitializer: func(sc *godog.ScenarioContext) {
 			suite.Register(sc)
+			sc.StepContext().Before(func(ctx context.Context, step *godog.Step) (context.Context, error) {
+				if step.Text == waitReport {
+					c.waitStart = time.Now()
+				}
+				return ctx, nil
+			})
+			sc.StepContext().After(func(ctx context.Context, step *godog.Step, status godog.StepResultStatus, err error) (context.Context, error) {
+				if step.Text == waitReport {
+					c.waitElapsed = time.Since(c.waitStart)
+				}
+				if control != "" || status != godog.StepPassed {
+					return ctx, nil
+				}
+				return c.afterStep(ctx, step)
+			})
 			if control != "" {
 				sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 					state, _ := stepport.FromContext(ctx)
 					return ctx, state.Set("reportId", c.id)
 				})
-			} else {
-				sc.StepContext().After(c.afterStep)
 			}
 			sc.After(func(ctx context.Context, _ *godog.Scenario, err error) (context.Context, error) {
 				runs++
@@ -190,10 +234,7 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 	}
 }
 
-func (c *reportCase) afterStep(ctx context.Context, step *godog.Step, status godog.StepResultStatus, _ error) (context.Context, error) {
-	if status != godog.StepPassed {
-		return ctx, nil
-	}
+func (c *reportCase) afterStep(ctx context.Context, step *godog.Step) (context.Context, error) {
 	state, _ := stepport.FromContext(ctx)
 	raw, _ := state.Get("reportId")
 	id, _ := raw.(string)
@@ -211,7 +252,7 @@ func (c *reportCase) afterStep(ctx context.Context, step *godog.Step, status god
 		default:
 			c.reports[id] = expectedReport(id, 0)
 		}
-	case present, absent, matchReport, matchPopulated:
+	case present, absent, matchReport, matchPopulated, waitReport:
 		location, _ := state.Get("statusURL")
 		if c.id == "" || id != c.id || location != "/reports/"+c.id {
 			return ctx, errors.New("lost original report ID or Location")
@@ -243,6 +284,8 @@ func (c *reportCase) history(ctx context.Context) error {
 	case "P102":
 		want = []string{"POST 201", "POST 201", "POST 202", "GET 200"}
 		observations = []string{"4 " + matchPopulated}
+	case "P103":
+		want, observations = []string{"POST 202", "GET 200"}, []string{"1 " + waitReport}
 	}
 	reads := []string{"GET /" + c.bucket + "/" + key(c.prefix, c.id)}
 	switch c.name {
@@ -250,6 +293,27 @@ func (c *reportCase) history(ctx context.Context) error {
 		reads = append(reads, reads[0])
 	case "invalid-binding":
 		reads = nil
+	case "P103", "wait-missing", "wait-wrong", "wait-denied":
+		bodies := c.reads.bodies
+		// Allow 500 ms for hooks and scheduling outside the runtime's hard deadline.
+		if len(bodies) < 1 || len(bodies) > 8 || len(bodies) != len(c.reads.requests) ||
+			c.waitElapsed <= 0 || c.waitElapsed > 3500*time.Millisecond {
+			return errors.New("S3 wait outside its request or time budget")
+		}
+		for i, body := range bodies {
+			if body.start.Before(c.waitStart) || body.closed.Before(body.start) || body.closed.Sub(c.waitStart) >= 3*time.Second {
+				return errors.New("S3 response was not closed within the wait")
+			}
+			if i > 0 && body.start.Sub(bodies[i-1].closed) < 100*time.Millisecond {
+				return errors.New("S3 wait repeated a read too soon after closing the previous response")
+			}
+		}
+		switch c.name {
+		case "P103":
+			reads = slices.Repeat(reads, len(bodies))
+		case "wait-missing":
+			reads = slices.Repeat(reads, 8)
+		}
 	}
 	if !slices.Equal(got, want) || !slices.Equal(c.observations, observations) || !slices.Equal(c.reads.requests, reads) {
 		return errors.New("unexpected HTTP or S3 observation sequence")

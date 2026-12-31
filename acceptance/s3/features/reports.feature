@@ -73,3 +73,18 @@ Feature: Observe report publication at the exact key for the submitted job
     And the HTTP response status should be 200
     And the HTTP response body should match "two-payments.json"
     And the S3 object "report" should match "populated.json"
+
+  @P103
+  Scenario: Wait for the empty report at its exact key before polling HTTP
+    Given I name the next HTTP request "submission"
+    When I send an HTTP request to "POST /reports"
+    Then the HTTP response status should be 202
+    And I save the HTTP response field "$.id" as "reportId"
+    And I save the HTTP response header "Location" as "statusURL"
+    And the HTTP response header "Location" should equal "/reports/${reportId}"
+    And the HTTP response body should match "pending.json"
+    And the S3 object "report" should match "report.json" within "3s"
+    When I poll the HTTP Location until "$.status" changes from "PENDING" to "COMPLETED" within "3s"
+    Then the HTTP response status for "submission" should be 202
+    And the HTTP response status should be 200
+    And the HTTP response body should match "completed.json"

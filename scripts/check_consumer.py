@@ -277,6 +277,8 @@ def check_s3(cli, empty, source, defaults, guided, env):
     expected = {"s3.present", "s3.absent"}
     if (source / "internal/s3match").is_dir():
         expected.add("s3.match")
+    if (source / "internal/s3match/timeout.go").is_file():
+        expected.add("s3.waitMatch")
     require(ids == expected, "unexpected S3 forms")
     flags = ("--catalogue", "s3")
     guide = cli("steps", *flags, "--family", "objects", cwd=empty)
@@ -284,8 +286,12 @@ def check_s3(cli, empty, source, defaults, guided, env):
 
     # Preflight must reject the unregistered S3 step before any HTTP submission.
     directory = source / "acceptance/s3"
-    populated = (directory / "fixtures/populated.json").is_file()
-    counts = "4 scenarios, 61 steps" if populated else "3 scenarios, 43 steps"
+    if "s3.waitMatch" in expected:
+        counts = "5 scenarios, 73 steps"
+    elif (directory / "fixtures/populated.json").is_file():
+        counts = "4 scenarios, 61 steps"
+    else:
+        counts = "3 scenarios, 43 steps"
     env.update(APP_URL=env["EXAMPLE_URL"], PLAYGROUND_TOKEN="private-payment")
     try:
         cli("run", *flags, cwd=directory, code=2)

@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "waits": [
+    {
+      "name":"first read matches", "within":"3s",
+      "responses":[{"result":"match"}],
+      "startsMs":[0], "elapsedMs":0
+    },
+    {
+      "name":"pause starts after each confirmed absence", "within":"0.3s",
+      "responses":[{"result":"NoSuchKey","delayMs":17},{"result":"NoSuchKey","delayMs":23},{"result":"match","delayMs":9}],
+      "startsMs":[0,117,240], "elapsedMs":249
+    },
+    {
+      "name":"no read at the exact deadline", "within":"200ms",
+      "responses":[{"result":"NoSuchKey"},{"result":"NoSuchKey"},{"result":"match"}],
+      "startsMs":[0,100], "elapsedMs":200, "error":"S3 wait timed out after 2 attempts: context deadline exceeded"
+    },
+    {
+      "name":"matching response arrives at the deadline", "within":"140ms",
+      "responses":[{"result":"NoSuchKey"},{"result":"match","delayMs":40}],
+      "startsMs":[0,100], "elapsedMs":140, "error":"S3 wait timed out after 2 attempts: context deadline exceeded"
+    },
+    {
+      "name":"caller deadline shortens the pause", "within":"3s", "callerMs":135,
+      "responses":[{"result":"NoSuchKey"},{"result":"NoSuchKey"}],
+      "startsMs":[0,100], "elapsedMs":135, "error":"S3 wait timed out after 2 attempts: context deadline exceeded"
+    },
+    {
+      "name":"wait deadline interrupts the body", "within":"180ms",
+      "responses":[{"result":"NoSuchKey"},{"result":"blockedBody"}],
+      "startsMs":[0,100], "elapsedMs":180, "error":"S3 wait timed out after 2 attempts: context deadline exceeded"
+    },
+    {
+      "name":"read deadline includes the body", "within":"3s",
+      "responses":[{"result":"NoSuchKey"},{"result":"blockedBody","delayMs":80},{"result":"match"}],
+      "startsMs":[0,100], "elapsedMs":600, "error":"S3 wait attempt 2: context deadline exceeded"
+    },
+    {
+      "name":"cancel before next read", "within":"3s", "cancelAtMs":60,
+      "responses":[{"result":"NoSuchKey"},{"result":"match"}],
+      "startsMs":[0], "elapsedMs":60, "error":"context canceled"
+    },
+    {
+      "name":"cancel blocked request", "within":"3s", "cancelAtMs":130,
+      "responses":[{"result":"NoSuchKey"},{"result":"blockedGet"}],
+      "startsMs":[0,100], "elapsedMs":130, "error":"context canceled"
+    },
+    {
+      "name":"eight attempts include the initial read", "within":"3s",
+      "responses":[
+        {"result":"NoSuchKey"},{"result":"NoSuchKey"},{"result":"NoSuchKey"},{"result":"NoSuchKey"},
+        {"result":"NoSuchKey"},{"result":"NoSuchKey"},{"result":"NoSuchKey"},{"result":"NoSuchKey"},{"result":"match"}
+      ],
+      "startsMs":[0,100,200,300,400,500,600,700], "elapsedMs":700, "error":"S3 object absent after 8 attempts"
+    },
+    {
+      "name":"unverified absence", "within":"3s", "unconfirmed":true,
+      "responses":[{"result":"NoSuchKey"},{"result":"match"}],
+      "startsMs":[0], "elapsedMs":0, "error":"S3 wait attempt 1: indeterminate S3 read"
+    },
+    {
+      "name":"denial after confirmed absence", "within":"3s",
+      "responses":[{"result":"NoSuchKey"},{"result":"AccessDenied"},{"result":"match"}],
+      "startsMs":[0,100], "elapsedMs":100, "error":"S3 wait attempt 2: indeterminate S3 read"
+    },
+    {
+      "name":"missing bucket is not a missing key", "within":"3s",
+      "responses":[{"result":"NoSuchBucket"},{"result":"match"}],
+      "startsMs":[0], "elapsedMs":0, "error":"S3 wait attempt 1: indeterminate S3 read"
+    },
+    {
+      "name":"later overwrite cannot repair a mismatch", "within":"3s",
+      "responses":[{"result":"NoSuchKey"},{"result":"bodyMismatch"},{"result":"match"}],
+      "startsMs":[0,100], "elapsedMs":100, "error":"S3 wait attempt 2: S3 body mismatch"
+    },
+    {
+      "name":"interrupted body", "within":"3s",
+      "responses":[{"result":"readFailure"},{"result":"match"}],
+      "startsMs":[0], "elapsedMs":0, "error":"S3 wait attempt 1: indeterminate S3 read"
+    },
+    {
+      "name":"failure closing matching body", "within":"3s",
+      "responses":[{"result":"closeFailure"},{"result":"match"}],
+      "startsMs":[0], "elapsedMs":0, "error":"S3 wait attempt 1: indeterminate S3 read"
+    },
+    {
+      "name":"zero duration", "within":"0s",
+      "startsMs":[], "elapsedMs":0, "error":"expected a positive S3 wait duration of at most 3s"
+    },
+    {
+      "name":"above maximum duration", "within":"3.000000001s",
+      "startsMs":[], "elapsedMs":0, "error":"expected a positive S3 wait duration of at most 3s"
+    },
+    {
+      "name":"duration requires a literal", "within":"${duration}",
+      "startsMs":[], "elapsedMs":0, "error":"expected a positive S3 wait duration of at most 3s"
+    },
+    {
+      "name":"reject invalid expectation before first read", "within":"3s", "invalidFixture":true,
+      "startsMs":[], "elapsedMs":0, "error":"expected S3 contentType"
+    }
+  ]
+}

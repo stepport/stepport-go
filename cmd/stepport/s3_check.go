@@ -13,7 +13,12 @@ func (c *strictChecker) s3(id string, values []string) strictIssue {
 	if !storageName.MatchString(values[0]) {
 		return strictIssue{message: "expected an S3 binding name with 1 to 63 identifier characters"}
 	}
-	if id == "s3.match" {
+	if id == "s3.waitMatch" {
+		if _, err := s3match.ParseTimeout(values[2]); err != nil {
+			return strictIssue{message: err.Error()}
+		}
+	}
+	if id == "s3.match" || id == "s3.waitMatch" {
 		if msg := c.s3Fixture(values[1]); msg != "" {
 			return strictIssue{message: msg}
 		}

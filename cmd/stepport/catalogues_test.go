@@ -34,6 +34,7 @@ func TestCatalogueSelection(t *testing.T) {
 	strictRun(t, 0, "s3.New", "steps", "--family", "objects", "--catalogue", "s3")
 	strictRun(t, 0, "at this instant", "steps", "--catalogue", "s3", "aws", "absent")
 	strictRun(t, 0, "s3.match", "steps", "--catalogue", "s3", "aws", "metadata")
+	strictRun(t, 0, "s3.waitMatch", "steps", "--catalogue", "s3", "aws", "wait", "publication")
 	strictRun(t, 1, "no matching built-in", "steps", "--family", "messaging")
 	strictRun(t, 0, "read-only", "steps", "--family", "messaging", "--catalogue", "rabbitmq")
 	strictRun(t, 0, "rabbitmq.send", "steps", "--catalogue", "rabbitmq", "amqp", "command")
@@ -82,7 +83,7 @@ func TestCatalogueExamples(t *testing.T) {
 	for _, tc := range []struct {
 		owner, family string
 		count         int
-	}{{"redis", "cache", 8}, {"postgresql", "query", 4}, {"rabbitmq", "messaging", 5}, {"s3", "objects", 3}} {
+	}{{"redis", "cache", 8}, {"postgresql", "query", 4}, {"rabbitmq", "messaging", 5}, {"s3", "objects", 4}} {
 		steps := passingSteps(t, "../../acceptance/"+tc.owner+"/features")
 		var contract cataloguetest.Contract
 		if err := json.Unmarshal([]byte(available[tc.owner].contract), &contract); err != nil {
@@ -240,7 +241,7 @@ func TestCatalogueChecks(t *testing.T) {
 		"redis":      "Checked 6 scenarios, 173 steps.",
 		"postgresql": "Checked 4 scenarios, 98 steps.",
 		"rabbitmq":   "Checked 13 scenarios, 382 steps.",
-		"s3":         "Checked 4 scenarios, 61 steps.",
+		"s3":         "Checked 5 scenarios, 73 steps.",
 	} {
 		t.Run(owner, func(t *testing.T) {
 			t.Chdir("../../acceptance/" + owner)

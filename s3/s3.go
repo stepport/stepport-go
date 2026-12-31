@@ -42,7 +42,7 @@ type extension struct {
 	maxBytes int
 }
 
-// New freezes the bindings and registers one-shot checks at exact object keys.
+// New freezes the bindings and registers read-only checks at exact object keys.
 // Registration makes no requests. The suite retains ownership of the reader.
 func New(cfg Config, bindings ...Binding) stepport.Extension {
 	definitions := make([]s3reader.Binding, len(bindings))
@@ -75,16 +75,33 @@ func (e extension) Register(r *stepport.Registry) error {
 		ID: "s3.match", Pattern: "the S3 object {string} should match {string}",
 		Usage:   "Compare content, length and selected metadata in one read.",
 		Example: `the S3 object "report" should match "report.json"`,
-	}, match(r.Fixtures(), e.maxBytes))
+	}, match(r.Fixtures(), e.maxBytes, false))
+	r.Step(stepport.Step{
+		ID: "s3.waitMatch", Pattern: "the S3 object {string} should match {string} within {string}",
+		Usage:   "Wait for publication at the exact key and compare the first complete response.",
+		Example: `the S3 object "report" should match "report.json" within "3s"`,
+	}, match(r.Fixtures(), e.maxBytes, true))
 	return nil
+}
+
+func begin(ctx context.Context, args stepport.Arguments, count int, message string) (s3reader.Target, error) {
+	if len(args.Values) == 0 {
+		return s3reader.Target{}, errors.New(message)
+	}
+	target, err := s3reader.Begin(ctx, args.Values[0])
+	if len(args.Values) != count || args.Table != nil || args.DocString != nil {
+		return s3reader.Target{}, errors.New(message)
+	}
+	return target, err
 }
 
 func check(want s3reader.State) func(context.Context, stepport.Arguments) error {
 	return func(ctx context.Context, args stepport.Arguments) error {
-		if len(args.Values) != 1 || args.Table != nil || args.DocString != nil {
-			return errors.New("expected one S3 binding name")
+		target, err := begin(ctx, args, 1, "expected one S3 binding name")
+		if err != nil {
+			return err
 		}
-		observation, err := s3reader.Observe(ctx, args.Values[0])
+		observation, err := target.Read(ctx)
 		if err != nil {
 			return err
 		}

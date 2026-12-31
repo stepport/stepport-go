@@ -133,6 +133,7 @@ Use the CLI from this checkout to inspect the `objects` family offline.
 stepport steps --catalogue s3 --family objects
 stepport steps --catalogue s3 --id s3.present
 stepport steps --catalogue s3 --id s3.match
+stepport steps --catalogue s3 --id s3.waitMatch
 ```
 
 | Step ID | Example | Scenario |
@@ -141,10 +142,12 @@ stepport steps --catalogue s3 --id s3.match
 | `s3.absent` | `the S3 object "report" should be absent` | [P100, P101](../../acceptance/s3/features/reports.feature) |
 | `s3.match` | `the S3 object "report" should match "report.json"` | [P100](../../acceptance/s3/features/reports.feature) |
 | `s3.match` | `the S3 object "report" should match "populated.json"` | [P102](../../acceptance/s3/features/reports.feature) |
+| `s3.waitMatch` | `the S3 object "report" should match "report.json" within "3s"` | [P103](../../acceptance/s3/features/reports.feature) |
 
-[Register the binding](s3.md#bindings) in Go. Each step reads the exact
-key once. Absence applies only at the time of the read. A
-[comparison](s3.md#match) checks all fields from the same response.
+[Register the binding](s3.md#bindings) in Go. The first three forms read
+the exact key once. Absence applies only at the time of the read.
+Only [`s3.waitMatch`](s3.md#wait) retries after confirmed absence.
+Both [comparisons](s3.md#match) check all fields from the first complete response.
 Use `--catalogue s3`
 for [snippets](snippets.md#objects) and [offline checks](check.md#objects).
 
