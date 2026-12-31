@@ -11,9 +11,11 @@ import (
 
 const bucket = "playground-reports"
 
-func report() s3.Binding {
-	return s3.Binding{
-		Name: "report", Template: "reports/${reportId}.json", Variables: []string{"reportId"},
+func reportBindings() []s3.Binding {
+	return []s3.Binding{
+		{Name: "report", Template: "reports/${reportId}.json", Variables: []string{"reportId"}},
+		{Name: "expiring", Template: "reports/${expiryId}.json", Variables: []string{"expiryId"}},
+		{Name: "next", Template: "reports/${nextId}.json", Variables: []string{"nextId"}},
 	}
 }
 
@@ -26,5 +28,5 @@ func (r offlineReader) GetObject(context.Context, *awss3.GetObjectInput, ...func
 
 func TestS3Catalogue(t *testing.T) {
 	cfg := s3.Config{Reader: offlineReader{t}, Bucket: bucket, Prefix: "runs/example/", MaxBytes: 64 << 10}
-	catalogue.CheckPayment(t, s3.New(cfg, report()), "")
+	catalogue.CheckPayment(t, s3.New(cfg, reportBindings()...), "")
 }

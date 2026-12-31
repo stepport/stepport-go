@@ -1,4 +1,8 @@
 fixtures: fixtures
+assertions:
+  wait:
+    timeout: 5s
+    interval: 100ms
 httpclient:
   baseURL: "${env.APP_URL}"
   timeout: 5s

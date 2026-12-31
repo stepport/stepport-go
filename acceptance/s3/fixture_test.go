@@ -36,6 +36,8 @@ type fixture struct {
 	endpoint, prefix      string
 	probe, setup, cleanup *awss3.Client
 	reports               map[string]*reportObject // nil for a failed or independently removed report
+	expectedAttempts      int
+	attemptsByID          map[string]int
 }
 
 func localAddress(t *testing.T, endpoint string) string {
@@ -47,9 +49,15 @@ func localAddress(t *testing.T, endpoint string) string {
 	return addr.String()
 }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T, expectedAttempts int) *fixture {
 	t.Helper()
-	f := &fixture{endpoint: os.Getenv("S3_ENDPOINT"), prefix: os.Getenv("S3_PREFIX"), reports: make(map[string]*reportObject)}
+	f := &fixture{
+		endpoint:         os.Getenv("S3_ENDPOINT"),
+		prefix:           os.Getenv("S3_PREFIX"),
+		reports:          make(map[string]*reportObject),
+		expectedAttempts: expectedAttempts,
+		attemptsByID:     make(map[string]int),
+	}
 	if localAddress(t, f.endpoint) == localAddress(t, os.Getenv("APP_URL")) ||
 		!regexp.MustCompile("^runs/[0-9a-f]{32}/$").MatchString(f.prefix) {
 		t.Fatal("expected separate endpoints and a disposable S3 prefix")
@@ -155,10 +163,10 @@ func (f *fixture) check(ctx context.Context, name, prefix, id, code string) erro
 
 // Use a separate signed SDK call. Never send raw SDK errors, headers, object
 // keys or payloads to the test runner.
-func independentGet(parent context.Context, client *awss3.Client, name, path string, want *reportObject, code string) (http.Header, error) {
+func independentGet(parent context.Context, client *awss3.Client, name, path string, want *reportObject, code string, options ...func(*awss3.Options)) (http.Header, error) {
 	ctx, cancel := context.WithTimeout(parent, deadline)
 	defer cancel()
-	out, err := client.GetObject(ctx, &awss3.GetObjectInput{Bucket: aws.String(name), Key: aws.String(path)})
+	out, err := client.GetObject(ctx, &awss3.GetObjectInput{Bucket: aws.String(name), Key: aws.String(path)}, options...)
 	if err != nil {
 		if out != nil && out.Body != nil {
 			_ = out.Body.Close()
@@ -195,17 +203,49 @@ func independentGet(parent context.Context, client *awss3.Client, name, path str
 	return h, nil
 }
 
-// These counters are local fixture evidence only. Seeing a single object
-// cannot establish the number of conditional publication attempts.
+// An unchanged object cannot prove that the writer made only one PUT.
+// Only the setup identity can query the local fixture's signed sentinel.
+func (f *fixture) attempts(ctx context.Context, id string, want int) error {
+	if err := f.checkAttempts(ctx, id, want); err != nil {
+		return err
+	}
+	f.attemptsByID[id] = want
+	return nil
+}
+
+func (f *fixture) checkAttempts(ctx context.Context, id string, want int) error {
+	h, err := independentGet(ctx, f.setup, bucket, sentinel, expectedReport("guard", 0), "", func(o *awss3.Options) {
+		o.APIOptions = append(o.APIOptions, smithyhttp.SetHeaderValue("X-Fixture-Report-Id", id))
+	})
+	values := h.Values("X-Fixture-Report-Attempts")
+	if err != nil || len(values) != 1 || values[0] != strconv.Itoa(want) || len(h.Values("X-Fixture-Report-Outcome")) != 0 {
+		return errors.New("unexpected per-key S3 publication evidence")
+	}
+	return nil
+}
+
 func (f *fixture) counts(t *testing.T, attempts, objects int) {
 	t.Helper()
-	h, err := independentGet(context.WithoutCancel(t.Context()), f.setup, bucket, sentinel, expectedReport("guard", 0), "")
-	if err != nil || h.Get("X-Fixture-Objects") != strconv.Itoa(objects) {
+	ctx := context.WithoutCancel(t.Context())
+	h, err := independentGet(ctx, f.setup, bucket, sentinel, expectedReport("guard", 0), "")
+	owned := h.Values("X-Fixture-Objects")
+	if err != nil || len(owned) != 1 || owned[0] != strconv.Itoa(objects) {
 		t.Fatalf("expected an intact sentinel and %d scoped objects", objects)
 	}
 	// Cleanup also runs after early failures, before all submissions may have run.
-	if !t.Failed() && h.Get("X-Fixture-Writer-Attempts") != strconv.Itoa(attempts) {
+	if t.Failed() {
+		return
+	}
+	total := h.Values("X-Fixture-Writer-Attempts")
+	if len(total) != 1 || total[0] != strconv.Itoa(attempts) {
 		t.Fatalf("expected %d publication attempts", attempts)
+	}
+	// The fixture retains attempt history after deletion. Recheck the last
+	// expected count for every tracked key before and after cleanup.
+	for id, want := range f.attemptsByID {
+		if err := f.checkAttempts(ctx, id, want); err != nil {
+			t.Error(err)
+		}
 	}
 }
 
@@ -237,5 +277,5 @@ func (f *fixture) removeReports(t *testing.T) {
 		}
 		f.remove(t, f.prefix, id)
 	}
-	f.counts(t, 5, 0)
+	f.counts(t, f.expectedAttempts, 0)
 }

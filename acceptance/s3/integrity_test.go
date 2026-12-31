@@ -43,21 +43,27 @@ func (f *fixture) integrityControls(t *testing.T, id, stale string) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			prefix := f.prefix + "controls/" + tc.name + "/"
-			if err := f.check(t.Context(), bucket, prefix, id, "NoSuchKey"); err != nil {
-				t.Fatal(err)
-			}
-			// An interrupted PUT can leave an object even without a reply.
-			t.Cleanup(func() { f.remove(t, prefix, id) })
 			sample := expectedReport(id, 2)
 			tc.change(sample)
-			path := key(prefix, id)
-			f.seed(t, path, sample)
-			if _, err := independentGet(t.Context(), f.probe, bucket, path, sample, ""); err != nil {
-				t.Fatal("fixture did not preserve the control")
-			}
+			prefix := f.controlCopy(t, tc.name, id, sample)
 			c := reportCase{fixture: f, name: tc.name, id: id, bucket: bucket, prefix: prefix}
 			c.run(t, matchPopulated, tc.failure)
 		})
 	}
+}
+
+func (f *fixture) controlCopy(t *testing.T, name, id string, sample *reportObject) string {
+	t.Helper()
+	prefix := f.prefix + "controls/" + name + "/"
+	if err := f.check(t.Context(), bucket, prefix, id, "NoSuchKey"); err != nil {
+		t.Fatal(err)
+	}
+	// An interrupted PUT can leave an object even without a reply.
+	t.Cleanup(func() { f.remove(t, prefix, id) })
+	path := key(prefix, id)
+	f.seed(t, path, sample)
+	if _, err := independentGet(t.Context(), f.probe, bucket, path, sample, ""); err != nil {
+		t.Fatal("fixture did not preserve the control")
+	}
+	return prefix
 }

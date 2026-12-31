@@ -140,14 +140,17 @@ stepport steps --catalogue s3 --id s3.capture
 | Step ID | Example | Scenario |
 |---|---|---|
 | `s3.present` | `the S3 object "report" should be present` | [P99](../../acceptance/s3/features/reports.feature) |
-| `s3.absent` | `the S3 object "report" should be absent` | [P100, P101](../../acceptance/s3/features/reports.feature) |
+| `s3.absent` | `the S3 object "report" should be absent` | [P100, P101, P105](../../acceptance/s3/features/reports.feature) |
+| `s3.absent` | `the S3 object "expiring" should be absent` | [P105](../../acceptance/s3/features/reports.feature) |
 | `s3.match` | `the S3 object "report" should match "report.json"` | [P100, P104](../../acceptance/s3/features/reports.feature) |
 | `s3.match` | `the S3 object "report" should match "populated.json"` | [P102](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "next" should match "three.json"` | [P105](../../acceptance/s3/features/reports.feature) |
 | `s3.waitMatch` | `the S3 object "report" should match "report.json" within "3s"` | [P103](../../acceptance/s3/features/reports.feature) |
-| `s3.capture` | `I save the S3 object "report" field "$.body.id" as "objectReportId"` | [P104](../../acceptance/s3/features/reports.feature) |
+| `s3.waitMatch` | `the S3 object "report" should match "populated.json" within "3s"` | [P105](../../acceptance/s3/features/reports.feature) |
+| `s3.capture` | `I save the S3 object "report" field "$.body.id" as "objectReportId"` | [P104, P105](../../acceptance/s3/features/reports.feature) |
 
-[Register the binding](s3.md#bindings) in Go. The first three forms read
-the exact key once. Absence applies only at the time of the read.
+[Register each binding](s3.md#bindings) in Go. `s3.present`, `s3.absent`
+and `s3.match` read the exact key once. Absence applies only at the time of the read.
 Only [`s3.waitMatch`](s3.md#wait) retries after confirmed absence.
 Both [comparisons](s3.md#match) check all fields from the first complete response.
 After either comparison, [capture](s3.md#capture) saves one field

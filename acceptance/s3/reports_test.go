@@ -40,16 +40,21 @@ type reads struct {
 	requests []string
 	bodies   []*timedBody
 	fail     bool
+	onClose  context.CancelFunc
 }
 
 type timedBody struct {
 	io.ReadCloser
 	start, closed time.Time
+	onClose       context.CancelFunc
 }
 
 func (b *timedBody) Close() error {
 	err := b.ReadCloser.Close()
 	b.closed = time.Now()
+	if b.onClose != nil {
+		b.onClose()
+	}
 	return err
 }
 
@@ -61,7 +66,7 @@ func (r *reads) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	resp, err := r.RoundTripper.RoundTrip(req)
 	if err == nil {
-		body := &timedBody{ReadCloser: resp.Body, start: start}
+		body := &timedBody{ReadCloser: resp.Body, start: start, onClose: r.onClose}
 		r.bodies = append(r.bodies, body)
 		resp.Body = body
 	}
@@ -69,7 +74,7 @@ func (r *reads) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func TestS3Reports(t *testing.T) {
-	f := newFixture(t)
+	f := newFixture(t, 5)
 	var published, populated string
 	// Only P102 creates payments. Run it after the empty reports.
 	for _, name := range []string{"P99", "P100", "P101", "P103", "P104", "P102"} {
@@ -130,6 +135,12 @@ func TestS3Reports(t *testing.T) {
 		})
 	}
 	f.integrityControls(t, populated, published)
+	f.verifyReports(t)
+	f.counts(t, 5, 4)
+}
+
+func (f *fixture) verifyReports(t *testing.T) {
+	t.Helper()
 	for id, expected := range f.reports {
 		code := ""
 		if expected == nil {
@@ -139,7 +150,6 @@ func TestS3Reports(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	f.counts(t, 5, 4)
 }
 
 type reportCase struct {
@@ -149,18 +159,29 @@ type reportCase struct {
 	observations             []string
 	waitStart                time.Time
 	waitElapsed              time.Duration
+	waitFirst, waitReads     int
+	expiryID, nextID         string
+	expiryStart              time.Time
 }
 
 func (c *reportCase) run(t *testing.T, control, want string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	timeout := 10 * time.Second
+	if c.name == "P105" {
+		timeout = 20 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), timeout)
 	defer cancel()
+	if c.name == "cancelled" {
+		// Cancel on the first actual response close, before any retry.
+		c.reads.onClose = cancel
+	}
 	suite := stepport.New(stepport.WithConfig("stepport.yaml"))
 	cfg := s3.Config{
 		Reader: c.client(t, "reader", &c.reads), Bucket: c.bucket, Prefix: c.prefix,
 		MaxBytes: 64 << 10, ConfirmMissing: true,
 	}
-	suite.Use(httpclient.New(), s3.New(cfg, report()))
+	suite.Use(httpclient.New(), s3.New(cfg, reportBindings()...))
 	if suite.Validate() != nil {
 		t.Fatal("invalid S3 report suite")
 	}
@@ -181,14 +202,19 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 		ScenarioInitializer: func(sc *godog.ScenarioContext) {
 			suite.Register(sc)
 			sc.StepContext().Before(func(ctx context.Context, step *godog.Step) (context.Context, error) {
-				if step.Text == waitReport {
+				if step.Text == waitReport || step.Text == waitHeld {
+					c.waitFirst = len(c.reads.requests)
 					c.waitStart = time.Now()
 				}
 				return ctx, nil
 			})
 			sc.StepContext().After(func(ctx context.Context, step *godog.Step, status godog.StepResultStatus, err error) (context.Context, error) {
-				if step.Text == waitReport {
+				if step.Text == waitReport || step.Text == waitHeld {
 					c.waitElapsed = time.Since(c.waitStart)
+					c.waitReads = len(c.reads.requests) - c.waitFirst
+					if err := c.checkWait(); err != nil {
+						t.Error(err)
+					}
 				}
 				if control != "" || status != godog.StepPassed {
 					return ctx, nil
@@ -238,19 +264,32 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 	}
 }
 
+func (c *reportCase) saveID(state *stepport.Scenario, variable string, dest *string) error {
+	value, _ := state.Get(variable)
+	id, _ := value.(string)
+	if _, seen := c.reports[id]; seen || !regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$").MatchString(id) {
+		return errors.New("expected a fresh report ID")
+	}
+	*dest = id
+	c.reports[id] = nil
+	return nil
+}
+
 func (c *reportCase) afterStep(ctx context.Context, step *godog.Step) (context.Context, error) {
+	if c.name == "P105" {
+		return ctx, c.afterDelayed(ctx, step.Text)
+	}
 	state, _ := stepport.FromContext(ctx)
 	raw, _ := state.Get("reportId")
 	id, _ := raw.(string)
 	switch step.Text {
 	case `I save the HTTP response field "$.id" as "reportId"`:
-		if _, seen := c.reports[id]; seen || !regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$").MatchString(id) {
-			return ctx, errors.New("expected a fresh report ID")
+		if err := c.saveID(state, "reportId", &c.id); err != nil {
+			return ctx, err
 		}
-		c.id = id
 		switch c.name {
 		case "P101":
-			c.reports[id] = nil
+			// Failed before publication.
 		case "P102":
 			c.reports[id] = expectedReport(id, 2)
 		default:
@@ -315,6 +354,11 @@ func (c *reportCase) history(ctx context.Context) error {
 	case "P104":
 		want = []string{"POST 202", "GET 200", "GET 200"}
 		observations = []string{"2 " + matchReport, "2 " + captureID, "2 " + captureMetadata}
+	case "P105":
+		want = []string{"POST 201", "POST 201", "POST 202", "POST 201", "POST 202", "GET 200",
+			"PUT 204", "GET 200", "GET 200", "PUT 409", "GET 200", "GET 200", "POST 202", "GET 200", "GET 200", "PUT 409"}
+		observations = []string{"3 " + absent, "5 " + absentExpiry, "6 " + absent, "7 " + waitHeld,
+			"7 " + captureID, "12 " + absentExpiry, "14 " + matchNext, "16 " + absentExpiry}
 	}
 	reads := []string{"GET /" + c.bucket + "/" + key(c.prefix, c.id)}
 	switch c.name {
@@ -322,30 +366,35 @@ func (c *reportCase) history(ctx context.Context) error {
 		reads = append(reads, reads[0])
 	case "invalid-binding":
 		reads = nil
-	case "P103", "wait-missing", "wait-wrong", "wait-denied":
-		bodies := c.reads.bodies
-		// Allow 500 ms for hooks and scheduling outside the runtime's hard deadline.
-		if len(bodies) < 1 || len(bodies) > 8 || len(bodies) != len(c.reads.requests) ||
-			c.waitElapsed <= 0 || c.waitElapsed > 3500*time.Millisecond {
-			return errors.New("S3 wait outside its request or time budget")
-		}
-		for i, body := range bodies {
-			if body.start.Before(c.waitStart) || body.closed.Before(body.start) || body.closed.Sub(c.waitStart) >= 3*time.Second {
-				return errors.New("S3 response was not closed within the wait")
-			}
-			if i > 0 && body.start.Sub(bodies[i-1].closed) < 100*time.Millisecond {
-				return errors.New("S3 wait repeated a read too soon after closing the previous response")
-			}
-		}
-		switch c.name {
-		case "P103":
-			reads = slices.Repeat(reads, len(bodies))
-		case "wait-missing":
-			reads = slices.Repeat(reads, 8)
-		}
+	case "P103":
+		reads = slices.Repeat(reads, c.waitReads)
+	case "wait-missing", "missing":
+		reads = slices.Repeat(reads, 8)
+	case "P105":
+		expiry := "GET /" + c.bucket + "/" + key(c.prefix, c.expiryID)
+		next := "GET /" + c.bucket + "/" + key(c.prefix, c.nextID)
+		reads = slices.Concat([]string{reads[0], expiry, reads[0]}, slices.Repeat(reads, c.waitReads), []string{expiry, next, expiry})
 	}
 	if !slices.Equal(got, want) || !slices.Equal(c.observations, observations) || !slices.Equal(c.reads.requests, reads) {
 		return errors.New("unexpected HTTP or S3 observation sequence")
+	}
+	return nil
+}
+
+func (c *reportCase) checkWait() error {
+	// Allow 500 ms for hooks and scheduling outside the runtime's hard deadline.
+	if c.waitReads < 1 || c.waitReads > 8 || len(c.reads.bodies) != len(c.reads.requests) ||
+		c.waitElapsed <= 0 || c.waitElapsed > 3500*time.Millisecond {
+		return errors.New("S3 wait outside its request or time budget")
+	}
+	bodies := c.reads.bodies[c.waitFirst:]
+	for i, body := range bodies {
+		if body.start.Before(c.waitStart) || body.closed.Before(body.start) || body.closed.Sub(c.waitStart) >= 3*time.Second {
+			return errors.New("S3 response was not closed within the wait")
+		}
+		if i > 0 && body.start.Sub(bodies[i-1].closed) < 100*time.Millisecond {
+			return errors.New("S3 wait repeated a read too soon after closing the previous response")
+		}
 	}
 	return nil
 }
