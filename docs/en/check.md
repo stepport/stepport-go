@@ -215,7 +215,8 @@ A successful check makes no claim about access or object state.
 
 For `s3.match`, both modes validate the [descriptor](s3.md#match), the
 local files it names, static lengths and the syntax of templates and
-JSON matchers. `--strict` also checks references in metadata values,
+JSON matchers. They also check the format of `sha256` or the fixture
+named by `sha256From`. `--strict` checks references in metadata values,
 `lengthFrom` and the structured body against earlier scenario definitions.
 Binary fixtures remain literal in both modes. Only the suite can check
 the rendered values, the configured byte limit and the S3 response.

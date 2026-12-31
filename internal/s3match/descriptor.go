@@ -3,6 +3,8 @@
 package s3match
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -35,6 +37,9 @@ type Descriptor struct {
 	LengthFrom  *string
 	JSON        string
 	Bytes       []byte
+	SHA256      *[sha256.Size]byte
+
+	hashLengthSource bool
 }
 
 func structured(name string) bool {
@@ -59,7 +64,7 @@ func Load(root, name string) (Descriptor, error) {
 	_, structuredBody := obj["json"]
 	_, binary := obj["bytes"]
 	meta, _ := obj["metadata"].(map[string]any)
-	if err != nil || len(obj) != 4 || meta == nil || length == from || structuredBody == binary {
+	if err != nil || meta == nil || length == from || structuredBody == binary {
 		return Descriptor{}, errors.New("expected S3 contentType, metadata, length or lengthFrom, and json or bytes")
 	}
 	var d Descriptor
@@ -112,10 +117,51 @@ func Load(root, name string) (Descriptor, error) {
 			return Descriptor{}, err
 		}
 	}
+	if err := d.integrity(obj); err != nil {
+		return Descriptor{}, err
+	}
 	if _, err := d.Resolve(nil, maxBody); err != nil {
 		return Descriptor{}, err
 	}
 	return d, nil
+}
+
+// The four required fields have already been validated. An optional fifth
+// field can supply a digest or reuse one unambiguous local source.
+func (d *Descriptor) integrity(obj map[string]any) error {
+	if len(obj) == 4 {
+		return nil
+	}
+	if len(obj) != 5 {
+		return errors.New("expected at most one S3 sha256 or sha256From field")
+	}
+	if value, ok := obj["sha256"]; ok {
+		s, _ := value.(string)
+		var digest [sha256.Size]byte
+		invalid := errors.New("expected an S3 SHA-256 digest of 64 lowercase hexadecimal digits")
+		if len(s) != 2*sha256.Size || strings.ToLower(s) != s {
+			return invalid
+		}
+		if _, err := hex.Decode(digest[:], []byte(s)); err != nil {
+			return invalid
+		}
+		d.SHA256 = &digest
+		return nil
+	}
+	if _, ok := obj["sha256From"]; !ok {
+		return errors.New("unexpected S3 descriptor field")
+	}
+	file, _ := obj["sha256From"].(string)
+	fromText, fromBytes := file == obj["lengthFrom"], file == obj["bytes"]
+	if file == "" || fromText == fromBytes {
+		return errors.New("expected S3 sha256From to name exactly one lengthFrom or bytes fixture")
+	}
+	if fromBytes {
+		d.SHA256 = new(sha256.Sum256(d.Bytes))
+	} else {
+		d.hashLengthSource = true
+	}
+	return nil
 }
 
 func read(root, name string) ([]byte, error) {
@@ -158,6 +204,9 @@ func (d Descriptor) Resolve(get func(string) (any, bool), limit int) (Descriptor
 		}
 		d.Length = len(body)
 		pending = dynamic && get == nil
+		if d.hashLengthSource && !pending {
+			d.SHA256 = new(sha256.Sum256([]byte(body)))
+		}
 	}
 	if d.Length > limit || d.JSON == "" && !pending && len(d.Bytes) != d.Length {
 		return Descriptor{}, errors.New("inconsistent S3 fixture length or byte limit")

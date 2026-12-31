@@ -5,5 +5,6 @@
     "report-version": "1"
   },
   "lengthFrom": "report.txt",
+  "sha256From": "report.txt",
   "json": "completed.json"
 }

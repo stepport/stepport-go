@@ -3,6 +3,7 @@ package s3
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 
 	"github.com/stepport/stepport-go"
@@ -71,6 +72,9 @@ func match(root string, limit int) func(context.Context, stepport.Arguments) err
 			if !ok {
 				return errors.New("S3 body mismatch")
 			}
+		}
+		if d.SHA256 != nil && sha256.Sum256(got.Body) != *d.SHA256 {
+			return errors.New("S3 SHA-256 mismatch")
 		}
 		return ctx.Err()
 	}
