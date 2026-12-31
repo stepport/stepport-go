@@ -31,7 +31,7 @@ def environments():
     token, prefix = secrets.token_hex(32), f"runs/{secrets.token_hex(16)}/"
     stack = dict(base, COMPOSE_DISABLE_ENV_FILE="1", PLAYGROUND_PORT="0", CUSTOMER_PORT="0", BANK_PORT="0",
                  PLAYGROUND_TOKEN=token, PLAYGROUND_S3_PREFIX=prefix, PLAYGROUND_S3_WRITER_SECRET=secrets.token_hex(32))
-    tests = dict(base, PLAYGROUND_TOKEN=token, S3_PREFIX=prefix)
+    tests = dict(base, GOWORK="off", PLAYGROUND_TOKEN=token, S3_PREFIX=prefix)
     for role in ("READER", "SETUP", "CLEANUP"):
         key = f"S3_{role}_SECRET"
         tests[key] = stack["PLAYGROUND_" + key] = secrets.token_hex(32)

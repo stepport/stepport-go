@@ -30,9 +30,11 @@ class S3Test(unittest.TestCase):
                     run_s3.environments()
         keys = ("AWS_ACCESS_KEY_ID", "AWS_PROFILE", "PLAYGROUND_TOKEN", "STEPPORT_HTTP_BASEURL",
                 "BANK_PORT", "CUSTOMER_PORT", "APP_URL", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME")
-        with patch.dict(os.environ, dict.fromkeys(keys, "private"), clear=True):
+        ambient = dict.fromkeys(keys, "private") | {"GOWORK": "/external/go.work"}
+        with patch.dict(os.environ, ambient, clear=True):
             stack, tests = run_s3.environments()
             self.assertNotEqual(stack["PLAYGROUND_S3_PREFIX"], run_s3.environments()[0]["PLAYGROUND_S3_PREFIX"])
+        self.assertEqual(tests["GOWORK"], "off")
         self.assertNotIn("private", (*stack.values(), *tests.values()))
         self.assertEqual(stack["COMPOSE_DISABLE_ENV_FILE"], "1")
         self.assertTrue(all(stack[k + "_PORT"] == "0" for k in ("CUSTOMER", "BANK", "PLAYGROUND")))
