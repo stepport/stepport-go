@@ -37,9 +37,12 @@ type Binding struct {
 	Variables      []string
 }
 
-type extension struct{ reader stepport.Extension }
+type extension struct {
+	reader   stepport.Extension
+	maxBytes int
+}
 
-// New freezes the bindings and registers one-shot presence and absence checks.
+// New freezes the bindings and registers one-shot checks at exact object keys.
 // Registration makes no requests. The suite retains ownership of the reader.
 func New(cfg Config, bindings ...Binding) stepport.Extension {
 	definitions := make([]s3reader.Binding, len(bindings))
@@ -49,7 +52,7 @@ func New(cfg Config, bindings ...Binding) stepport.Extension {
 	return extension{s3reader.New(s3reader.Config{
 		Reader: cfg.Reader, Bucket: cfg.Bucket, Prefix: cfg.Prefix,
 		MaxBytes: cfg.MaxBytes, ConfirmMissing: cfg.ConfirmMissing,
-	}, definitions...)}
+	}, definitions...), cfg.MaxBytes}
 }
 
 func (e extension) Name() string { return e.reader.Name() }
@@ -68,6 +71,11 @@ func (e extension) Register(r *stepport.Registry) error {
 		Usage:   "Confirm absence at the exact bound key at this instant.",
 		Example: `the S3 object "report" should be absent`,
 	}, check(s3reader.Missing))
+	r.Step(stepport.Step{
+		ID: "s3.match", Pattern: "the S3 object {string} should match {string}",
+		Usage:   "Compare content, length and selected metadata in one read.",
+		Example: `the S3 object "report" should match "report.json"`,
+	}, match(r.Fixtures(), e.maxBytes))
 	return nil
 }
 

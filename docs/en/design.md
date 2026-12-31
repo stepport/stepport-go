@@ -72,7 +72,7 @@ Count the original once. Keep one shared `stepCases` array for the extension.
 The [three-form sample](../../internal/cataloguetest/testdata/multiple.json)
 and its [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercise a synthetic owner, `sample`, in Go and Python. They stay outside
-the 99 built-ins and the 19 optional forms in this checkout.
+the 99 built-ins and the 20 optional forms in this checkout.
 
 For a new extension, add its name to the sorted
 [list of optional catalogues](../../spec/optional-catalogues.json) with
@@ -85,7 +85,7 @@ family, descriptions and its own checks. The CLI only accepts optional
 forms with pattern slots and no Data Table or Doc String. Add checker and
 editor support before publishing other argument shapes. Execution requires
 the registered Go suite. `spec.RabbitMQCatalogue` provides the five forms
-for messaging and `spec.S3Catalogue` the two object checks.
+for messaging and `spec.S3Catalogue` the three object checks.
 `spec.StorageCatalogue` remains specific to Redis and PostgreSQL.
 
 1. Give each form a unique, owner-qualified `id`, a unique `pattern` and
@@ -116,7 +116,7 @@ P31 also require the original storage check after creation and replay.
 [P86](../../acceptance/rabbitmq/features/payment.feature) uses
 `@needs-rabbitmq` and the [observation steps](rabbitmq.md).
 [P99–P101](../../acceptance/s3/features/reports.feature) use `@needs-s3`
-and the [presence and absence steps](s3.md#run).
+and the [presence, absence and comparison steps](s3.md#run).
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py

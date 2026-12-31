@@ -61,10 +61,10 @@ enviam comandos de estorno e distinguem repetição, reentrega e rejeição.
 Consulte a [compatibilidade da mensageria com a v0.7.0](rabbitmq-compatibility.md)
 antes de adotar a extensão.
 
-Com os [steps opcionais do AWS S3](s3.md), verifique se o relatório
-chegou à chave exata derivada do ID salvo na solicitação. Uma leitura
-negada faz as duas verificações falharem. A ausência confirmada vale
-apenas para o instante da leitura.
+Use os [steps opcionais do AWS S3](s3.md) para conferir a chave exata
+derivada do ID original do relatório. [Compare o corpo e os metadados](s3.md#match)
+em uma única leitura. Uma leitura negada faz as três verificações falharem.
+A ausência confirmada vale apenas para o instante da leitura.
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade

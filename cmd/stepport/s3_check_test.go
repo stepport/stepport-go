@@ -1,0 +1,78 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestS3MatchChecks(t *testing.T) {
+	strictProject(t)
+	const step = `the S3 object "report" should match "report.json"`
+	const descriptor = `{"contentType":"application/json","metadata":{"id":"${id}"},"lengthFrom":"length.txt","json":"body.json"}`
+	const body = `{"id":"${id}","count":"#{number}"}`
+	feature := func(text string) {
+		t.Helper()
+		writeFile(t, "report.feature", "Feature: PRIVATE\n  Scenario: PRIVATE\n    Given I generate a UUID as \"id\"\n    Then "+text+"\n")
+	}
+	check := func(code int, want string) {
+		t.Helper()
+		strictRun(t, code, want, "check", "--catalogue", "s3", "report.feature")
+		strictRun(t, code, want, "check", "--strict", "--catalogue=s3", "report.feature")
+	}
+	writeFile(t, "fixtures/report.json", descriptor)
+	writeFile(t, "fixtures/body.json", body)
+	writeFile(t, "fixtures/length.txt", `{"id":"${id}","count":0}`)
+	feature(step)
+	check(0, "s3.match: deferred:")
+	strictRun(t, 1, "undefined step", "run", "report.feature")
+	for _, tc := range []struct{ from, to, want string }{
+		{`"report"`, `"PRIVATE.id"`, "expected an S3 binding"},
+		{"report.json", "../PRIVATE.json", "s3.match:"},
+		{"report.json", "${PRIVATE}.json", "literal S3"},
+		{step, step + "\n      | PRIVATE |", "does not accept a Data Table"},
+		{step, step + "\n      \"\"\"\n      PRIVATE\n      \"\"\"", "does not accept a Data Table"},
+	} {
+		feature(strings.Replace(step, tc.from, tc.to, 1))
+		check(1, tc.want)
+	}
+	feature(step)
+	for _, tc := range []struct{ from, to, want string }{
+		{`"lengthFrom":"length.txt"`, `"length":-1`, "S3 byte length"},
+		{`"lengthFrom":"length.txt"`, `"length":"66"`, "S3 byte length"},
+		{`"id":"${id}"`, `"ID":"","id":"PRIVATE"`, "S3 metadata"},
+		{"length.txt", "../PRIVATE.txt", "S3 UTF-8 length fixture"},
+		{"body.json", "../PRIVATE.json", "S3 JSON or YAML body"},
+	} {
+		writeFile(t, "fixtures/report.json", strings.Replace(descriptor, tc.from, tc.to, 1))
+		check(1, tc.want)
+	}
+	writeFile(t, "fixtures/report.json", descriptor)
+	for _, invalid := range []string{`{"x":"${PRIVATE[1}"}`, `{"x":1e4097}`} {
+		writeFile(t, "fixtures/body.json", invalid)
+		check(1, "placeholder or numeric range")
+	}
+	writeFile(t, "fixtures/body.json", `{"x":"#{regex:[PRIVATE}"}`)
+	check(1, "body fixture matcher")
+	writeFile(t, "stepport.yaml", strictConfig+"assertions:\n  fixtures:\n    body.json: {literal: true}\n")
+	check(0, "s3.match: deferred:")
+	// The binary expectation is never decoded, interpolated or parsed as a matcher.
+	writeFile(t, "fixtures/report.bin", "\xff\x00${PRIVATE}")
+	writeFile(t, "fixtures/report.json", `{"contentType":"application/octet-stream","metadata":{},"length":12,"bytes":"report.bin"}`)
+	check(0, "s3.match: deferred:")
+}
+
+func TestS3StrictReferences(t *testing.T) {
+	strictProject(t)
+	writeFile(t, "report.feature", `Feature: PRIVATE
+  Scenario: PRIVATE
+    Then the S3 object "report" should match "report.json"
+`)
+	for _, source := range []string{"metadata", "body", "length"} {
+		values := map[string]string{source: "${PRIVATE}"}
+		writeFile(t, "fixtures/report.json", `{"contentType":"application/json","lengthFrom":"body.txt","json":"body.json","metadata":{"id":"`+values["metadata"]+`"}}`)
+		writeFile(t, "fixtures/body.txt", values["length"])
+		writeFile(t, "fixtures/body.json", `{"id":"`+values["body"]+`"}`)
+		strictRun(t, 0, "s3.match: deferred:", "check", "--catalogue", "s3", "report.feature")
+		strictRun(t, 1, "define its scenario value", "check", "--strict", "--catalogue", "s3", "report.feature")
+	}
+}

@@ -78,7 +78,7 @@ Conte o original uma única vez. Use um único array `stepCases` para a extensã
 O [exemplo com três formas](../../internal/cataloguetest/testdata/multiple.json)
 e sua [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercitam uma extensão fictícia, `sample`, em Go e Python. Ficam fora
-das 99 formas integradas e das 19 formas opcionais desta revisão.
+das 99 formas integradas e das 20 formas opcionais desta revisão.
 
 Para uma nova extensão, inclua o nome na
 [lista ordenada de catálogos opcionais](../../spec/optional-catalogues.json)
@@ -91,7 +91,7 @@ família de tarefas, descrições e suas próprias verificações. A CLI só ace
 formas opcionais com parâmetros no padrão e sem Data Table ou Doc String.
 Adicione suporte no verificador e no editor antes de publicar outros formatos
 de argumento. A execução exige o registro na suíte Go. `spec.RabbitMQCatalogue`
-fornece as cinco formas de mensageria e `spec.S3Catalogue`, as duas
+fornece as cinco formas de mensageria e `spec.S3Catalogue`, as três
 verificações de objetos. `spec.StorageCatalogue` continua específico para
 Redis e PostgreSQL.
 
@@ -126,7 +126,7 @@ persistência original após a criação e a repetição.
 O [cenário P86](../../acceptance/rabbitmq/features/payment.feature) usa
 `@needs-rabbitmq` e as [formas de observação](rabbitmq.md).
 [P99–P101](../../acceptance/s3/features/reports.feature) usam `@needs-s3`
-e os [steps de presença e ausência](s3.md#run).
+e os [steps de presença, ausência e comparação](s3.md#run).
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py

@@ -9,6 +9,11 @@
       "id": "s3.absent",
       "pattern": "the S3 object {string} should be absent",
       "example": "the S3 object \"report\" should be absent"
+    },
+    {
+      "id": "s3.match",
+      "pattern": "the S3 object {string} should match {string}",
+      "example": "the S3 object \"report\" should match \"report.json\""
     }
   ],
   "stepCases": [
@@ -42,6 +47,30 @@
     },
     {
       "text": "the S3 object \"report\" should be absent at \"key\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\"",
+      "expected": "s3.match"
+    },
+    {
+      "text": "the S3 object report should match \"report.json\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match report.json",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"\" should match \"report.json\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\" within \"3s\"",
       "expected": "undefined"
     }
   ]

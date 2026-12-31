@@ -37,7 +37,7 @@ class OptionalGrammarTest(unittest.TestCase):
         self.assertEqual([f["id"] for f in self.forms["rabbitmq"]], [
             "rabbitmq.observe", "rabbitmq.match", "rabbitmq.count", "rabbitmq.capture", "rabbitmq.send",
         ])
-        self.assertEqual([f["id"] for f in self.forms["s3"]], ["s3.present", "s3.absent"])
+        self.assertEqual([f["id"] for f in self.forms["s3"]], ["s3.present", "s3.absent", "s3.match"])
         forms = [form for group in self.forms.values() for form in group]
         patterns = {f["id"]: expression(f["pattern"]) for f in forms}
         for form in forms:

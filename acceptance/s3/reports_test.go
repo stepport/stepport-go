@@ -23,6 +23,7 @@ import (
 
 const (
 	present         = `the S3 object "report" should be present`
+	matchReport     = `the S3 object "report" should match "report.json"`
 	absent          = `the S3 object "report" should be absent`
 	transportMarker = "private transport detail"
 )
@@ -182,7 +183,7 @@ func (c *reportCase) afterStep(ctx context.Context, step *godog.Step, status god
 			return ctx, errors.New("expected a fresh report ID")
 		}
 		c.id, c.ids[id] = id, c.name != "P101"
-	case present, absent:
+	case present, absent, matchReport:
 		location, _ := state.Get("statusURL")
 		if c.id == "" || id != c.id || location != "/reports/"+c.id {
 			return ctx, errors.New("lost original report ID or Location")
@@ -208,7 +209,7 @@ func (c *reportCase) history(ctx context.Context) error {
 		want, observations = []string{"POST 202", "GET 200"}, []string{"2 " + present}
 	case "P100":
 		want = []string{"POST 202", "GET 200", "PUT 204", "GET 200"}
-		observations = []string{"2 " + absent, "4 " + present}
+		observations = []string{"2 " + absent, "4 " + matchReport}
 	case "P101":
 		want, observations = []string{"POST 202", "GET 200"}, []string{"2 " + absent}
 	}
