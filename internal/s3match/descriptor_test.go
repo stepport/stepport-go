@@ -1,6 +1,7 @@
 package s3match
 
 import (
+	"crypto/sha256"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,56 @@ func put(t *testing.T, root, name, content string) {
 	if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestDigestSources(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "trusted.txt", "${id}\r\n")
+	put(t, root, "expect.yaml", `contentType: application/json
+metadata: {}
+lengthFrom: trusted.txt
+sha256From: trusted.txt
+json: body.json`)
+	d, err := Load(root, "expect.yaml")
+	if err != nil || d.SHA256 != nil {
+		t.Fatal("unexpected digest before substitution", err)
+	}
+	put(t, root, "trusted.txt", "changed")
+	for _, value := range []string{"é", "${nested}", strings.Repeat("x", maxBody-2)} {
+		get := func(string) (any, bool) { return value, true }
+		got, err := d.Resolve(get, maxBody)
+		if err != nil || got.Length != len(value)+2 || got.SHA256 == nil || *got.SHA256 != sha256.Sum256([]byte(value+"\r\n")) {
+			t.Fatal("expected length and digest from one rendered local template", err)
+		}
+		if bad, err := d.Resolve(get, got.Length-1); err == nil || bad.SHA256 != nil {
+			t.Fatal("over-budget template returned a digest")
+		}
+	}
+}
+
+func TestInvalidDigest(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "sample.txt", "x")
+	const prefix = `{"contentType":"text/plain","metadata":{},"length":1,"bytes":"sample.txt",`
+	const hash = "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+	reject := func(contents string) {
+		t.Helper()
+		put(t, root, "descriptor.json", contents)
+		if _, err := Load(root, "descriptor.json"); err == nil || strings.Contains(err.Error(), "private") || strings.Contains(err.Error(), hash) {
+			t.Fatal("accepted or exposed an invalid digest")
+		}
+	}
+	for _, s := range []string{"", hash[1:], hash + "0", "g" + hash[1:], strings.ToUpper(hash), "sha256:" + hash, " " + hash, hash + " ", "${private}"} {
+		reject(prefix + `"sha256":"` + s + `"}`)
+	}
+	for _, field := range []string{
+		`"sha256":0`, `"sha256":null`, `"sha256":{}`, `"sha256":"` + hash + `","sha256":"` + hash + `"`,
+		`"sha256From":false`, `"sha256From":null`, `"sha256From":""`, `"sha256From":"./sample.txt"`,
+		`"sha256From":"sample.txt","sha256":"` + hash + `"`, `"sha256From":"sample.txt","private":true`,
+	} {
+		reject(prefix + field + "}")
+	}
+	reject(strings.Replace(prefix, `"length":1`, `"lengthFrom":"sample.txt"`, 1) + `"sha256From":"sample.txt"}`)
 }
 
 func TestDescriptor(t *testing.T) {

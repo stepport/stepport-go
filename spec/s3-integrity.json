@@ -1,0 +1,61 @@
+{
+  "cases": [
+    {
+      "name": "empty object",
+      "fixtureBase64": "", "readBase64": "", "length": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "outcome": "match"
+    },
+    {
+      "name": "NUL and non-UTF-8 bytes",
+      "fixtureBase64": "AP+A", "readBase64": "AP+A", "length": 3,
+      "sha256": "f742b965f156c10374bc23aea96e3a8aff8facd6fc079defeaa30219ad86f211",
+      "outcome": "match"
+    },
+    {
+      "name": "multibyte UTF-8",
+      "fixtureBase64": "YcOnw6Nv", "readBase64": "YcOnw6Nv", "length": 6,
+      "sha256": "0664077f33cc3ebbaa4bbdacac0eb70e740983080f01dce29929e73b7785a7ad",
+      "outcome": "match"
+    },
+    {
+      "name": "final LF",
+      "fixtureBase64": "bGluZQo=", "readBase64": "bGluZQo=", "length": 5,
+      "sha256": "c73b73af8851e9e91bc6b4dc12e7dace0a2bfb931c1d0b8b36ef367319f58cd1",
+      "outcome": "match"
+    },
+    {
+      "name": "final CRLF",
+      "fixtureBase64": "bGluZQ0K", "readBase64": "bGluZQ0K", "length": 6,
+      "sha256": "893e89e669b5a4f9e5136d565f51e341a0c5e5531816c9c1a806d90df66a45f4",
+      "outcome": "match"
+    },
+    {
+      "name": "equal-length substitution",
+      "fixtureBase64": "AP+A", "readBase64": "AP6A", "length": 3,
+      "sha256": "f742b965f156c10374bc23aea96e3a8aff8facd6fc079defeaa30219ad86f211",
+      "outcome": "body mismatch"
+    },
+    {
+      "name": "truncation",
+      "fixtureBase64": "AP+A", "readBase64": "AP8=", "length": 3,
+      "sha256": "f742b965f156c10374bc23aea96e3a8aff8facd6fc079defeaa30219ad86f211",
+      "outcome": "length mismatch"
+    },
+    {
+      "name": "matching bytes with digest of a different three-byte object",
+      "fixtureBase64": "AP6A", "readBase64": "AP6A", "length": 3,
+      "sha256": "f742b965f156c10374bc23aea96e3a8aff8facd6fc079defeaa30219ad86f211",
+      "outcome": "SHA-256 mismatch"
+    }
+  ],
+  "json": {
+    "id": "private",
+    "fixture": "{\"id\":\"${id}\",\"n\":2}",
+    "original": "{\"id\":\"private\",\"n\":2}",
+    "reordered": "{\"n\":2,\"id\":\"private\"}",
+    "sha256": "329ba89c4af8fb61a303c8ab1a39774adf84734397b8b42ca008ddbae80d1a85",
+    "reorderedSHA256": "bfe7d04766c7b101ac2a16f91520b058d506b0a0e49ba95510ecd201c104f142",
+    "outcome": "SHA-256 mismatch"
+  }
+}

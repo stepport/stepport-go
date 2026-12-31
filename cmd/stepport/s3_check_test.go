@@ -24,6 +24,22 @@ func TestS3MatchChecks(t *testing.T) {
 	writeFile(t, "fixtures/length.txt", `{"id":"${id}","count":0}`)
 	feature(step)
 	check(0, "s3.match: deferred:")
+	const digest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	for _, field := range []string{`"sha256":"` + digest + `"`, `"sha256From":"length.txt"`} {
+		writeFile(t, "fixtures/report.json", strings.TrimSuffix(descriptor, "}")+","+field+"}")
+		check(0, "s3.match: deferred:")
+	}
+	for _, tc := range []struct{ field, want string }{
+		{`"sha256":"` + strings.ToUpper(digest) + `"`, "S3 SHA-256 digest"},
+		{`"sha256":"${PRIVATE}"`, "S3 SHA-256 digest"},
+		{`"sha256From":"body.json"`, "S3 sha256From"},
+		{`"sha256From":"${PRIVATE}.txt"`, "S3 sha256From"},
+		{`"sha256From":"length.txt","sha256":"` + digest + `"`, "at most one S3"},
+	} {
+		writeFile(t, "fixtures/report.json", strings.TrimSuffix(descriptor, "}")+","+tc.field+"}")
+		check(1, tc.want)
+	}
+	writeFile(t, "fixtures/report.json", descriptor)
 	strictRun(t, 1, "undefined step", "run", "report.feature")
 	for _, tc := range []struct{ from, to, want string }{
 		{`"report"`, `"PRIVATE.id"`, "expected an S3 binding"},
@@ -57,7 +73,7 @@ func TestS3MatchChecks(t *testing.T) {
 	check(0, "s3.match: deferred:")
 	// The binary expectation is never decoded, interpolated or parsed as a matcher.
 	writeFile(t, "fixtures/report.bin", "\xff\x00${PRIVATE}")
-	writeFile(t, "fixtures/report.json", `{"contentType":"application/octet-stream","metadata":{},"length":12,"bytes":"report.bin"}`)
+	writeFile(t, "fixtures/report.json", `{"contentType":"application/octet-stream","metadata":{},"length":12,"bytes":"report.bin","sha256From":"report.bin"}`)
 	check(0, "s3.match: deferred:")
 }
 
@@ -69,7 +85,7 @@ func TestS3StrictReferences(t *testing.T) {
 `)
 	for _, source := range []string{"metadata", "body", "length"} {
 		values := map[string]string{source: "${PRIVATE}"}
-		writeFile(t, "fixtures/report.json", `{"contentType":"application/json","lengthFrom":"body.txt","json":"body.json","metadata":{"id":"`+values["metadata"]+`"}}`)
+		writeFile(t, "fixtures/report.json", `{"contentType":"application/json","lengthFrom":"body.txt","sha256From":"body.txt","json":"body.json","metadata":{"id":"`+values["metadata"]+`"}}`)
 		writeFile(t, "fixtures/body.txt", values["length"])
 		writeFile(t, "fixtures/body.json", `{"id":"`+values["body"]+`"}`)
 		strictRun(t, 0, "s3.match: deferred:", "check", "--catalogue", "s3", "report.feature")

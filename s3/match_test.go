@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -23,6 +24,8 @@ import (
 )
 
 const matchReport = `the S3 object "report" should match "report.json"`
+
+var exposedDigest = regexp.MustCompile(`(?i)[0-9a-f]{64}`)
 
 type stream struct {
 	io.Reader
@@ -62,6 +65,11 @@ func object(body, kind string, meta map[string]string) *awss3.GetObjectOutput {
 
 func runMatch(t *testing.T, files map[string]string, key string, limit int, step, want string, outputs ...*awss3.GetObjectOutput) {
 	t.Helper()
+	runMatchContext(t, t.Context(), files, key, limit, step, want, outputs...)
+}
+
+func runMatchContext(t *testing.T, ctx context.Context, files map[string]string, key string, limit int, step, want string, outputs ...*awss3.GetObjectOutput) {
+	t.Helper()
 	root := t.TempDir()
 	files["stepport.yaml"] = "fixtures: " + root + "\nassertions:\n  fixtures:\n    body.json: {allowExtraFields: true}\n"
 	for name, contents := range files {
@@ -88,10 +96,11 @@ func runMatch(t *testing.T, files map[string]string, key string, limit int, step
 				return ctx, nil
 			})
 		},
-		Options: &godog.Options{DefaultContext: t.Context(), Strict: true, NoColors: true, Format: "progress", Output: &output, FeatureContents: []godog.Feature{f}},
+		Options: &godog.Options{DefaultContext: ctx, Strict: true, NoColors: true, Format: "progress", Output: &output, FeatureContents: []godog.Feature{f}},
 	}
 	status := runner.Run()
-	if (status == 0) != (want == "") || want != "" && !strings.Contains(output.String(), "s3.match: "+want) || strings.Contains(output.String(), "private") || r.calls != len(outputs) {
+	if (status == 0) != (want == "") || want != "" && !strings.Contains(output.String(), "s3.match: "+want) ||
+		strings.Contains(output.String(), "private") || exposedDigest.Match(output.Bytes()) || r.calls != len(outputs) {
 		t.Fatalf("unexpected result or unsafe diagnostic, status %d, expected %q, reads %d/%d", status, want, r.calls, len(outputs))
 	}
 	for _, out := range outputs {
@@ -133,6 +142,8 @@ func TestMatchRaw(t *testing.T) {
 	files := map[string]string{"report.json": fmt.Sprintf(`{"contentType":"application/octet-stream","metadata":{},"length":%d,"bytes":"body.bin"}`, len(raw)), "body.bin": raw}
 	ok := func() *awss3.GetObjectOutput { return object(raw, kind, nil) }
 	runMatch(t, files, key, len(raw), matchReport, "", ok())
+	files["report.json"] = strings.Replace(files["report.json"], `"bytes":`, `"sha256From":"body.bin","bytes":`, 1)
+	runMatch(t, files, key, len(raw), matchReport, "", ok())
 	runMatch(t, files, key, 64, matchReport, "S3 body mismatch", object(raw[:len(raw)-1]+"\r", kind, nil))
 	runMatch(t, files, key, 64, matchReport, "S3 length mismatch", object(raw+"!", kind, nil))
 	runMatch(t, files, key, len(raw), matchReport, "indeterminate S3 read", object(raw+"!", kind, nil))
@@ -148,6 +159,12 @@ func TestMatchRaw(t *testing.T) {
 	interrupted := ok()
 	interrupted.Body.(*stream).Reader = io.MultiReader(strings.NewReader(raw), failedRead{})
 	runMatch(t, files, key, 64, matchReport, "indeterminate S3 read", interrupted)
+	// Even a complete, matching body cannot prove integrity after cancellation.
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	canceled := ok()
+	canceled.Body.(*stream).Reader = io.MultiReader(strings.NewReader(raw), cancelAtEOF{cancel})
+	runMatchContext(t, ctx, files, key, 64, matchReport, "context canceled", canceled)
 	files["report.json"] = `{"contentType":"application/octet-stream","metadata":{},"length":0,"bytes":"body.bin"}`
 	files["body.bin"] = ""
 	runMatch(t, files, key, 64, matchReport, "", object("", kind, nil))
@@ -158,11 +175,21 @@ type failedRead struct{}
 
 func (failedRead) Read([]byte) (int, error) { return 0, errors.New("private interrupted transfer") }
 
+type cancelAtEOF struct{ cancel context.CancelFunc }
+
+func (r cancelAtEOF) Read([]byte) (int, error) {
+	r.cancel()
+	return 0, io.EOF
+}
+
 func TestMatchRejectBeforeRead(t *testing.T) {
 	const descriptor = `{"contentType":"application/json","metadata":{"key":"${id}"},"json":"body.json","length":2}`
 	files := map[string]string{"report.json": descriptor, "body.json": "{}"}
 	const key = "runs/private"
 	runMatch(t, files, key, 1, matchReport, "inconsistent S3 fixture length or byte limit")
+	files["report.json"] = strings.Replace(descriptor, `"length":2`, `"length":2,"sha256":"${id}"`, 1)
+	runMatch(t, files, key, 8, matchReport, "expected an S3 SHA-256 digest")
+	files["report.json"] = descriptor
 	runMatch(t, files, key, 8, matchReport+"\n      | bad |", "expected an S3 binding name and a fixture")
 	runMatch(t, files, key, 8, matchReport+"\n      \"\"\"\n      bad\n      \"\"\"", "expected an S3 binding name and a fixture")
 	for _, bad := range []string{`"${missing}"`, `"#{unknown}"`, `{"a":1,"a":2}`, "invalid"} {

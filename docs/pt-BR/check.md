@@ -226,7 +226,8 @@ comprova o acesso nem o estado do objeto.
 
 Para `s3.match`, ambos os modos validam o [descritor](s3.md#match), os
 arquivos locais indicados, os tamanhos estáticos e a sintaxe de templates
-e matchers de JSON. `--strict` também confere se o cenário já definiu as
+e matchers de JSON. Também conferem o formato de `sha256` ou a fixture
+indicada em `sha256From`. `--strict` confere se o cenário já definiu as
 referências nos valores dos metadados, em `lengthFrom` e no corpo estruturado.
 Os arquivos binários permanecem literais nos dois modos. Somente a suíte
 pode conferir os valores resolvidos, o limite configurado de bytes e a
