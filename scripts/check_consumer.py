@@ -55,14 +55,17 @@ def install(directory, env, revision):
     shutil.copytree(source / "examples/http", example)
     go(directory, env, "mod", "tidy")
     go(directory, env, "mod", "verify")
-    # Installing the CLI or running the HTTP example must not link an optional driver.
+    # The library, HTTP example and CLI must stay independent of the S3 SDK.
+    aws = ("github.com/aws/aws-sdk-go-v2", "github.com/aws/smithy-go", MODULE + "/internal/s3reader")
+    core = go(directory, env, "list", "-buildvcs=false", "-deps", MODULE).splitlines()
+    require(not any(pkg.startswith(aws) for pkg in core), "core linked the S3 reader")
     deps = go(directory, env, "list", "-buildvcs=false", "-deps", "-test", "./http", f"{MODULE}/cmd/stepport").splitlines()
     optional = ("github.com/jackc/pgx/", "github.com/gomodule/redigo/", MODULE + "/postgresql", MODULE + "/redis",
-                "github.com/rabbitmq/amqp091-go", MODULE + "/rabbitmq")
+                "github.com/rabbitmq/amqp091-go", MODULE + "/rabbitmq", *aws)
     require(not any(pkg.startswith(optional) for pkg in deps), "HTTP consumer or CLI linked an optional extension")
     build = json.loads(go(directory, env, "version", "-m", "-json", binary))
     require(not any(dep["Path"] in ("github.com/gomodule/redigo", "github.com/jackc/pgx/v5",
-                                    "github.com/rabbitmq/amqp091-go")
+                                    "github.com/rabbitmq/amqp091-go") or dep["Path"].startswith(aws)
                     for dep in build["Deps"]), "installed CLI linked an optional driver")
     if revision:
         selected = json.loads(go(directory, env, "list", "-m", "-json", MODULE))
