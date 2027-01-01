@@ -73,6 +73,9 @@ report counts three. If publication fails, [check the key before
 requesting another report](s3.md#recovery). A lost acknowledgement can
 leave a complete object behind.
 
+For a CSV export, [compare an inventory consumer with the direct S3 client](s3-adoption.md).
+Read the batch ID from verified metadata and use it for a public HTTP lookup.
+
 <a id="compatibility"></a>
 ## Check compatibility
 

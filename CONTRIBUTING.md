@@ -127,6 +127,9 @@ Keep [write failures and recovery](docs/en/s3.md#recovery) in private
 acceptance tests. Require independent evidence for each failed key and
 the next healthy job. Check both concurrent projects, partial setup,
 cleanup, progress and JUnit diagnostics without forwarding raw output.
+Run `python3 -B scripts/run_inventory.py` for the [independent CSV consumer](docs/en/s3-adoption.md).
+Keep the inventory application in a separate process and compare both readers
+with the same permissions and deadlines.
 When the shared Playground pin changes, rerun all suites.
 
 ## Check a release candidate

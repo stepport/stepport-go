@@ -1,0 +1,7 @@
+fixtures: fixtures
+httpclient:
+  baseURL: "${env.INVENTORY_URL}"
+  timeout: 3s
+  endpoints:
+    export: {method: POST, path: "/exports"}
+    batch: {method: GET, path: "/batches/${batchId}"}
