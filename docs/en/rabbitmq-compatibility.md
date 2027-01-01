@@ -77,8 +77,6 @@ exactly-once processing. External feedback on provisioning, choosing a
 window and interpreting redacted failures remains open. Use the
 [rollback instructions](rabbitmq-adoption.md#rollback) to return to v0.7.0.
 
-The [next cycle](https://github.com/stepport/stepport-go/issues/16)
-focuses on [AWS S3](s3.md). Compare a report with its original HTTP
-submission through the S3 API. Review permissions, cost and cleanup
-before any live AWS run. Version selection, tagging and publication
-need their own decision.
+For the [third cycle](https://github.com/stepport/stepport-go/issues/16),
+see the [S3 compatibility review](s3-compatibility.md). It repeats the
+RabbitMQ checks with the updated service revision.

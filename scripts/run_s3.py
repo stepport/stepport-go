@@ -26,6 +26,9 @@ class Suite(NamedTuple):
     test: str
     cases: tuple[str, ...]
     payments: tuple[int, ...]
+    reads: range
+    injected: int
+    writes: int
 
 
 REPORTS = Suite(
@@ -35,13 +38,16 @@ REPORTS = Suite(
      "valid", "reordered", "stale-id", "wrong-count", "truncated", "content-type",
      "missing-metadata", "changed-metadata"),
     (1250, 9999),
+    range(33, 41), 1, 5,  # 32 fixed attempts plus 1–8 for P103.
 )
 DELAYED = Suite(
     "TestS3Delayed",
     ("P105", "stale-id", "recomputed-count", "unrelated", "missing", "cancelled"),
     (1250, 9999, 2000),
+    range(19, 27), 0, 2,  # 18 fixed attempts plus 1–8 for P105.
 )
-FAULTS = Suite("TestS3Faults", ("isolation", "deny", "collision", "lost-ack"), (1250, 9999, 2000))
+FAULTS = Suite("TestS3Faults", ("isolation", "deny", "collision", "lost-ack"),
+               (1250, 9999, 2000), range(16, 17), 0, 6)
 
 
 def environments(prefix=None):
@@ -139,6 +145,7 @@ def verify_tests(result, suite):
     """Do not forward SDK diagnostics, test output or Compose configuration."""
     expected = Counter([suite.test, *(suite.test + "/" + name for name in suite.cases)])
     passed = Counter()
+    reads = None
     complete = False
     for line in result.stdout.splitlines():
         try:
@@ -152,7 +159,19 @@ def verify_tests(result, suite):
         if action in ("skip", "fail", "build-fail"):
             label = name if name in expected else "package"
             raise RuntimeError(f"S3 check {action}: {label}")
-        if action in ("start", "run", "pause", "cont", "output", "build-output"):
+        if action == "output":
+            output = event.get("Output")
+            if not isinstance(output, str):
+                raise RuntimeError("invalid S3 test output")
+            if "S3 attempts" in output:
+                match = re.fullmatch(r" +S3 attempts GET=([1-9][0-9]) injected=([01]) PUT=([1-9])\n", output)
+                if not match or name != suite.test or reads is not None or passed[suite.test]:
+                    raise RuntimeError("invalid S3 attempt counts")
+                reads, injected, writes = map(int, match.groups())
+                if reads not in suite.reads or injected != suite.injected or writes != suite.writes:
+                    raise RuntimeError("unexpected S3 attempt counts")
+            continue
+        if action in ("start", "run", "pause", "cont", "build-output"):
             continue
         if action != "pass":
             raise RuntimeError("invalid S3 test action")
@@ -160,8 +179,9 @@ def verify_tests(result, suite):
             complete = True
         else:
             passed[name] += 1
-    if result.returncode or not complete or passed != expected:
+    if result.returncode or not complete or passed != expected or reads is None:
         raise RuntimeError("missing, repeated or unsuccessful S3 checks")
+    return reads
 
 
 @contextmanager
@@ -236,15 +256,20 @@ def run_tests(tests, suite):
         )
     except subprocess.TimeoutExpired:
         raise TimeoutError("S3 tests exceeded their deadline") from None
-    verify_tests(result, suite)
+    return verify_tests(result, suite)
+
+
+def attempts(suite, *reads):
+    return (f"{sum(reads)} GET attempts ({suite.injected * len(reads)} injected before dispatch), "
+            f"{suite.writes * len(reads)} writer PUT attempts")
 
 
 def run_project(directory, suite):
     started = time.monotonic()
     with active_project(directory) as (tests, journals):
-        run_tests(tests, suite)
+        reads = run_tests(tests, suite)
         check_journals(journals, suite.payments)
-    print(f"Verified {suite.test} ({len(suite.cases)} cases, {len(suite.payments)} payments) "
+    print(f"Verified {suite.test} ({len(suite.cases)} cases, {len(suite.payments)} payments, {attempts(suite, reads)}) "
           f"and project removal in {time.monotonic() - started:.2f}s.", flush=True)
 
 
@@ -262,11 +287,11 @@ def run_faults(directory):
             for own, peer in ((a, b), (b, a)):
                 tests = dict(own, PEER_S3_ENDPOINT=peer["S3_ENDPOINT"], PEER_S3_PREFIX=peer["S3_PREFIX"])
                 probes.append(pool.submit(run_tests, tests, FAULTS))
-            for probe_result in probes:
-                probe_result.result()
+            reads = [probe_result.result() for probe_result in probes]
         for ports in (first, second):
             check_journals(ports, FAULTS.payments)
-    print(f"Verified {FAULTS.test} ({len(FAULTS.cases)} cases, {len(FAULTS.payments)} payments per project) "
+    print(f"Verified {FAULTS.test} ({len(FAULTS.cases)} cases, {len(FAULTS.payments)} payments per project, "
+          f"{attempts(FAULTS, *reads)} combined) "
           f"and both project removals in {time.monotonic() - started:.2f}s.", flush=True)
 
 

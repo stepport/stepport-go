@@ -18,9 +18,14 @@ def result(output="", code=0):
     return subprocess.CompletedProcess([], code, output, "private")
 
 
+def metric(suite, reads):
+    text = f"    S3 attempts GET={reads} injected={suite.injected} PUT={suite.writes}\n"
+    return json.dumps({"Action": "output", "Test": suite.test, "Output": text})
+
+
 def passes(suite):
     return [json.dumps({"Action": "pass", "Test": suite.test + "/" + case}) for case in suite.cases] + [
-        json.dumps({"Action": "pass", "Test": suite.test}), '{"Action":"pass"}']
+        metric(suite, suite.reads.start), json.dumps({"Action": "pass", "Test": suite.test}), '{"Action":"pass"}']
 
 
 def journal(bank, amounts=(1250, 9999)):
@@ -131,6 +136,24 @@ class S3Test(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 run_s3.verify_tests(result("\n".join(lines), 1), suite)
 
+    def test_attempt_counts(self):
+        for suite, low, high in ((run_s3.REPORTS, 33, 40), (run_s3.DELAYED, 19, 26), (run_s3.FAULTS, 16, 16)):
+            lines = passes(suite)
+
+            def verify(*metrics):
+                return run_s3.verify_tests(result("\n".join([*lines[:-3], *metrics, *lines[-2:]])), suite)
+
+            entry = metric(suite, low)
+            self.assertEqual(verify(entry), low)
+            self.assertEqual(verify(metric(suite, high)), high)
+            for invalid in ((), (entry, entry), (metric(suite, low - 1),), (metric(suite, high + 1),),
+                            (entry.replace("PUT=", "PUT=9"),), (entry.replace("injected=", "injected=2"),),
+                            (entry.replace(suite.test, suite.test + "/private"),),
+                            (entry.replace("GET=", "GET=private"),), (entry, entry.replace("GET=", "GET=private"))):
+                with self.assertRaises(RuntimeError) as ctx:
+                    verify(*invalid)
+                self.assertNotIn("private", str(ctx.exception))
+
     def test_failure_classification_hides_raw_diagnostics(self):
         for name, expected in (("private", "package"), ("TestS3Faults/deny", "TestS3Faults/deny")):
             for action in ("fail", "skip"):
@@ -237,6 +260,9 @@ class S3Test(unittest.TestCase):
                 self.assertRegex(output.getvalue(), r"TestS3Reports .*in 1\.00s")
                 self.assertRegex(output.getvalue(), r"TestS3Delayed .*in 3\.00s")
                 self.assertRegex(output.getvalue(), r"TestS3Faults .*in 4\.00s")
+                for gets, injected, puts in ((33, 1, 5), (19, 0, 2), (32, 0, 12)):
+                    self.assertIn(f"{gets} GET attempts ({injected} injected before dispatch), "
+                                  f"{puts} writer PUT attempts", output.getvalue())
         fixtures.assert_called_once_with(Path("fixture"))
         self.assertNotIn("private", output.getvalue())
         starts = [i for i, args in enumerate(calls) if "up" in args]

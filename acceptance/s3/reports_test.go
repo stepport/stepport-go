@@ -283,6 +283,11 @@ func (c *reportCase) run(t *testing.T, control, want string) {
 		},
 	}
 	status := runner.Run()
+	// Count only the extension's GETs. Some subtests run multiple scenarios.
+	c.readerAttempts += len(c.reads.requests)
+	if c.reads.fault == "transport" {
+		c.injected += len(c.reads.requests) // Failed before dispatch.
+	}
 	c.verifyDiagnostics(t, output.String(), control, want)
 	if runs != 1 {
 		t.Fatalf("expected one S3 report scenario, got %d", runs)
