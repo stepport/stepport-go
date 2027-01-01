@@ -49,7 +49,7 @@ biblioteca a seguir. A CLI só precisa de um serviço ativo para a [execução](
 Use o [commit integrado do S3](https://github.com/stepport/stepport-go/commit/46e9572e95995bff199ea9927f08d24c8ee2035e)
 para o exemplo, a CLI, a biblioteca e as extensões opcionais durante a análise
 da v0.9.0. Se o clone ainda não tiver esse commit, execute `git fetch origin main`.
-Para a versão estável, use o [guia da v0.8.0](https://github.com/stepport/stepport-go/blob/v0.8.0/docs/pt-BR/getting-started.md#consumer)
+Para a versão estável, use o [guia da v0.8.0](https://github.com/stepport/stepport-go/blob/8250509cde2ac3fd6174063f63dd406016671eb8/docs/pt-BR/getting-started.md#consumer)
 com `revision=v0.8.0`. Essa versão é anterior ao S3.
 
 Comece na raiz de um clone completo. Use o mesmo terminal até o fim para
@@ -161,6 +161,9 @@ Os dois comandos dispensam requisições. A [verificação HTTP padrão](check.m
 ignora o conteúdo das fixtures. Use `check --strict` para inspecionar as fixtures
 HTTP. Os steps selecionados de [persistência](check.md#storage) e
 [RabbitMQ](check.md#messaging) verificam suas fixtures nos dois modos.
+As [comparações de S3](check.md#objects) também validam o descritor e os
+arquivos locais nos dois modos. Só a suíte Go com a extensão registrada
+lê o objeto de fato.
 
 <a id="service"></a>
 ## Execute contra um serviço de teste

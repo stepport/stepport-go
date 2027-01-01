@@ -28,7 +28,7 @@ or use the POSIX commands below with Git and tar.
 Use the [integrated S3 commit](https://github.com/stepport/stepport-go/commit/46e9572e95995bff199ea9927f08d24c8ee2035e)
 for the example, CLI, library and optional extensions while v0.9.0 is under
 review. If your clone lacks this commit, run `git fetch origin main`.
-For the stable release, use the [v0.8.0 guide](https://github.com/stepport/stepport-go/blob/v0.8.0/docs/en/getting-started.md#consumer)
+For the stable release, use the [v0.8.0 guide](https://github.com/stepport/stepport-go/blob/8250509cde2ac3fd6174063f63dd406016671eb8/docs/en/getting-started.md#consumer)
 with `revision=v0.8.0`. That version predates S3.
 
 ```sh

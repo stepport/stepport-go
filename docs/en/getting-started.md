@@ -49,7 +49,7 @@ library below. The CLI needs a running service only for [execution](#service).
 Use the [integrated S3 commit](https://github.com/stepport/stepport-go/commit/46e9572e95995bff199ea9927f08d24c8ee2035e)
 for the example, CLI, library and optional extensions while v0.9.0 is under
 review. If your clone lacks this commit, run `git fetch origin main`.
-For the stable release, use the [v0.8.0 guide](https://github.com/stepport/stepport-go/blob/v0.8.0/docs/en/getting-started.md#consumer)
+For the stable release, use the [v0.8.0 guide](https://github.com/stepport/stepport-go/blob/8250509cde2ac3fd6174063f63dd406016671eb8/docs/en/getting-started.md#consumer)
 with `revision=v0.8.0`. That version predates S3.
 
 Start at the root of a full clone. Stay in the same terminal to keep the
@@ -158,7 +158,9 @@ any file with the same name before replacing it.
 Neither command sends requests. The default [HTTP check](check.md#limits)
 skips fixture contents. Use `check --strict` to inspect HTTP fixtures.
 Selected [storage](check.md#storage) and [RabbitMQ](check.md#messaging)
-steps check their fixtures in both modes.
+steps check their fixtures in both modes. So do [S3 comparisons](check.md#objects).
+They validate the descriptor and its local files. Only the registered Go
+suite reads the actual object.
 
 <a id="service"></a>
 ## Run against a test service
