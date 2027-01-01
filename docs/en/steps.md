@@ -131,7 +131,9 @@ Use the CLI from this checkout to inspect the `objects` family offline.
 
 ```sh
 stepport steps --catalogue s3 --family objects
+stepport steps --catalogue s3 aws digest
 stepport steps --catalogue s3 --id s3.present
+stepport steps --catalogue s3 --id s3.absent
 stepport steps --catalogue s3 --id s3.match
 stepport steps --catalogue s3 --id s3.waitMatch
 stepport steps --catalogue s3 --id s3.capture
@@ -148,6 +150,7 @@ stepport steps --catalogue s3 --id s3.capture
 | `s3.waitMatch` | `the S3 object "report" should match "report.json" within "3s"` | [P103](../../acceptance/s3/features/reports.feature) |
 | `s3.waitMatch` | `the S3 object "report" should match "populated.json" within "3s"` | [P105](../../acceptance/s3/features/reports.feature) |
 | `s3.capture` | `I save the S3 object "report" field "$.body.id" as "objectReportId"` | [P104, P105](../../acceptance/s3/features/reports.feature) |
+| `s3.capture` | `I save the S3 object "report" field "$.metadata['report-id']" as "metadataReportId"` | [P104](../../acceptance/s3/features/reports.feature) |
 
 [Register each binding](s3.md#bindings) in Go. `s3.present`, `s3.absent`
 and `s3.match` read the exact key once. Absence applies only at the time of the read.

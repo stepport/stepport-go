@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -20,11 +21,12 @@ func TestCatalogueSelection(t *testing.T) {
 	writeFile(t, "stepport.yaml", "httpclient: [PRIVATE")
 	t.Setenv("STEPPORT_HTTPCLIENT__BASEURL", "PRIVATE")
 	for _, command := range []string{"steps", "snippets", "check"} {
-		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql", "sample", "RabbitMQ", "rabbitmq-review", "S3", "s3-review"} {
+		for _, bad := range []string{"", "PRIVATE", "redis,", "postgresql,postgresql", "sample", "RabbitMQ", "rabbitmq-review", "S3", "s3-review", "s3,s3", "s3,PRIVATE", "s3,"} {
 			strictRun(t, 2, "Usage:", command, "--catalogue="+bad)
 		}
 		strictRun(t, 2, "Usage:", command, "--catalogue", "redis", "--catalogue", "redis")
 		strictRun(t, 2, "Usage:", command, "--catalogue", "rabbitmq,redis", "--catalogue=rabbitmq")
+		strictRun(t, 2, "Usage:", command, "--catalogue", "s3,postgresql", "--catalogue=s3")
 		strictRun(t, 2, "Usage:", command, "--catalogue")
 	}
 	strictRun(t, 2, "Usage:", "run", "--catalogue", "redis")
@@ -36,6 +38,13 @@ func TestCatalogueSelection(t *testing.T) {
 	strictRun(t, 0, "s3.match", "steps", "--catalogue", "s3", "aws", "metadata")
 	strictRun(t, 0, "s3.waitMatch", "steps", "--catalogue", "s3", "aws", "wait", "publication")
 	strictRun(t, 0, "s3.capture", "steps", "--catalogue", "s3", "aws", "save", "field")
+	for term, id := range map[string]string{
+		"GetObject": "s3.present", "NoSuchKey": "s3.absent", "digest": "s3.match",
+		"sp-objects-waitMatch": "s3.waitMatch", "JSONPath": "s3.capture",
+	} {
+		strictRun(t, 0, id, "steps", "--catalogue", "s3", "aws", term)
+	}
+	strictRun(t, 0, "sp-s3-capture or sp-objects-capture", "steps", "--catalogue=s3", "--id", "s3.capture")
 	strictRun(t, 1, "no matching built-in", "steps", "--family", "messaging")
 	strictRun(t, 0, "read-only", "steps", "--family", "messaging", "--catalogue", "rabbitmq")
 	strictRun(t, 0, "rabbitmq.send", "steps", "--catalogue", "rabbitmq", "amqp", "command")
@@ -205,26 +214,97 @@ func TestNonStorageCatalogue(t *testing.T) {
 	}
 }
 
+func TestS3StepIndex(t *testing.T) {
+	suite := builtinSuite()
+	if _, err := (catalogues{"s3"}).install(suite, optionalCatalogues()); err != nil {
+		t.Fatal(err)
+	}
+	// Each row names every passing scenario that uses this exact example.
+	type example struct{ id, text, file string }
+	scenarios := make(map[example][]string)
+	for _, step := range passingSteps(t, "../../acceptance/s3/features") {
+		form, err := suite.Match(step.Text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(form.ID, "s3.") {
+			continue
+		}
+		if step.Argument != nil {
+			t.Fatalf("%s: the index cannot omit a step argument", form.ID)
+		}
+		key := example{form.ID, step.Text, step.file}
+		if !slices.Contains(scenarios[key], step.scenario) {
+			scenarios[key] = append(scenarios[key], step.scenario)
+		}
+	}
+	var want []string
+	for ex, ids := range scenarios {
+		want = append(want, fmt.Sprintf("| `%s` | `%s` | [%s](../../acceptance/s3/features/%s) |",
+			ex.id, ex.text, strings.Join(ids, ", "), ex.file))
+	}
+	slices.Sort(want)
+	for _, lang := range []string{"en", "pt-BR"} {
+		data, err := os.ReadFile("../../docs/" + lang + "/steps.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for line := range strings.Lines(string(data)) {
+			if strings.HasPrefix(line, "| `s3.") {
+				got = append(got, strings.TrimSpace(line))
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: expected S3 index rows:\n%s", lang, strings.Join(want, "\n"))
+		}
+	}
+}
+
+func TestCatalogueCompletions(t *testing.T) {
+	guide, err := loadGuide("s3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	family := &guide.families[len(guide.families)-1]
+	for _, id := range []string{"s3", "reports"} {
+		family.ID = id
+		if err := guide.validateCompletions(); err == nil {
+			t.Fatalf("accepted a conflicting S3 family or completion %s", id)
+		}
+	}
+}
+
 func TestCatalogueConflicts(t *testing.T) {
 	def := optionalCatalogues()["redis"]
 	def.contract = strings.Replace(def.contract, "redis.present", "redis.absent", 1)
 	if _, _, err := def.read("redis"); err == nil {
 		t.Fatal("accepted a duplicate ID")
 	}
+	for _, id := range []string{"s3.absent", "redis.present"} {
+		s3 := optionalCatalogues()["s3"]
+		s3.contract = strings.Replace(s3.contract, "s3.present", id, 1)
+		if _, _, err := s3.read("s3"); err == nil {
+			t.Fatalf("accepted a conflicting S3 ID %s", id)
+		}
+	}
 	suite := builtinSuite()
-	if _, err := (catalogues{"rabbitmq"}).install(suite, optionalCatalogues()); err != nil {
+	if _, err := (catalogues{"rabbitmq", "s3"}).install(suite, optionalCatalogues()); err != nil {
 		t.Fatal(err)
 	}
 	const text = `I generate a UUID as "PRIVATE"`
 	const observer = `I start the RabbitMQ observer "PRIVATE"`
+	const object = `the S3 object "PRIVATE" should be absent`
 	suite.Use(offlineCatalogue{owner: "custom", forms: []stepport.Step{
 		{ID: "custom.other", Pattern: text, Example: text, Usage: "Overlap."},
 		{ID: "custom.observe", Pattern: observer, Example: observer, Usage: "Overlap."},
+		{ID: "custom.object", Pattern: object, Example: object, Usage: "Overlap."},
 	}})
 	if _, err := suite.Catalogue(); err != nil {
 		t.Fatal(err)
 	}
-	for _, candidate := range []string{text, observer} {
+	for _, candidate := range []string{text, observer, object} {
 		if _, err := checkStep(suite, &godog.Step{Text: candidate}, true); err == nil || err.Error() != "ambiguous step in the selected catalogues" {
 			t.Fatalf("expected redacted ambiguity, got %v", err)
 		}

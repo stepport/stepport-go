@@ -15,6 +15,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/stepport/stepport-go/internal/diagnostic"
 	"github.com/stepport/stepport-go/internal/fixture"
 )
 
@@ -58,6 +59,9 @@ func Load(root, name string) (Descriptor, error) {
 		return Descriptor{}, errors.New("expected a literal S3 JSON or YAML descriptor")
 	}
 	raw, err := fixture.Structured(root, name)
+	if diagnostic.From(err).Category == diagnostic.Reference {
+		return Descriptor{}, errors.New("cannot read the local S3 descriptor under the fixture root")
+	}
 	obj, _ := raw.(map[string]any)
 	_, length := obj["length"]
 	_, from := obj["lengthFrom"]

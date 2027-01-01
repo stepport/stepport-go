@@ -211,7 +211,17 @@ Expect `Checked 7 scenarios, 168 steps.` on stdout. With or without
 requires a literal binding name matching `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
 and takes no Data Table or Doc String. A `deferred:` diagnostic leaves
 the binding, variable values and actual read to the [Go suite](s3.md#bindings).
-A successful check makes no claim about access or object state.
+For example, this line on stderr accompanies exit code 0 for the
+unchanged [P99 scenario](../../acceptance/s3/features/reports.feature).
+
+```text
+stepport check: features/reports.feature:17: s3.present: deferred: run the registered Go suite to verify the S3 binding, exact key, permissions and object availability
+```
+
+With exit code 1, use the file, line and step ID to locate the error.
+For `cannot read the local S3 descriptor under the fixture root`, check
+the relative path in the step and the project's fixture root. Changing
+AWS credentials cannot fix a local file error.
 
 For [`s3.waitMatch`](s3.md#wait), both modes require a literal, positive
 Go duration of at most `3s`. They reject placeholders such as `${timeout}`.
@@ -220,8 +230,11 @@ local files it names, static lengths and the syntax of templates and
 JSON matchers. They also check the format of `sha256` or the fixture
 named by `sha256From`. `--strict` checks references in metadata values,
 `lengthFrom` and the structured body against earlier scenario definitions.
-Binary fixtures remain literal in both modes. Only the suite can check
-the rendered values, the configured byte limit and the S3 response.
+Binary fixtures remain literal in both modes. Strict mode also rejects
+a known SHA-256 that disagrees with the local bytes or a length template
+whose literal text alone exceeds their size. Check the exact bytes,
+including trailing newlines. The suite verifies the rendered values,
+the configured byte limit and the S3 response.
 
 For [`s3.capture`](s3.md#capture), both modes check the JSONPath and the
 top-level variable name. `--strict` requires a preceding comparison on the
