@@ -74,6 +74,9 @@ Um novo relatório registra três. Se a publicação falhar, [confira a chave
 antes de solicitar outro relatório](s3.md#recovery). A perda da confirmação
 pode deixar um objeto completo no armazenamento.
 
+Para uma exportação CSV, [compare um consumidor de estoque com o cliente direto do S3](s3-adoption.md).
+Leia o ID do lote nos metadados verificados e use-o em uma consulta HTTP pública.
+
 <a id="compatibility"></a>
 ## Verifique a compatibilidade
 
