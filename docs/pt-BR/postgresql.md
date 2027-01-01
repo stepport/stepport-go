@@ -53,7 +53,7 @@ excedido e cancelamento. A suíte confirma que a espera não repete o POST.
 <a id="rows"></a>
 ## Compare um resultado completo
 
-A [candidata à v0.9.0](getting-started.md#consumer) mantém `NewResults`
+O [StepPort Go v0.9.0](getting-started.md#consumer) mantém `NewResults`
 da v0.7.0. Para uma linha na v0.6.0, mantenha [o registro existente](#read).
 Se bastar contar pagamentos, a consulta registrada `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
 retorna uma linha com um `BigInt` mesmo quando a contagem é zero. Compare
@@ -200,9 +200,8 @@ antes do 201. Execute a suíte duas vezes para testar novos clientes e reversõe
 <a id="read"></a>
 ## Registre uma consulta de uma linha
 
-Para a candidata à v0.9.0, mantenha `revision` em
-`46e9572e95995bff199ea9927f08d24c8ee2035e` no [módulo do guia inicial](getting-started.md#consumer).
-Use esse commit para o exemplo, a CLI, a biblioteca e a extensão.
+No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
+em `v0.9.0` para usar a mesma versão da CLI e da biblioteca.
 Instale a extensão e verifique o registro dos steps sem banco de dados.
 
 ```sh

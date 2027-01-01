@@ -9,9 +9,8 @@ to check eventual receipt and count deliveries over a full interval.
 <a id="registration"></a>
 ## Register an observer
 
-For the v0.9.0 candidate, keep `revision` set to
-`46e9572e95995bff199ea9927f08d24c8ee2035e` in the [quickstart module](getting-started.md#consumer).
-Use this commit for the example, CLI, library and extension.
+In the [quickstart module](getting-started.md#consumer), keep `revision`
+set to `v0.9.0` to match the CLI and library.
 Install the extension and check registration without a broker.
 
 ```sh

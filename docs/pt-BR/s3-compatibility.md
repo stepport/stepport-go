@@ -124,8 +124,9 @@ compilação e o escalonamento afetam essas medições.
 ## Experimente uma leitura e saiba como reverter
 
 1. Guarde uma cópia dos arquivos do módulo, fixtures, features e snippets
-   anteriores ao teste. Compile a CLI e a biblioteca a partir da
-   [mesma revisão](s3-adoption.md#install). A v0.8.0 é anterior ao S3.
+   anteriores ao teste. [Instale a CLI e a biblioteca na v0.9.0](getting-started.md#consumer)
+   ou, para o exemplo, compile ambas a partir da [mesma revisão](s3-adoption.md#install).
+   A v0.8.0 é anterior ao S3.
 2. Registre [`s3.New`](s3.md#bindings) uma vez. Defina a região, o endpoint
    local, as credenciais sintéticas de leitura, um prefixo exclusivo e um
    limite de bytes. Vincule uma chave ao ID da solicitação HTTP. Ative
@@ -136,7 +137,7 @@ compilação e o escalonamento afetam essas medições.
    e os elementos de falha do JUnit. Em casos longos, o [Godog v0.16.0](s3-adoption.md#troubleshooting)
    pode indicar sucesso junto de uma falha. Termine os controles negativos no
    step que falha. [Essa limitação é anterior ao S3](rabbitmq-adoption.md#troubleshoot).
-4. Para reverter, remova o registro e a substituição local do módulo.
+4. Para reverter, remova o registro e qualquer substituição local do módulo.
    Restaure os arquivos salvos, a CLI e a biblioteca na v0.8.0 em conjunto.
    Repita o [teste HTTP após a reversão](release-notes.md#rollback). Mantenha a
    verificação direta com o SDK se ainda precisar testar a exportação.
@@ -152,5 +153,5 @@ operações condicionais, cobrança e limpeza persistente. O Playground só grav
 na fixture. O leitor não envia `ExpectedBucketOwner`. Exija [adaptadores
 revisados e aprovação explícita](s3-aws.md#approval) da conta, do escopo,
 do custo e da limpeza antes de qualquer execução real.
-Avalie o [próximo ciclo](https://github.com/stepport/stepport-go/issues/16)
-e uma eventual release separadamente.
+Consulte as [notas da v0.9.0](release-notes.md) e o
+[roadmap](https://github.com/stepport/stepport-go/issues/16) para o próximo ciclo.

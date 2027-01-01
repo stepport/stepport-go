@@ -1,18 +1,20 @@
 <a id="overview"></a>
-# StepPort Go v0.9.0 release candidate
+# StepPort Go v0.9.0 release notes
 
 The API says a report is complete. Can a separate client read it at the
 promised key? Does it contain the payments that existed when you requested
-it? The candidate adds **five optional, read-only S3 steps** to answer
+it? StepPort Go v0.9.0 adds **five optional, read-only S3 steps** to answer
 these questions through the same API a consumer would use.
 
-[Install the CLI and library](getting-started.md#consumer) from
-[the integrated commit](https://github.com/stepport/stepport-go/commit/46e9572e95995bff199ea9927f08d24c8ee2035e)
-while [#210](https://github.com/stepport/stepport-go/issues/210) is under review.
-Use the same revision for examples and extensions. The
-[stable v0.8.0 release](https://github.com/stepport/stepport-go/releases/tag/v0.8.0)
-predates S3. The [compatibility review](s3-compatibility.md) supports
-isolated Go trials. **Live AWS validation is pending.**
+[Install the CLI and library](getting-started.md#consumer) from the
+[v0.9.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.9.0).
+Use the same tag for the example and optional extensions. In an existing
+Go module, run `go install github.com/stepport/stepport-go/cmd/stepport@v0.9.0`
+and `go get github.com/stepport/stepport-go@v0.9.0`.
+
+See [#210](https://github.com/stepport/stepport-go/issues/210) for the release checks.
+The [compatibility review](s3-compatibility.md) supports isolated Go trials.
+**Live AWS validation is pending.**
 
 <a id="changes"></a>
 ## What changed since v0.8.0

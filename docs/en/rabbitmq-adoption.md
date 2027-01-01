@@ -7,9 +7,9 @@ consumer reserve two units of that item? Try the
 from this checkout. The [sample service](../../scripts/testdata/warehouse/warehouse_test.go)
 uses HTTP and AMQP directly. It needs no StepPort or Playground code.
 
-For your own module, follow the [v0.9.0 candidate quickstart](getting-started.md#consumer)
-and [install the RabbitMQ extension](rabbitmq.md#registration) at the same
-commit. [StepPort Go v0.8.0](https://github.com/stepport/stepport-go/releases/tag/v0.8.0)
+For your own module, follow the [v0.9.0 quickstart](getting-started.md#consumer)
+and [install the RabbitMQ extension](rabbitmq.md#registration) using the
+same tag. [StepPort Go v0.8.0](https://github.com/stepport/stepport-go/releases/tag/v0.8.0)
 introduced the five RabbitMQ steps.
 
 <a id="offline"></a>

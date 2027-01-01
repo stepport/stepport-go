@@ -17,9 +17,8 @@ v0.6.0, guarde as features, os arquivos do módulo, a CLI e a configuração
 do editor para [voltar a essa versão](#rollback). Os 99 steps integrados
 funcionam sem os drivers de persistência.
 
-Para a candidata à v0.9.0, o [guia inicial](getting-started.md#consumer)
-define `revision` como `46e9572e95995bff199ea9927f08d24c8ee2035e` para
-o exemplo, a CLI e a biblioteca. Mantenha esse valor ao instalar o leitor
+O [guia inicial](getting-started.md#consumer) define `revision` como
+`v0.9.0` para o exemplo, a CLI e a biblioteca. Mantenha esse valor ao instalar o leitor
 do [Redis](redis.md#register) ou do [PostgreSQL](postgresql.md#read).
 Confira a versão do módulo com `go list -m github.com/stepport/stepport-go`.
 
