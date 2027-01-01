@@ -122,14 +122,14 @@ def check_storage_catalogues(cli, empty, source, defaults, guided):
         require(all(text in selected for text in (step_id, forms[step_id]["example"],
                                                   forms[step_id]["pattern"], registration)),
                 f"missing {provider} discovery or registration instructions")
-        snippets = json.loads(cli("snippets", "--catalogue", provider, cwd=empty))
+        snippets = snippet_export(cli("snippets", "--catalogue", provider, cwd=empty))
         require(snippets.keys() == defaults.keys() | forms.keys(), f"unexpected {provider} snippets")
         optional.update(forms)
 
     both = cli("snippets", "--catalogue", "redis,postgresql", "--guided", cwd=empty)
     require(both == cli("snippets", "--guided", "--catalogue", "postgresql", "--catalogue", "redis", cwd=empty),
             "catalogue order changed guided output")
-    combined = json.loads(both)
+    combined = snippet_export(both)
     require(len(optional) == 12 and combined.keys() == guided.keys() | optional
             and all(combined[k] == v for k, v in guided.items()),
             "selecting storage changed built-in snippets or starters")
@@ -183,6 +183,29 @@ def check_storage_feature(cli, example, directory):
     print("Offline Redis and PostgreSQL discovery, snippets and mixed checks passed before reader installation.")
 
 
+def snippet_export(text):
+    # A normal dict silently overwrites duplicate IDs and nested fields.
+    def unique(pairs):
+        fields = dict(pairs)
+        require(len(fields) == len(pairs), "duplicate snippet ID or field")
+        return fields
+
+    try:
+        entries = json.loads(text, object_pairs_hook=unique)
+    except json.JSONDecodeError:
+        raise SystemExit("invalid snippets JSON") from None
+    require(isinstance(entries, dict), "expected a JSON object of snippets")
+    aliases = set()
+    for item in entries.values():
+        require(isinstance(item, dict) and "prefix" in item, "missing snippet prefix")
+        prefixes = item["prefix"] if isinstance(item["prefix"], list) else [item["prefix"]]
+        require(prefixes, "missing snippet prefix")
+        for prefix in prefixes:
+            require(isinstance(prefix, str) and prefix and prefix not in aliases, "invalid or duplicate editor prefix")
+            aliases.add(prefix)
+    return entries
+
+
 def check_catalogue(cli, empty, source, defaults, guided, provider, prior):
     """Check discovery and completion compatibility before installing the extension."""
     data = json.loads((source / f"spec/{provider}.json").read_text(encoding="utf-8"))
@@ -199,23 +222,30 @@ def check_catalogue(cli, empty, source, defaults, guided, provider, prior):
     for command in (("steps",), ("snippets",), ("snippets", "--guided")):
         require(cli(*command, *mixed, cwd=empty) == cli(*command, *repeated, cwd=empty),
                 "catalogue order changed CLI output")
+    plain = {}
     for options, ordinary in (((), defaults), (("--guided",), guided)):
-        previous = json.loads(cli("snippets", "--catalogue", prior, *options, cwd=empty))
-        selected = json.loads(cli("snippets", *flags, *options, cwd=empty))
-        combined = json.loads(cli("snippets", *mixed, *options, cwd=empty))
+        previous = snippet_export(cli("snippets", "--catalogue", prior, *options, cwd=empty))
+        selected = snippet_export(cli("snippets", *flags, *options, cwd=empty))
+        combined = snippet_export(cli("snippets", *mixed, *options, cwd=empty))
         require(combined.keys() == previous.keys() | ids and selected.keys() == ordinary.keys() | ids
                 and all(selected[k] == ordinary[k] for k in ordinary)
                 and all(previous[k] == combined[k] for k in previous)
                 and all(selected[k] == combined[k] for k in selected), "snippet selection changed existing entries")
-        aliases = set()
-        for step, item in combined.items():
-            prefixes = item["prefix"] if isinstance(item["prefix"], list) else [item["prefix"]]
-            for prefix in prefixes:
-                require(prefix and prefix not in aliases, "duplicate editor prefix")
-                aliases.add(prefix)
-            if step in ids:
-                require("sp-" + step.replace(".", "-") in prefixes and len(prefixes) == 1 + bool(options),
-                        f"missing {provider} completion")
+        for step in ids:
+            item = selected[step]
+            prefix = "sp-" + step.replace(".", "-")
+            if not options:
+                require(item["prefix"] == prefix, f"missing {provider} completion")
+                plain[step] = item
+                continue
+            prefixes = item["prefix"]
+            require(isinstance(prefixes, list) and len(prefixes) == 2 and prefixes[0] == prefix
+                    and item == dict(plain[step], prefix=prefixes), f"changed {provider} guided snippet")
+            if provider == "s3":
+                require(prefixes[1] == "sp-objects-" + step.split(".")[1]
+                        and item["scope"] == "cucumber,gherkin" and "registered Go suite" in item["description"]
+                        and len(item["body"]) == 1 and "${1:report}" in item["body"][0],
+                        "incomplete S3 guided snippet")
     cli("steps", *flags, *flags, cwd=empty, code=2)
     cli("snippets", "--catalogue", f"{provider},unknown", cwd=empty, code=2)
     return ids
@@ -272,6 +302,57 @@ def check_messaging(cli, empty, source, defaults, guided, env):
     print("All five RabbitMQ forms, 13 scenarios, mixed checks and unique completions passed offline.")
 
 
+def check_s3_feature(cli, directory):
+    """Use the consumer's HTTP project and local descriptor without installing any driver."""
+    feature = directory / "objects.feature"
+    fixtures = directory / "fixtures"
+    descriptor = fixtures / "report.json"
+    report = {"contentType": "application/json", "metadata": {"report-id": "${sku}"},
+              "lengthFrom": "report.txt", "sha256From": "report.txt", "json": "body.json"}
+    for filename in ("report.txt", "body.json"):
+        (fixtures / filename).write_text('{"id":"${sku}"}', encoding="utf-8")
+    descriptor.write_text(json.dumps(report), encoding="utf-8")
+    sample = """Feature: private-export
+  Scenario: Check publication and reuse its verified ID
+    Given I generate a UUID as "sku"
+    When I send an HTTP request to "health"
+    Then the S3 object "report" should match "report.json" within "3s"
+    And I save the S3 object "report" field "$.body.id" as "objectReportId"
+    When I send an HTTP request to "GET /reports/${objectReportId}"
+    Then the Redis record "stock" for "objectReportId" should match "stock.json" within "3s"
+"""
+    feature.write_text(sample, encoding="utf-8")
+    mixed = ("--catalogue", "s3,redis,postgresql,rabbitmq")
+    repeated = ("--catalogue=rabbitmq,postgresql", "--catalogue", "redis", "--catalogue", "s3")
+    deferred = ("objects.feature:5: s3.waitMatch: deferred:", "objects.feature:6: s3.capture: deferred:",
+                "objects.feature:8: redis.waitMatch: deferred:", "registered Go suite")
+    for flags in (mixed, repeated):
+        require(cli("check", "--strict", *flags, feature.name, cwd=directory, diagnostic=deferred)
+                == "Checked 1 scenario, 6 steps.\n", "incorrect mixed S3 feature count")
+    cli("check", *mixed, "--catalogue", "s3", feature.name, cwd=directory, code=2)
+    cli("check", "--catalogue", "s3,private-unknown", feature.name, cwd=directory, code=2)
+    cli("run", "--format", "junit", feature.name, cwd=directory, code=1, diagnostic=("undefined",))
+
+    def reject(line, reason):
+        cli("check", "--strict", *mixed, feature.name, cwd=directory, code=1,
+            diagnostic=(f"objects.feature:{line}", reason))
+
+    for original, invalid, line, reason in (
+        ('"report"', '"s3://private-bucket/key"', 5, "S3 binding name"),
+        ('"3s"', '"4s"', 5, "S3 wait duration"),
+        ("report.json", "private-missing.json", 5, "s3.waitMatch"),
+        ("$.body.id", "$.body..private-key", 6, "S3 JSON body field"),
+    ):
+        feature.write_text(sample.replace(original, invalid, 1), encoding="utf-8")
+        reject(line, reason)
+    feature.write_text(sample, encoding="utf-8")
+    descriptor.write_text(json.dumps(dict(report, metadata={"id": "${unknown}"})), encoding="utf-8")
+    reject(5, "define its scenario value")
+    del report["sha256From"]
+    descriptor.write_text(json.dumps(dict(report, sha256="private-digest")), encoding="utf-8")
+    reject(5, "S3 SHA-256 digest")
+
+
 def check_s3(cli, empty, source, defaults, guided, env):
     ids = check_catalogue(cli, empty, source, defaults, guided, "s3", "redis,postgresql,rabbitmq")
     expected = {"s3.present", "s3.absent"}
@@ -310,6 +391,8 @@ def check_s3(cli, empty, source, defaults, guided, env):
     finally:
         env.pop("APP_URL")
         env.pop("PLAYGROUND_TOKEN")
+    if "s3.capture" in ids:
+        check_s3_feature(cli, empty)
     print(f"All {len(ids)} S3 checks and {counts} passed offline before installation, with zero application calls.")
 
 
@@ -330,7 +413,12 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
     print("TestStandalone and TestExistingGodog passed.")
 
     def cli(*args, code=0, requests=0, diagnostic="", cwd=example):
-        result = subprocess.run([binary, *args], cwd=cwd, env=env,
+        # The same request counter catches accidental AWS, container credential
+        # or instance metadata calls. Never expose the user's AWS profile.
+        cli_env = dict(env, AWS_CONFIG_FILE=os.devnull, AWS_SHARED_CREDENTIALS_FILE=os.devnull,
+                       AWS_CONTAINER_CREDENTIALS_FULL_URI=url + "/private-credentials",
+                       AWS_EC2_METADATA_SERVICE_ENDPOINT=url, AWS_ENDPOINT_URL=url, AWS_ENDPOINT_URL_S3=url)
+        result = subprocess.run([binary, *args], cwd=cwd, env=cli_env,
                                 capture_output=True, text=True, timeout=30)
         label = "stepport " + " ".join(args)
         check_requests(label, requests)
@@ -358,7 +446,7 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
         return result.stdout
 
     require(cli("check") == "Checked 1 scenario, 3 steps.\n", "incorrect check summary")
-    snippets = json.loads(cli("snippets"))
+    snippets = snippet_export(cli("snippets"))
     catalogue = json.loads((source / "spec/steps.json").read_text())
     require(snippets.keys() == {step["id"] for step in catalogue}
             and snippets["httpclient.status"]["prefix"] == "sp-httpclient-status",
@@ -374,7 +462,7 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
         require("httpmock.windowExact" in cli("steps", "--family", "window", cwd=empty)
                 and "the HTTP response status should be 201" in
                 cli("steps", "--id", "httpclient.status", cwd=empty), "missing offline example")
-        guided = json.loads(cli("snippets", "--guided", cwd=empty))
+        guided = snippet_export(cli("snippets", "--guided", cwd=empty))
         require(guided.keys() == snippets.keys() | {"starter.health", "starter.payment"}
                 and "sp-httpclient-status" in guided["httpclient.status"]["prefix"],
                 "guided completions lost a step or prefix")

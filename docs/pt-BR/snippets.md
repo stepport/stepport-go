@@ -99,8 +99,14 @@ O modo guiado também aceita `sp-objects-present`, `sp-objects-absent`,
 
 ```sh
 stepport snippets --catalogue s3
+stepport snippets --guided --catalogue s3
 stepport snippets --guided --catalogue postgresql,rabbitmq,redis,s3
 ```
+
+Use uma única exportação JSON para a seleção desejada. O modo guiado
+agrupa os dois prefixos na mesma entrada. Por exemplo, `sp-s3-capture`
+e `sp-objects-capture` inserem o mesmo step. Para salvar um metadado,
+troque `$.body.id` por `$.metadata['report-id']` como em [P104](steps.md#objects).
 
 Selecionar o S3 acrescenta cinco steps e totaliza 104 entradas, ou 106 no
 modo guiado. Os quatro catálogos juntos somam 121 entradas, ou 123 no

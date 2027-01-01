@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"path"
 
 	"github.com/stepport/stepport-go/internal/fixture"
@@ -30,6 +31,7 @@ func (c *strictChecker) s3(id string, values []string) strictIssue {
 			return strictIssue{message: err.Error()}
 		}
 	}
+	const verify = "run the registered Go suite to verify the S3 binding, exact key, permissions"
 	if id == "s3.match" || id == "s3.waitMatch" {
 		d, err := s3match.Load(c.root, values[1])
 		if err != nil {
@@ -45,8 +47,9 @@ func (c *strictChecker) s3(id string, values []string) strictIssue {
 			}
 			c.s3Objects[name] = selected
 		}
+		return strictIssue{deferred: true, message: verify + ", byte limit, object availability and contents"}
 	}
-	return strictIssue{deferred: true, message: "run the registered Go suite to verify the S3 binding and read the exact key"}
+	return strictIssue{deferred: true, message: verify + " and object availability"}
 }
 
 func (c *strictChecker) s3Capture(name, path, key string) strictIssue {
@@ -77,17 +80,29 @@ func (c *strictChecker) s3Fixture(d s3match.Descriptor) string {
 	if c.strict {
 		for _, value := range d.Metadata {
 			if msg := c.references(value); msg != "" {
-				return msg
+				return "S3 metadata: " + msg
 			}
 		}
 		if d.LengthFrom != nil {
 			if msg := c.references(*d.LengthFrom); msg != "" {
-				return msg
+				return "S3 length template: " + msg
 			}
 		}
 	}
 	// Raw bytes are literal, even when they look like placeholders.
 	if d.JSON == "" {
+		if c.strict {
+			// A successful read must have this exact size. With a nil
+			// lookup, substitutions contribute zero to the minimum length
+			// and a digest derived from dynamic text stays unresolved.
+			resolved, err := d.Resolve(nil, len(d.Bytes))
+			if err != nil {
+				return "S3 length template exceeds the local bytes fixture size"
+			}
+			if resolved.SHA256 != nil && sha256.Sum256(d.Bytes) != *resolved.SHA256 {
+				return "S3 SHA-256 does not match the local bytes fixture"
+			}
+		}
 		return ""
 	}
 	doc, err := fixture.Structured(c.root, d.JSON)
@@ -101,7 +116,9 @@ func (c *strictChecker) s3Fixture(d s3match.Descriptor) string {
 		return "invalid S3 body fixture matcher"
 	}
 	if c.strict {
-		return c.template(doc)
+		if msg := c.template(doc); msg != "" {
+			return "S3 body fixture: " + msg
+		}
 	}
 	return ""
 }

@@ -74,16 +74,16 @@ func optionalCatalogues() map[string]catalogueDefinition {
 			check:              (*strictChecker).s3,
 			usesFixtureOptions: true,
 			family: stepFamily{
-				ID: "objects", Level: "optional", Keywords: "s3 aws object storage bucket key report",
-				Scope:   "Use s3.New in a registered Go suite for one read per attempt. The CLI only checks offline.",
+				ID: "objects", Level: "optional", Keywords: "s3 aws object storage bucket key binding report",
+				Scope:   "Use s3.New in a registered Go suite to bind names to exact keys. The CLI only checks offline.",
 				Related: []string{"reports", "values"},
 			},
 			purpose: map[string]string{
-				"s3.present":   "Confirm a complete read at the exact bound key.",
-				"s3.absent":    "Confirm absence at the exact bound key at this instant.",
-				"s3.match":     "Compare content, length and selected metadata in one read.",
-				"s3.waitMatch": "Wait for publication at the exact key and compare the first complete response.",
-				"s3.capture":   "Save one field from the verified object without another read.",
+				"s3.present":   "Confirm presence with one complete GetObject at the exact key.",
+				"s3.absent":    "Confirm absence at this instant with an authorized NoSuchKey. AccessDenied cannot prove absence.",
+				"s3.match":     "Compare body, length, content type, metadata and optional SHA-256 digest against a local descriptor in one read.",
+				"s3.waitMatch": "Wait for publication up to 3s. Retry only confirmed absence and compare the first complete response.",
+				"s3.capture":   "Save one verified JSON body or metadata field by JSONPath without another read.",
 			},
 		},
 		"rabbitmq": {

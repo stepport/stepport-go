@@ -221,8 +221,18 @@ Espere `Checked 7 scenarios, 168 steps.` na saída padrão. Com ou sem
 exige um nome de vínculo literal que siga `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
 e não aceita Data Table nem Doc String. O aviso `deferred:` indica que
 a [suíte Go](s3.md#bindings) ainda precisa conferir o vínculo, os valores
-das variáveis e a leitura real. O sucesso da verificação offline não
-comprova o acesso nem o estado do objeto.
+das variáveis e a leitura real. Por exemplo, ao verificar o
+[cenário P99](../../acceptance/s3/features/reports.feature) sem alterações,
+a CLI exibe esta linha em stderr e termina com código 0.
+
+```text
+stepport check: features/reports.feature:17: s3.present: deferred: run the registered Go suite to verify the S3 binding, exact key, permissions and object availability
+```
+
+Se o código de saída for 1, use o arquivo, a linha e o ID do step para
+localizar o erro. Para `cannot read the local S3 descriptor under the fixture root`,
+confira o caminho relativo no step e a raiz das fixtures do projeto.
+Trocar as credenciais da AWS não resolve um erro de arquivo local.
 
 Para [`s3.waitMatch`](s3.md#wait), ambos os modos exigem uma duração literal
 no formato do Go, positiva e de até `3s`. Rejeitam placeholders como
@@ -231,9 +241,11 @@ arquivos locais indicados, os tamanhos estáticos e a sintaxe de templates
 e matchers de JSON. Também conferem o formato de `sha256` ou a fixture
 indicada em `sha256From`. `--strict` confere se o cenário já definiu as
 referências nos valores dos metadados, em `lengthFrom` e no corpo estruturado.
-Os arquivos binários permanecem literais nos dois modos. Somente a suíte
-pode conferir os valores resolvidos, o limite configurado de bytes e a
-resposta do S3.
+Os arquivos binários permanecem literais nos dois modos. O modo estrito
+também rejeita um SHA-256 conhecido que diverge dos bytes locais ou um
+template de tamanho cujo texto literal já excede o tamanho do arquivo.
+Confira os bytes exatos, inclusive as quebras de linha finais. A suíte
+verifica os valores resolvidos, o limite configurado de bytes e a resposta do S3.
 
 Para [`s3.capture`](s3.md#capture), ambos os modos conferem o JSONPath e
 o nome da variável de primeiro nível. `--strict` exige uma comparação
