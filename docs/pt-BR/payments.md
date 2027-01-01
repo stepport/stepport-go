@@ -197,6 +197,7 @@ envio de notificações só em P14, P15, P39 e P42.
 | [Espera no PostgreSQL](../../acceptance/postgresql/features/wait.feature) | P85 confira a criação, capture o ID e consulte o pagamento | [Commit antes do 201](postgresql.md#storage) |
 | [Relatórios no S3](../../acceptance/s3/features/reports.feature) | P99–P104 verificam presença, ausência, integridade com base nos pagamentos enviados, [publicação antes das consultas HTTP](s3.md#wait) e [reutilização do ID capturado no HTTP](s3.md#capture) | [Verificações independentes dos relatórios](https://github.com/stepport/stepport-playground/issues/79) |
 | [Publicação adiada no S3](../../acceptance/s3/features/reports.feature) | P105 confere o ID capturado com o da resposta 202 original e o do cabeçalho `Location`. HTTP e S3 mostram dois pagamentos no relatório liberado e três em um novo relatório. A segunda retenção expira sem publicação. | [Retenções simultâneas e expiração](https://github.com/stepport/stepport-playground/issues/80) |
+| [Falha e recuperação no S3](s3.md#recovery) | Controles privados distinguem uma chave ausente, um objeto preexistente e um relatório gravado cuja resposta se perdeu. Confira um novo relatório bem-sucedido após cada falha. | [Injeção independente de falhas](https://github.com/stepport/stepport-playground/issues/81) |
 
 Uma recusa cria um registro de pagamento, por isso P02 espera 201 com `DECLINED`.
 P03 não cria registro. Repita o GET de cliente uma vez em caso de 503. Não

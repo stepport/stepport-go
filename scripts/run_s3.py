@@ -2,6 +2,8 @@
 
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, suppress
 from http.client import HTTPConnection, HTTPException
 import json
 import os
@@ -29,7 +31,7 @@ class Suite(NamedTuple):
 REPORTS = Suite(
     "TestS3Reports",
     ("P99", "P100", "P101", "P103", "P104", "P102", "neighbor", "present", "denied", "wrong-bucket", "invalid-binding",
-     "transport", "wait-missing", "wait-wrong", "wait-denied",
+     "transport", "timeout", "incomplete", "incomplete-missing", "unexpected", "wait-missing", "wait-wrong", "wait-denied",
      "valid", "reordered", "stale-id", "wrong-count", "truncated", "content-type",
      "missing-metadata", "changed-metadata"),
     (1250, 9999),
@@ -39,16 +41,18 @@ DELAYED = Suite(
     ("P105", "stale-id", "recomputed-count", "unrelated", "missing", "cancelled"),
     (1250, 9999, 2000),
 )
+FAULTS = Suite("TestS3Faults", ("isolation", "deny", "collision", "lost-ack"), (1250, 9999, 2000))
 
 
-def environments():
-    if any(k.startswith(("PLAYGROUND_S3_", "S3_")) or k in ("AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3")
+def environments(prefix=None):
+    if any(k.startswith(("PLAYGROUND_S3_", "S3_", "PEER_S3_")) or k in ("AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3")
            for k in os.environ):
         raise ValueError("Remove S3 profile settings and endpoint overrides before running")
     base = {k: v for k, v in os.environ.items()
             if not k.startswith(("COMPOSE_", "PLAYGROUND_", "AWS_", "STEPPORT_", "S3_"))
             and k not in ("APP_URL", "BANK_TIMEOUT", "CUSTOMER_PORT", "BANK_PORT")}
-    token, prefix = secrets.token_hex(32), f"runs/{secrets.token_hex(16)}/"
+    token = secrets.token_hex(32)
+    prefix = prefix or f"runs/{secrets.token_hex(16)}/"
     stack = dict(base, COMPOSE_DISABLE_ENV_FILE="1", PLAYGROUND_PORT="0", CUSTOMER_PORT="0", BANK_PORT="0", BANK_TIMEOUT="2s",
                  PLAYGROUND_TOKEN=token, PLAYGROUND_S3_PREFIX=prefix, PLAYGROUND_S3_WRITER_SECRET=secrets.token_hex(32))
     tests = dict(base, GOWORK="off", PLAYGROUND_TOKEN=token, S3_PREFIX=prefix)
@@ -135,32 +139,39 @@ def verify_tests(result, suite):
     """Do not forward SDK diagnostics, test output or Compose configuration."""
     expected = Counter([suite.test, *(suite.test + "/" + name for name in suite.cases)])
     passed = Counter()
+    complete = False
     for line in result.stdout.splitlines():
         try:
-            event = json.loads(line)
+            event = json.loads(line, object_pairs_hook=unique_fields)
             action = event["Action"]
         except (ValueError, TypeError, KeyError):
             raise RuntimeError("invalid S3 test output") from None
         name = event.get("Test")
-        if name is not None and not isinstance(name, str):
-            raise RuntimeError("invalid S3 test name")
-        if action in ("skip", "fail"):
+        if complete or ("Test" in event and not isinstance(name, str)):
+            raise RuntimeError("invalid S3 test output")
+        if action in ("skip", "fail", "build-fail"):
             label = name if name in expected else "package"
-            raise RuntimeError(f"failed or skipped S3 check: {label}")
-        if action == "pass" and name:
+            raise RuntimeError(f"S3 check {action}: {label}")
+        if action in ("start", "run", "pause", "cont", "output", "build-output"):
+            continue
+        if action != "pass":
+            raise RuntimeError("invalid S3 test action")
+        if name is None:
+            complete = True
+        else:
             passed[name] += 1
-    if result.returncode or passed != expected:
+    if result.returncode or not complete or passed != expected:
         raise RuntimeError("missing, repeated or unsuccessful S3 checks")
 
 
-def run_project(directory, suite):
-    started = time.monotonic()
-    stack, tests = environments()
-    project = "stepport-s3-" + secrets.token_hex(16)
-    print(f"Starting disposable project {project}", flush=True)
+@contextmanager
+def project(directory, prefix=None):
+    stack, tests = environments(prefix)
+    name = "stepport-s3-" + secrets.token_hex(16)
+    print(f"Starting disposable project {name}", flush=True)
 
     def compose(*args, timeout=30):
-        command = ["docker", "compose", "-p", project, "-f", "compose.yaml", "-f", "compose.s3.yaml"]
+        command = ["docker", "compose", "-p", name, "-f", "compose.yaml", "-f", "compose.s3.yaml"]
         try:
             result = subprocess.run([*command, *args], cwd=directory, env=stack, text=True,
                                     timeout=timeout, capture_output=True)
@@ -171,6 +182,41 @@ def run_project(directory, suite):
         return result.stdout
 
     try:
+        yield compose, tests
+    finally:
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
+        try:
+            compose("down", "--volumes", "--rmi", "local", timeout=90)
+            check_removed(name, stack)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+
+
+def startup_control(directory):
+    """Interrupt a real partial stack and require its removal before continuing."""
+    class StartupInterrupted(Exception):
+        pass
+
+    # Let the interruption unwind the project before accepting the result.
+    with suppress(StartupInterrupted), project(directory) as (compose, _):
+        compose("up", "--build", "--wait", "--wait-timeout", "120", "s3", timeout=420)
+        probe(port(compose, "s3", "9000"), "/health", 204)
+        # Catch only the deliberate interruption. Cancellation during startup
+        # or teardown must still stop the runner after cleanup.
+        if signal.getsignal(signal.SIGTERM) != cancel_run:
+            raise RuntimeError("missing SIGTERM handler")
+        try:
+            signal.raise_signal(signal.SIGTERM)
+        except KeyboardInterrupt:
+            raise StartupInterrupted from None
+        else:
+            raise RuntimeError("expected interruption during partial S3 setup")
+    print("Verified SIGTERM during partial S3 setup and project removal.", flush=True)
+
+
+@contextmanager
+def active_project(directory, prefix=None):
+    with project(directory, prefix) as (compose, tests):
         compose("up", "--build", "--wait", "--wait-timeout", "120", timeout=420)
         app, store = port(compose, "playground"), port(compose, "s3", "9000")
         probe(app, "/health", 200)
@@ -178,36 +224,66 @@ def run_project(directory, suite):
         journals = (port(compose, "customer"), port(compose, "bank"))
         check_journals(journals)
         tests.update(APP_URL=f"http://127.0.0.1:{app}", S3_ENDPOINT=f"http://127.0.0.1:{store}")
-        try:
-            result = subprocess.run(
-                ["go", "test", "-race", "-count=1", "-json", "-tags=acceptance", "-timeout=60s",
-                 "-run", f"^{suite.test}$", "./acceptance/s3"],
-                cwd=ROOT, env=tests, text=True, capture_output=True, timeout=240,
-            )
-        except subprocess.TimeoutExpired:
-            raise TimeoutError("S3 tests exceeded their deadline") from None
-        verify_tests(result, suite)
+        yield tests, journals
+
+
+def run_tests(tests, suite):
+    try:
+        result = subprocess.run(
+            ["go", "test", "-race", "-count=1", "-json", "-tags=acceptance", "-timeout=60s",
+             "-run", f"^{suite.test}$", "./acceptance/s3"],
+            cwd=ROOT, env=tests, text=True, capture_output=True, timeout=240,
+        )
+    except subprocess.TimeoutExpired:
+        raise TimeoutError("S3 tests exceeded their deadline") from None
+    verify_tests(result, suite)
+
+
+def run_project(directory, suite):
+    started = time.monotonic()
+    with active_project(directory) as (tests, journals):
+        run_tests(tests, suite)
         check_journals(journals, suite.payments)
-    finally:
-        previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
-        try:
-            compose("down", "--volumes", "--rmi", "local", timeout=90)
-            check_removed(project, stack)
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
     print(f"Verified {suite.test} ({len(suite.cases)} cases, {len(suite.payments)} payments) "
           f"and project removal in {time.monotonic() - started:.2f}s.", flush=True)
 
 
+def run_faults(directory):
+    started = time.monotonic()
+    common = "runs/" + secrets.token_hex(16)[:-1]
+    with (active_project(directory, common + "0/") as (a, first),
+          active_project(directory, common + "1/") as (b, second)):
+        if len({a["APP_URL"], a["S3_ENDPOINT"], b["APP_URL"], b["S3_ENDPOINT"]}) != 4:
+            raise RuntimeError("expected independent HTTP and S3 endpoints")
+        # Share only the peer's address and prefix. Both projects must stay
+        # up until both bounded probes have finished, including on failure.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            probes = []
+            for own, peer in ((a, b), (b, a)):
+                tests = dict(own, PEER_S3_ENDPOINT=peer["S3_ENDPOINT"], PEER_S3_PREFIX=peer["S3_PREFIX"])
+                probes.append(pool.submit(run_tests, tests, FAULTS))
+            for probe_result in probes:
+                probe_result.result()
+        for ports in (first, second):
+            check_journals(ports, FAULTS.payments)
+    print(f"Verified {FAULTS.test} ({len(FAULTS.cases)} cases, {len(FAULTS.payments)} payments per project) "
+          f"and both project removals in {time.monotonic() - started:.2f}s.", flush=True)
+
+
 def run(directory):
-    check_contract_fixtures(directory)
-    # P105 must start with an empty collection, independent of P102.
-    run_project(directory, REPORTS)
-    run_project(directory, DELAYED)
+    previous = signal.signal(signal.SIGTERM, cancel_run)
+    try:
+        check_contract_fixtures(directory)
+        # P105 must start with an empty collection, independent of P102.
+        run_project(directory, REPORTS)
+        run_project(directory, DELAYED)
+        startup_control(directory)
+        run_faults(directory)
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, cancel_run)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clone", type=Path, nargs="?", help="local Playground Git clone")
     args = parser.parse_args()

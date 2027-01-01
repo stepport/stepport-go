@@ -187,6 +187,7 @@ only for P14, P15, P39 and P42.
 | [PostgreSQL wait](../../acceptance/postgresql/features/wait.feature) | P85 check the creation, capture the ID and fetch the payment | [Commit before 201](postgresql.md#storage) |
 | [S3 reports](../../acceptance/s3/features/reports.feature) | P99–P104 check presence, absence, integrity against submitted payments, [publication before HTTP polling](s3.md#wait) and [HTTP reuse of a captured ID](s3.md#capture) | [Independent report checks](https://github.com/stepport/stepport-playground/issues/79) |
 | [Delayed S3 publication](../../acceptance/s3/features/reports.feature) | P105 matches the captured ID to the original 202 and its `Location`. HTTP and S3 show two payments for the released report and three for a new one. A second hold expires without publication. | [Overlapping holds and expiry](https://github.com/stepport/stepport-playground/issues/80) |
+| [S3 failure and recovery](s3.md#recovery) | Private controls distinguish a missing key, an existing object and a committed report after a lost response. Verify a new healthy job after each failure. | [Independent fault injection](https://github.com/stepport/stepport-playground/issues/81) |
 
 A decline creates a payment record, so P02 expects 201 with `DECLINED`.
 P03 creates nothing. Retry a customer GET once on 503. Do not replay a

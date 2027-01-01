@@ -1,12 +1,13 @@
 """Exercise S3 isolation and cancellation without Docker or AWS."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
 from pathlib import Path
 import signal
 import subprocess
+from threading import Barrier
 import unittest
 from unittest.mock import Mock, call, patch
 
@@ -19,7 +20,7 @@ def result(output="", code=0):
 
 def passes(suite):
     return [json.dumps({"Action": "pass", "Test": suite.test + "/" + case}) for case in suite.cases] + [
-        json.dumps({"Action": "pass", "Test": suite.test})]
+        json.dumps({"Action": "pass", "Test": suite.test}), '{"Action":"pass"}']
 
 
 def journal(bank, amounts=(1250, 9999)):
@@ -38,7 +39,8 @@ def journal(bank, amounts=(1250, 9999)):
 
 class S3Test(unittest.TestCase):
     def test_no_ambient_settings(self):
-        for key in ("AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3", "PLAYGROUND_S3_PREFIX", "S3_READER_SECRET"):
+        for key in ("AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3", "PLAYGROUND_S3_PREFIX", "S3_READER_SECRET",
+                    "PEER_S3_ENDPOINT", "PEER_S3_PREFIX", "PEER_S3_SETUP_SECRET"):
             with patch.dict(os.environ, {key: "private"}, clear=True):
                 with self.assertRaisesRegex(ValueError, "overrides"):
                     run_s3.environments()
@@ -114,33 +116,60 @@ class S3Test(unittest.TestCase):
                         run_s3.check_journals([1, 2], run_s3.DELAYED.payments)
 
     def test_complete_inventory(self):
-        for suite, other in ((run_s3.REPORTS, run_s3.DELAYED), (run_s3.DELAYED, run_s3.REPORTS)):
+        for suite, other in ((run_s3.REPORTS, run_s3.DELAYED), (run_s3.DELAYED, run_s3.FAULTS),
+                             (run_s3.FAULTS, run_s3.REPORTS)):
             lines = passes(suite)
             run_s3.verify_tests(result("\n".join(lines)), suite)
-            for bad in (lines[:-1], lines[1:], lines + lines[:1], passes(other), lines + ["private"],
-                        lines + ['{"Action":"pass","Test":["private"]}'],
-                        lines + ['{"Action":"skip"}'], lines + ['{"Action":"fail","Test":"private"}']):
+            for bad in (lines[:-1], lines[1:], lines[:1] + lines, passes(other), lines + ["private"],
+                        ['{"Action":"pass","Test":["private"]}'] + lines,
+                        ['{"Action":"private"}'] + lines, ['{"Action":["private"]}'] + lines,
+                        ['{"Action":"fail","Action":"pass","Test":"private"}'] + lines,
+                        ['{"Action":"skip"}'] + lines, ['{"Action":"fail","Test":"private"}'] + lines):
                 with self.assertRaises(RuntimeError) as ctx:
                     run_s3.verify_tests(result("\n".join(bad)), suite)
                 self.assertNotIn("private", str(ctx.exception))
             with self.assertRaises(RuntimeError):
                 run_s3.verify_tests(result("\n".join(lines), 1), suite)
 
+    def test_failure_classification_hides_raw_diagnostics(self):
+        for name, expected in (("private", "package"), ("TestS3Faults/deny", "TestS3Faults/deny")):
+            for action in ("fail", "skip"):
+                output = json.dumps({"Action": "output", "Output": "private", "Test": name})
+                failure = json.dumps({"Action": action, "Test": name, "Output": "private"})
+                with self.assertRaises(RuntimeError) as ctx:
+                    run_s3.verify_tests(result(output + "\n" + failure, 1), run_s3.FAULTS)
+                self.assertEqual(str(ctx.exception), f"S3 check {action}: {expected}")
+
     def test_independent_projects(self):
         self.exercise()
 
+    def test_external_interrupt_during_partial_teardown(self):
+        with (patch("run_s3.run_project"), patch("run_s3.run_faults") as faults,
+              patch("run_s3.check_contract_fixtures"), patch("run_s3.probe"),
+              patch("run_s3.port", return_value=1234), patch.dict(os.environ, {}, clear=True),
+              patch("subprocess.run", return_value=result()), redirect_stdout(StringIO()),
+              patch("run_s3.check_removed", side_effect=KeyboardInterrupt) as removed,
+              self.assertRaises(KeyboardInterrupt)):
+            run_s3.run(Path("fixture"))
+        removed.assert_called_once()
+        faults.assert_not_called()
+
     def test_project_cleanup(self):
-        for target in (1, 2):
+        for target in range(1, 6):
             for failure, error in (
                 ("up", RuntimeError), ("timeout", TimeoutError), ("cancel-up", KeyboardInterrupt),
                 ("test", RuntimeError), ("test-timeout", TimeoutError), ("cancel-test", KeyboardInterrupt),
             ):
+                if target == 3 and "test" in failure:
+                    continue  # Partial startup exercises only the fixture.
                 with self.subTest(target=target, failure=failure):
                     self.exercise(target, failure, error)
 
     def exercise(self, target=0, failure=None, error=None):
         calls = []
         stacks = []
+        simultaneous = Barrier(2, timeout=5)
+        suites = (run_s3.REPORTS, run_s3.DELAYED, None, run_s3.FAULTS, run_s3.FAULTS)
 
         def invoke(args, **options):
             calls.append(args)
@@ -149,6 +178,7 @@ class S3Test(unittest.TestCase):
                 self.assertNotIn("-", args)
                 if "up" in args:
                     stacks.append(options["env"])
+                    self.assertEqual("s3" in args, len(stacks) == 3)
                     if len(stacks) == target:
                         if failure == "up":
                             return result("private", 1)
@@ -157,58 +187,81 @@ class S3Test(unittest.TestCase):
                         if failure == "cancel-up":
                             run_s3.cancel_run(signal.SIGTERM, None)
                 if "port" in args:
-                    return result("127.0.0.1:1234")
+                    offset = ("playground", "s3", "customer", "bank").index(args[-2])
+                    return result(f"127.0.0.1:{1000 + 10 * len(stacks) + offset}")
             if args[0] == "go":
-                suite = (run_s3.REPORTS, run_s3.DELAYED)[len(stacks) - 1]
+                env = options["env"]
+                index = [s["PLAYGROUND_S3_PREFIX"] for s in stacks].index(env["S3_PREFIX"])
+                suite = suites[index]
                 self.assertIn(f"^{suite.test}$", args)
                 self.assertIn("-timeout=60s", args)
                 self.assertEqual(options["timeout"], 240)
-                self.assertNotIn("PLAYGROUND_S3_WRITER_SECRET", options["env"])
-                self.assertNotIn(stacks[-1]["PLAYGROUND_S3_WRITER_SECRET"], options["env"].values())
-                self.assertEqual(options["env"]["S3_PREFIX"], stacks[-1]["PLAYGROUND_S3_PREFIX"])
-                if len(stacks) == target:
+                self.assertNotIn(stacks[index]["PLAYGROUND_S3_WRITER_SECRET"], env.values())
+                if suite == run_s3.FAULTS:
+                    peer = 4 if index == 3 else 3
+                    self.assertEqual(env["PEER_S3_PREFIX"], stacks[peer]["PLAYGROUND_S3_PREFIX"])
+                    self.assertEqual(env["S3_PREFIX"][:-2], env["PEER_S3_PREFIX"][:-2])
+                    self.assertEqual(env["PEER_S3_ENDPOINT"], f"http://127.0.0.1:{1011 + 10 * peer}")
+                    for key, value in stacks[peer].items():
+                        if key.endswith(("_TOKEN", "_SECRET")):
+                            self.assertNotIn(value, env.values())
+                    simultaneous.wait()
+                if index + 1 == target:
                     if failure == "cancel-test":
                         run_s3.cancel_run(signal.SIGTERM, None)
                     if failure == "test-timeout":
                         raise subprocess.TimeoutExpired(args, 1, "private")
-                    return result("private", 1)
+                    return result('{"Action":"fail","Test":"private"}', 1)
                 return result("\n".join(passes(suite)))
             return result()
 
         output = StringIO()
         with (patch.dict(os.environ, {}, clear=True), patch("run_s3.check_contract_fixtures") as fixtures,
               patch("subprocess.run", side_effect=invoke), patch("run_s3.probe"),
-              patch("run_s3.time.monotonic", side_effect=[0, 1, 2, 5]),
-              patch("run_s3.check_journals") as journals, redirect_stdout(output)):
+              patch("run_s3.time.monotonic", side_effect=[0, 1, 2, 5, 6, 10]),
+              patch("signal.raise_signal", side_effect=lambda sig: run_s3.cancel_run(sig, None)) as interrupt,
+              patch("run_s3.check_journals") as journals, redirect_stdout(output), redirect_stderr(output)):
             if failure:
                 with self.assertRaises(error) as ctx:
                     run_s3.run(Path("fixture"))
                 self.assertNotIn("private", str(ctx.exception))
             else:
                 run_s3.run(Path("fixture"))
-                ports = (1234, 1234)
+                interrupt.assert_called_once_with(signal.SIGTERM)
                 self.assertEqual(journals.call_args_list, [
-                    call(ports), call(ports, (1250, 9999)), call(ports), call(ports, (1250, 9999, 2000)),
+                    call((1012, 1013)), call((1012, 1013), (1250, 9999)),
+                    call((1022, 1023)), call((1022, 1023), (1250, 9999, 2000)),
+                    call((1042, 1043)), call((1052, 1053)),
+                    call((1042, 1043), (1250, 9999, 2000)), call((1052, 1053), (1250, 9999, 2000)),
                 ])
                 self.assertRegex(output.getvalue(), r"TestS3Reports .*in 1\.00s")
                 self.assertRegex(output.getvalue(), r"TestS3Delayed .*in 3\.00s")
+                self.assertRegex(output.getvalue(), r"TestS3Faults .*in 4\.00s")
         fixtures.assert_called_once_with(Path("fixture"))
         self.assertNotIn("private", output.getvalue())
         starts = [i for i, args in enumerate(calls) if "up" in args]
-        self.assertEqual(len(starts), target or 2)
+        expected = 5 if target == 4 and "test" in failure else target or 5
+        self.assertEqual(len(starts), expected)
         self.assertEqual(len({calls[i][3] for i in starts}), len(starts))
         self.assertEqual(len({s["PLAYGROUND_S3_PREFIX"] for s in stacks}), len(stacks))
         secrets = [v for s in stacks for k, v in s.items() if k.endswith(("_TOKEN", "_SECRET"))]
         self.assertEqual(len(set(secrets)), 5 * len(stacks))
         for secret in secrets:
             self.assertNotIn(secret, output.getvalue())
-        # Each project must be fully removed before the next one starts.
-        for start, end in zip(starts, starts[1:] + [len(calls)]):
-            project = calls[start][3]
+        # Both fault projects stay up during the probes and unwind in reverse order.
+        active = []
+        for index, args in enumerate(calls):
+            if "up" in args:
+                self.assertEqual(len(active), 1 if len(starts) == 5 and index == starts[4] else 0)
+                active.append(args[3])
+            if "down" not in args:
+                continue
+            project = active.pop()
             self.assertRegex(project, "^stepport-s3-[0-9a-f]{32}$")
-            down, *checks = calls[end-4:end]
+            down, *checks = calls[index:index + 4]
             self.assertEqual(down[3], project)
             self.assertEqual(down[-4:], ["down", "--volumes", "--rmi", "local"])
             self.assertEqual([c[1] for c in checks], ["container", "network", "volume"])
             for command in checks:
                 self.assertIn("label=com.docker.compose.project=" + project, command)
+        self.assertFalse(active)
