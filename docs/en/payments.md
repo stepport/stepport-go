@@ -22,7 +22,7 @@ in a separate Redis project.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/8a5197b97bb3394c0b74298ebbf43f2807947019),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/b55818ba2bd4fd8704023e6671e9e5bac90f88ea),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 For P14, P15, P39 and P42 it adds a third instance and recreates the Playground with
 notifications enabled. It uses temporary loopback ports and removes its stack
@@ -124,7 +124,7 @@ for routing, inspection and isolation.
 ## Verify notifications
 
 For external services, first finish the run above. Start the Playground
-with its [notification overlay](https://github.com/stepport/stepport-playground/blob/8a5197b97bb3394c0b74298ebbf43f2807947019/docs/en/index.md#notifications).
+with its [notification overlay](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/en/index.md#notifications).
 Keep the other environment variables and update any changed ports.
 Run just the [notification tests](../../acceptance/notifications_test.go)
 using [notifications.yaml](../../acceptance/notifications.yaml).

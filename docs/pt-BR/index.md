@@ -76,6 +76,8 @@ pode deixar um objeto completo no armazenamento.
 
 Para uma exportação CSV, [compare um consumidor de estoque com o cliente direto do S3](s3-adoption.md).
 Leia o ID do lote nos metadados verificados e use-o em uma consulta HTTP pública.
+Antes de experimentar a extensão, confira a [compatibilidade com a v0.8.0
+e os limites dos testes locais de S3](s3-compatibility.md).
 
 <a id="compatibility"></a>
 ## Verifique a compatibilidade

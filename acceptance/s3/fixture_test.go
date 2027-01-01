@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"net"
@@ -37,11 +38,12 @@ const (
 )
 
 type fixture struct {
-	endpoint, prefix      string
-	probe, setup, cleanup *awss3.Client
-	reports               map[string]*reportObject // nil when the exact key should be absent
-	expectedAttempts      int
-	attemptsByID          map[string]publication
+	endpoint, prefix         string
+	probe, setup, cleanup    *awss3.Client
+	reports                  map[string]*reportObject // nil when the exact key should be absent
+	expectedAttempts         int
+	readerAttempts, injected int
+	attemptsByID             map[string]publication
 }
 
 type publication struct {
@@ -312,4 +314,10 @@ func (f *fixture) removeReports(t *testing.T) {
 		f.remove(t, f.prefix, id)
 	}
 	f.counts(t, f.expectedAttempts, 0)
+	if !t.Failed() {
+		if _, err := fmt.Fprintf(t.Output(), "S3 attempts GET=%d injected=%d PUT=%d\n",
+			f.readerAttempts, f.injected, f.expectedAttempts); err != nil {
+			t.Error("could not report S3 attempt counts")
+		}
+	}
 }

@@ -131,6 +131,8 @@ Run `python3 -B scripts/run_inventory.py` for the [independent CSV consumer](doc
 Keep the inventory application in a separate process and compare both readers
 with the same permissions and deadlines.
 When the shared Playground pin changes, rerun all suites.
+For the [S3 compatibility review](docs/en/s3-compatibility.md), use a full clone
+with the v0.8.0 tag and run `python3 -B scripts/compare_s3.py`.
 
 ## Check a release candidate
 

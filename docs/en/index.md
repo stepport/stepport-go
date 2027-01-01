@@ -75,6 +75,8 @@ leave a complete object behind.
 
 For a CSV export, [compare an inventory consumer with the direct S3 client](s3-adoption.md).
 Read the batch ID from verified metadata and use it for a public HTTP lookup.
+Review [compatibility with v0.8.0 and the limits of local S3 testing](s3-compatibility.md)
+before trying the extension.
 
 <a id="compatibility"></a>
 ## Check compatibility

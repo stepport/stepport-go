@@ -183,7 +183,7 @@ go test -race ./rabbitmq ./acceptance/rabbitmq
 python3 -B scripts/run_rabbitmq.py
 ```
 
-The [runner](../../scripts/run_rabbitmq.py) builds [Playground 8a5197b](https://github.com/stepport/stepport-playground/blob/8a5197b97bb3394c0b74298ebbf43f2807947019/docs/en/rabbitmq-run.md)
+The [runner](../../scripts/run_rabbitmq.py) builds [Playground b55818b](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/en/rabbitmq-run.md)
 from the shared pin. It verifies the image digest and contract, starts
 fresh projects with disposable credentials, and removes them on exit.
 P86 checks a 201, both downstream calls and an independent copy. Controls
