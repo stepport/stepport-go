@@ -49,7 +49,7 @@ estourar o prazo por ID desatualizado, contagem recalculada e relatório ausente
 <a id="records"></a>
 ## Verifique um registro pelo nome
 
-A [v0.8.0](getting-started.md#consumer) mantém `NewRecords` e
+A [candidata à v0.9.0](getting-started.md#consumer) mantém `NewRecords` e
 os [cenários de relatórios](../../acceptance/redis/features/reports.feature)
 da v0.7.0. O leitor da v0.6.0 oferece apenas o P31. Para um relatório
 retido, registre uma única vez o leitor restrito com o mesmo ID de execução
@@ -175,9 +175,10 @@ uma liberação, três pagamentos e três chamadas a cada dependência.
 <a id="register"></a>
 ## Registre a asserção em Go
 
-No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
-em `v0.8.0`, a mesma tag da CLI e da biblioteca. Os comandos verificam a
-correspondência dos steps registrados sem conexão com o Redis.
+Para a candidata à v0.9.0, mantenha `revision` em
+`46e9572e95995bff199ea9927f08d24c8ee2035e` no [módulo do guia inicial](getting-started.md#consumer).
+Use esse commit para o exemplo, a CLI, a biblioteca e a extensão.
+Os comandos verificam os steps registrados sem conexão com o Redis.
 
 ```sh
 go get "github.com/stepport/stepport-go/redis@$revision"

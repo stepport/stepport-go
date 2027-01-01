@@ -46,9 +46,11 @@ biblioteca a seguir. A CLI só precisa de um serviço ativo para a [execução](
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-Use a [tag v0.8.0](https://github.com/stepport/stepport-go/releases/tag/v0.8.0)
-para o exemplo, a CLI, a biblioteca e as extensões opcionais. Se o clone
-ainda não tiver a tag, execute `git fetch origin tag v0.8.0` primeiro.
+Use o [commit integrado do S3](https://github.com/stepport/stepport-go/commit/46e9572e95995bff199ea9927f08d24c8ee2035e)
+para o exemplo, a CLI, a biblioteca e as extensões opcionais durante a análise
+da v0.9.0. Se o clone ainda não tiver esse commit, execute `git fetch origin main`.
+Para a versão estável, use o [guia da v0.8.0](https://github.com/stepport/stepport-go/blob/8250509cde2ac3fd6174063f63dd406016671eb8/docs/pt-BR/getting-started.md#consumer)
+com `revision=v0.8.0`. Essa versão é anterior ao S3.
 
 Comece na raiz de um clone completo. Use o mesmo terminal até o fim para
 manter o caminho do repositório (`repo`), a versão (`revision`), o diretório
@@ -60,7 +62,7 @@ desativa os workspaces do Go neste terminal e usa um módulo novo sem
 
 ```sh
 repo=$PWD
-revision=v0.8.0
+revision=46e9572e95995bff199ea9927f08d24c8ee2035e
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -81,7 +83,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = 'v0.8.0'
+$revision = '46e9572e95995bff199ea9927f08d24c8ee2035e'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -107,7 +109,7 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar `v0.8.0`.
+Ambas devem indicar a mesma pseudoversão do Go com o sufixo `-46e9572e9599`.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -159,6 +161,9 @@ Os dois comandos dispensam requisições. A [verificação HTTP padrão](check.m
 ignora o conteúdo das fixtures. Use `check --strict` para inspecionar as fixtures
 HTTP. Os steps selecionados de [persistência](check.md#storage) e
 [RabbitMQ](check.md#messaging) verificam suas fixtures nos dois modos.
+As [comparações de S3](check.md#objects) também validam o descritor e os
+arquivos locais nos dois modos. Só a suíte Go com a extensão registrada
+lê o objeto de fato.
 
 <a id="service"></a>
 ## Execute contra um serviço de teste
@@ -206,40 +211,39 @@ A seguir, [crie e consulte um pagamento](learn-http.md#payment) usando
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-O StepPort Go v0.8.0 mantém os 99 steps integrados e as 12 formas opcionais
-de persistência. A CLI e o exemplo HTTP dispensam drivers de banco de dados
-e de AMQP. Use `--catalogue` com `steps`, `snippets` e `check` para escrever
-cenários offline. O comando `run` executa apenas os steps integrados.
+A candidata à v0.9.0 mantém os 99 steps integrados, as 12 formas de persistência
+e as cinco do RabbitMQ. A CLI e o exemplo HTTP não incorporam o SDK da AWS.
+Use `--catalogue` com `steps`, `snippets` e `check` para escrever cenários offline.
+O comando `run` executa apenas os steps integrados.
 
-No módulo temporário, liste os cinco steps de RabbitMQ e exporte
-[snippets guiados](snippets.md#messaging) para as três extensões.
-Esses comandos dispensam serviços ativos e credenciais.
+Liste os cinco steps do S3 e exporte [snippets guiados](snippets.md#objects) das
+quatro extensões. Esses comandos dispensam serviços e credenciais.
 
 **Shell POSIX**
 
 ```sh
-"$stepport" steps --catalogue rabbitmq --family messaging
-"$stepport" snippets --guided --catalogue rabbitmq,redis,postgresql > "$consumer/all.code-snippets"
+"$stepport" steps --catalogue s3 --family objects
+"$stepport" snippets --guided --catalogue s3,rabbitmq,redis,postgresql > "$consumer/all.code-snippets"
 ```
 
 **PowerShell 7 no Windows**
 
 ```powershell
-& $stepport steps --catalogue rabbitmq --family messaging
-& $stepport snippets --guided --catalogue 'rabbitmq,redis,postgresql' |
+& $stepport steps --catalogue s3 --family objects
+& $stepport snippets --guided --catalogue 's3,rabbitmq,redis,postgresql' |
     Set-Content -LiteralPath (Join-Path $consumer 'all.code-snippets') -Encoding utf8NoBOM
 ```
 
-Espere cinco entradas em `messaging` e 118 snippets em `all.code-snippets`,
-incluindo os steps integrados e dois modelos de feature. Use a CLI
-para [verificar offline 13 cenários de RabbitMQ e dez de persistência](release-notes.md#preview).
+Espere cinco entradas em `objects` e 123 snippets em `all.code-snippets`,
+incluindo os steps integrados e dois modelos de feature. Em seguida,
+[verifique os 30 cenários opcionais offline](release-notes.md#preview).
 
-Para executar steps opcionais, instale a extensão de [RabbitMQ](rabbitmq.md#registration),
-[PostgreSQL](postgresql.md#read) ou [Redis](redis.md#register) na mesma
-revisão da biblioteca e registre a extensão em uma [suíte Go](core.md#existing).
-Confira o [guia de atualização](release-notes.md#compatibility) e guarde os
-[comandos de reversão para a v0.7.0](release-notes.md#rollback) junto
-à configuração de CI.
+Para executar steps opcionais, instale a extensão de [S3](s3.md#bindings),
+[RabbitMQ](rabbitmq.md#registration), [PostgreSQL](postgresql.md#read) ou
+[Redis](redis.md#register) na mesma revisão da biblioteca e registre a extensão
+em uma [suíte Go](core.md#existing). Confira o [guia de atualização](release-notes.md#compatibility)
+e guarde os [comandos de reversão para a v0.8.0](release-notes.md#rollback)
+junto à configuração de CI.
 
 Esta revisão testa o [Playground b55818b](https://github.com/stepport/stepport-playground/tree/b55818ba2bd4fd8704023e6671e9e5bac90f88ea)
 com WireMock 3.13.2-3. O Playground tem versionamento independente.

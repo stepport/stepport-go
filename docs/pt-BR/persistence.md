@@ -7,7 +7,7 @@ uma chave que deveria expirar. Neste checkout, use [P30](postgresql.md#replay),
 Verifique [históricos mistos e valores tipados em P82–P83](postgresql.md#rows).
 Aguarde [um relatório em cache no P84](redis.md#wait) ou [um resultado completo no P85](postgresql.md#wait)
 e use um ID verificado em outra requisição HTTP. A
-[v0.8.0](getting-started.md#consumer) mantém as 12 formas de
+[candidata à v0.9.0](getting-started.md#consumer) mantém as 12 formas de
 persistência da [v0.7.0](https://github.com/stepport/stepport-go/releases/tag/v0.7.0).
 Use o [guia de adoção](persistence-adoption.md) para conferir os exemplos offline
 e executá-los com os leitores registrados.

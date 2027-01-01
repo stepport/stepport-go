@@ -129,5 +129,5 @@ desempenho em produção.
 - Ao terminar, descarte o módulo temporário e a CLI. Em um consumidor
   existente, restaure as features, o registro, as fixtures e os arquivos
   do módulo anteriores ao ensaio. Remova o `replace` local, restaure a
-  biblioteca e a CLI juntas na v0.8.0 e repita o [guia inicial HTTP](getting-started.md#consumer).
+  biblioteca e a CLI juntas na v0.8.0 e repita o [teste HTTP após a reversão](release-notes.md#rollback).
   Essa versão é anterior ao S3. Mantenha a verificação direta com o SDK se necessário.
