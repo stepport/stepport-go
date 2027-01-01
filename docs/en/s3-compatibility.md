@@ -129,7 +129,7 @@ for the times. Build caches and scheduling affect these measurements.
    at the failing step. [This limitation predates S3](rabbitmq-adoption.md#troubleshoot).
 4. To roll back, remove the registration and local module replacement.
    Restore the saved files, CLI and library at v0.8.0 together and rerun
-   the [HTTP quickstart](getting-started.md#consumer). Retain a direct SDK
+   the [HTTP check after rollback](release-notes.md#rollback). Retain a direct SDK
    check if the export still needs coverage.
 
 <a id="limits"></a>

@@ -9,9 +9,10 @@ para verificar o recebimento até o prazo e contar as entregas no intervalo comp
 <a id="registration"></a>
 ## Registre um observador
 
-No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
-em `v0.8.0`, a mesma tag da CLI e da biblioteca. Instale a extensão e
-confira o registro sem um broker.
+Para a candidata à v0.9.0, mantenha `revision` em
+`46e9572e95995bff199ea9927f08d24c8ee2035e` no [módulo do guia inicial](getting-started.md#consumer).
+Use esse commit para o exemplo, a CLI, a biblioteca e a extensão.
+Instale a extensão e confira o registro sem um broker.
 
 ```sh
 go get "github.com/stepport/stepport-go/rabbitmq@$revision"

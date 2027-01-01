@@ -124,5 +124,5 @@ cannot predict production performance.
 - To leave the trial, discard the temporary module and CLI. In an existing
   consumer, restore the pre-trial features, registration, fixtures and module
   files. Remove the local replacement, restore the v0.8.0 library and CLI
-  together and rerun the [HTTP quickstart](getting-started.md#consumer).
+  together and rerun the [HTTP check after rollback](release-notes.md#rollback).
   That version predates S3. Keep the direct SDK check if still needed.

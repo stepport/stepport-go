@@ -138,7 +138,7 @@ compilação e o escalonamento afetam essas medições.
    step que falha. [Essa limitação é anterior ao S3](rabbitmq-adoption.md#troubleshoot).
 4. Para reverter, remova o registro e a substituição local do módulo.
    Restaure os arquivos salvos, a CLI e a biblioteca na v0.8.0 em conjunto.
-   Repita o [guia rápido de HTTP](getting-started.md#consumer). Mantenha a
+   Repita o [teste HTTP após a reversão](release-notes.md#rollback). Mantenha a
    verificação direta com o SDK se ainda precisar testar a exportação.
 
 <a id="limits"></a>
