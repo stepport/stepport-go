@@ -115,7 +115,8 @@ for the times. Build caches and scheduling affect these measurements.
 ## Try one read and roll back
 
 1. Keep a copy of the pre-trial module files, fixtures, features and snippets.
-   Build the CLI and library from the same [checkout](s3-adoption.md#install).
+   [Install the CLI and library at v0.9.0](getting-started.md#consumer) or
+   build both from the same [checkout](s3-adoption.md#install) for the sample.
    The v0.8.0 release predates S3.
 2. Register [`s3.New`](s3.md#bindings) once. Use an explicit region, local
    endpoint, synthetic reader credentials, a fresh prefix and a byte limit.
@@ -127,9 +128,9 @@ for the times. Build caches and scheduling affect these measurements.
    failure elements. In longer cases [Godog v0.16.0](s3-adoption.md#troubleshooting)
    can report a passed status alongside a failure. End negative controls
    at the failing step. [This limitation predates S3](rabbitmq-adoption.md#troubleshoot).
-4. To roll back, remove the registration and local module replacement.
+4. To roll back, remove the registration and any local module replacement.
    Restore the saved files, CLI and library at v0.8.0 together and rerun
-   the [HTTP quickstart](getting-started.md#consumer). Retain a direct SDK
+   the [HTTP check after rollback](release-notes.md#rollback). Retain a direct SDK
    check if the export still needs coverage.
 
 <a id="limits"></a>
@@ -142,5 +143,5 @@ session expiry, conditional operations, billing and persistent cleanup remain
 unverified. The Playground writer accepts only its fixture. The reader lacks
 `ExpectedBucketOwner`. Require [reviewed adapters and explicit approval](s3-aws.md#approval)
 for the account, scope, cost and cleanup before any live run.
-Review the [next cycle](https://github.com/stepport/stepport-go/issues/16)
-and any release separately.
+See the [v0.9.0 release notes](release-notes.md) and the
+[roadmap](https://github.com/stepport/stepport-go/issues/16) for the next cycle.

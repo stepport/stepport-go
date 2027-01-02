@@ -15,12 +15,10 @@ introduced the named readers and `--catalogue`. If you are upgrading from
 v0.6.0, keep your features, module files, CLI and editor settings together
 for [rollback](#rollback). The 99 built-ins work without either storage driver.
 
-In the [quickstart module](getting-started.md#consumer), set `revision`
-to `v0.8.0` for both the CLI and the library. Install the CLI with
-`go install "github.com/stepport/stepport-go/cmd/stepport@$revision"`.
-When you choose a reader, use that same revision in the
-[Redis](redis.md#register) or [PostgreSQL](postgresql.md#read) installation
-commands. Check the module version with `go list -m github.com/stepport/stepport-go`.
+The [quickstart](getting-started.md#consumer) sets `revision` to
+`v0.9.0` for the example, CLI and library. Keep that value when you install the
+[Redis](redis.md#register) or [PostgreSQL](postgresql.md#read) reader.
+Check the module version with `go list -m github.com/stepport/stepport-go`.
 
 | Task | Choose |
 |---|---|

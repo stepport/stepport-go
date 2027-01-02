@@ -10,8 +10,8 @@ to check eventual receipt and count deliveries over a full interval.
 ## Register an observer
 
 In the [quickstart module](getting-started.md#consumer), keep `revision`
-set to `v0.8.0` to match the CLI and library. Install the extension and
-check registration without a broker.
+set to `v0.9.0` to match the CLI and library.
+Install the extension and check registration without a broker.
 
 ```sh
 go get "github.com/stepport/stepport-go/rabbitmq@$revision"

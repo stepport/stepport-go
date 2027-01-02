@@ -46,7 +46,7 @@ out for a stale ID, a recomputed count and a missing report.
 <a id="records"></a>
 ## Check a named record
 
-[StepPort Go v0.8.0](getting-started.md#consumer) keeps `NewRecords` and
+[StepPort Go v0.9.0](getting-started.md#consumer) keeps `NewRecords` and
 the [report scenarios](../../acceptance/redis/features/reports.feature) from
 v0.7.0. The v0.6.0 reader supports P31 only. For a held report,
 register the scoped reader once with the same run ID as the
@@ -166,8 +166,8 @@ three payments and three calls to each dependency.
 ## Register the assertion in Go
 
 In the [quickstart module](getting-started.md#consumer), keep `revision`
-set to `v0.8.0` to match the CLI and library. These commands check the
-registered forms without connecting to Redis.
+set to `v0.9.0` to match the CLI and library.
+These commands check the registered forms without connecting to Redis.
 
 ```sh
 go get "github.com/stepport/stepport-go/redis@$revision"

@@ -21,8 +21,12 @@ required. Building may download modules.
 <a id="install"></a>
 ## Install the sample in a temporary module
 
-Use the CLI and library from the same checkout. Leave `STEPPORT_` overrides
-unset. The following commands retain a copy for editing in `$tmp`.
+For your own module, follow the [v0.9.0 quickstart](getting-started.md#consumer)
+and [install the S3 extension](s3.md#bindings) using the same tag.
+
+The sample below builds the CLI and library from the same checkout.
+Leave `STEPPORT_` overrides unset. The commands retain a copy for editing
+in `$tmp`.
 
 ```sh
 root=$(pwd)
@@ -124,5 +128,5 @@ cannot predict production performance.
 - To leave the trial, discard the temporary module and CLI. In an existing
   consumer, restore the pre-trial features, registration, fixtures and module
   files. Remove the local replacement, restore the v0.8.0 library and CLI
-  together and rerun the [HTTP quickstart](getting-started.md#consumer).
+  together and rerun the [HTTP check after rollback](release-notes.md#rollback).
   That version predates S3. Keep the direct SDK check if still needed.

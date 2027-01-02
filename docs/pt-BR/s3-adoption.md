@@ -21,8 +21,12 @@ conta AWS. O build pode baixar módulos.
 <a id="install"></a>
 ## Instale o exemplo em um módulo temporário
 
-Use a CLI e a biblioteca da mesma revisão. Deixe as variáveis `STEPPORT_`
-sem definir. Os comandos abaixo mantêm uma cópia para edição em `$tmp`.
+Em seu próprio módulo, siga o [guia inicial da v0.9.0](getting-started.md#consumer)
+e [instale a extensão do S3](s3.md#bindings) com a mesma tag.
+
+O exemplo abaixo compila a CLI e a biblioteca a partir da mesma revisão.
+Deixe as variáveis `STEPPORT_` sem definir. Os comandos mantêm uma cópia
+para edição em `$tmp`.
 
 ```sh
 root=$(pwd)
@@ -129,5 +133,5 @@ desempenho em produção.
 - Ao terminar, descarte o módulo temporário e a CLI. Em um consumidor
   existente, restaure as features, o registro, as fixtures e os arquivos
   do módulo anteriores ao ensaio. Remova o `replace` local, restaure a
-  biblioteca e a CLI juntas na v0.8.0 e repita o [guia inicial HTTP](getting-started.md#consumer).
+  biblioteca e a CLI juntas na v0.8.0 e repita o [teste HTTP após a reversão](release-notes.md#rollback).
   Essa versão é anterior ao S3. Mantenha a verificação direta com o SDK se necessário.

@@ -11,9 +11,9 @@ Veja no [exercício de HTTP](learn-http.md) como um pagamento se recupera de uma
 [Execute seu primeiro cenário HTTP](getting-started.md) em um módulo Go
 limpo ou contra um serviço externo. [Encontre um step por tarefa](steps.md)
 para verificar uma resposta, inspecionar uma nova tentativa ou detectar
-uma notificação duplicada. Leia as [notas da v0.8.0](release-notes.md)
-para [verificar os 23 cenários opcionais offline](release-notes.md#preview)
-ou [voltar à v0.7.0](release-notes.md#rollback).
+uma notificação duplicada. Leia as [notas da versão v0.9.0](release-notes.md)
+para [verificar os 30 cenários opcionais offline](release-notes.md#preview)
+ou [voltar à v0.8.0](release-notes.md#rollback).
 [Busque um step offline](steps.md#cli) por tarefa, ID ou família.
 [Complete steps Gherkin no VS Code](snippets.md) ao escrever features.
 [Verifique a seleção sem acessar a rede](check.md) antes de iniciar serviços.
