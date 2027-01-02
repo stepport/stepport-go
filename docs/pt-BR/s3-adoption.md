@@ -21,8 +21,12 @@ conta AWS. O build pode baixar módulos.
 <a id="install"></a>
 ## Instale o exemplo em um módulo temporário
 
-Use a CLI e a biblioteca da mesma revisão. Deixe as variáveis `STEPPORT_`
-sem definir. Os comandos abaixo mantêm uma cópia para edição em `$tmp`.
+Em seu próprio módulo, siga o [guia inicial da v0.9.0](getting-started.md#consumer)
+e [instale a extensão do S3](s3.md#bindings) com a mesma tag.
+
+O exemplo abaixo compila a CLI e a biblioteca a partir da mesma revisão.
+Deixe as variáveis `STEPPORT_` sem definir. Os comandos mantêm uma cópia
+para edição em `$tmp`.
 
 ```sh
 root=$(pwd)

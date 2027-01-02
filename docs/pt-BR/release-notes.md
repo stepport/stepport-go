@@ -1,18 +1,20 @@
 <a id="overview"></a>
-# Candidata à versão v0.9.0 do StepPort Go
+# Notas da versão v0.9.0 do StepPort Go
 
 A API informa que o relatório está pronto. Um cliente independente consegue
 lê-lo na chave prometida? O conteúdo reflete os pagamentos que existiam na
-hora da solicitação? A candidata acrescenta **cinco steps opcionais de S3
+hora da solicitação? A v0.9.0 acrescenta **cinco steps opcionais de S3
 para leitura** que respondem a essas perguntas pela mesma API usada pelo consumidor.
 
-[Instale a CLI e a biblioteca](getting-started.md#consumer) a partir do
-[commit integrado](https://github.com/stepport/stepport-go/commit/46e9572e95995bff199ea9927f08d24c8ee2035e)
-durante a análise da [issue #210](https://github.com/stepport/stepport-go/issues/210).
-Use a mesma revisão nos exemplos e nas extensões. A
-[versão estável v0.8.0](https://github.com/stepport/stepport-go/releases/tag/v0.8.0)
-é anterior ao S3. A [análise de compatibilidade](s3-compatibility.md) recomenda
-testes isolados em Go. **A validação na AWS continua pendente.**
+[Instale a CLI e a biblioteca](getting-started.md#consumer) a partir da
+[tag v0.9.0](https://github.com/stepport/stepport-go/releases/tag/v0.9.0).
+Use a mesma tag para o exemplo e as extensões opcionais. Em um módulo Go
+existente, execute `go install github.com/stepport/stepport-go/cmd/stepport@v0.9.0`
+e `go get github.com/stepport/stepport-go@v0.9.0`.
+
+Consulte as verificações da versão na [issue #210](https://github.com/stepport/stepport-go/issues/210).
+A [análise de compatibilidade](s3-compatibility.md) recomenda testes isolados em Go.
+**A validação na AWS continua pendente.**
 
 <a id="changes"></a>
 ## O que mudou desde a v0.8.0

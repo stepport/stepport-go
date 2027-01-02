@@ -10,7 +10,7 @@ Follow the [short HTTP lesson](learn-http.md) to see a payment recover after a f
 [Run your first HTTP scenario](getting-started.md) in a clean Go module
 or against an external service. [Find a step by task](steps.md) to check
 a response, inspect a retry or detect a duplicate notification.
-Read the [v0.9.0 candidate notes](release-notes.md) to
+Read the [v0.9.0 release notes](release-notes.md) to
 [check all 30 optional scenarios offline](release-notes.md#preview) or
 [return to v0.8.0](release-notes.md#rollback).
 [Search for a step offline](steps.md#cli) by task, ID or family.

@@ -46,11 +46,9 @@ biblioteca a seguir. A CLI só precisa de um serviço ativo para a [execução](
 <a id="consumer"></a>
 ## Instale a CLI e a biblioteca
 
-Use o [commit integrado do S3](https://github.com/stepport/stepport-go/commit/46e9572e95995bff199ea9927f08d24c8ee2035e)
-para o exemplo, a CLI, a biblioteca e as extensões opcionais durante a análise
-da v0.9.0. Se o clone ainda não tiver esse commit, execute `git fetch origin main`.
-Para a versão estável, use o [guia da v0.8.0](https://github.com/stepport/stepport-go/blob/8250509cde2ac3fd6174063f63dd406016671eb8/docs/pt-BR/getting-started.md#consumer)
-com `revision=v0.8.0`. Essa versão é anterior ao S3.
+Use a [tag v0.9.0](https://github.com/stepport/stepport-go/releases/tag/v0.9.0)
+para o exemplo, a CLI, a biblioteca e as extensões opcionais. Se o clone
+ainda não tiver a tag, execute `git fetch origin tag v0.9.0` primeiro.
 
 Comece na raiz de um clone completo. Use o mesmo terminal até o fim para
 manter o caminho do repositório (`repo`), a versão (`revision`), o diretório
@@ -62,7 +60,7 @@ desativa os workspaces do Go neste terminal e usa um módulo novo sem
 
 ```sh
 repo=$PWD
-revision=46e9572e95995bff199ea9927f08d24c8ee2035e
+revision=v0.9.0
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -83,7 +81,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = '46e9572e95995bff199ea9927f08d24c8ee2035e'
+$revision = 'v0.9.0'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -109,7 +107,7 @@ go test -count=1 -v ./...
 ```
 
 Compare a versão do StepPort na linha `mod` do binário com a de `go list -m`.
-Ambas devem indicar a mesma pseudoversão do Go com o sufixo `-46e9572e9599`.
+Ambas devem indicar `v0.9.0`.
 
 Os testes `TestStandalone` e `TestExistingGodog` devem passar. Escolha uma
 das abordagens no seu projeto. Em [health_test.go](../../examples/http/health_test.go),
@@ -211,7 +209,7 @@ A seguir, [crie e consulte um pagamento](learn-http.md#payment) usando
 <a id="candidate"></a>
 ## Compatibilidade e reversão
 
-A candidata à v0.9.0 mantém os 99 steps integrados, as 12 formas de persistência
+O StepPort Go v0.9.0 mantém os 99 steps integrados, as 12 formas de persistência
 e as cinco do RabbitMQ. A CLI e o exemplo HTTP não incorporam o SDK da AWS.
 Use `--catalogue` com `steps`, `snippets` e `check` para escrever cenários offline.
 O comando `run` executa apenas os steps integrados.

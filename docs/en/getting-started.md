@@ -46,11 +46,9 @@ library below. The CLI needs a running service only for [execution](#service).
 <a id="consumer"></a>
 ## Install the CLI and library
 
-Use the [integrated S3 commit](https://github.com/stepport/stepport-go/commit/46e9572e95995bff199ea9927f08d24c8ee2035e)
-for the example, CLI, library and optional extensions while v0.9.0 is under
-review. If your clone lacks this commit, run `git fetch origin main`.
-For the stable release, use the [v0.8.0 guide](https://github.com/stepport/stepport-go/blob/8250509cde2ac3fd6174063f63dd406016671eb8/docs/en/getting-started.md#consumer)
-with `revision=v0.8.0`. That version predates S3.
+Use the [v0.9.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.9.0)
+for the example, CLI, library and optional extensions. If your clone
+lacks the tag, run `git fetch origin tag v0.9.0` first.
 
 Start at the root of a full clone. Stay in the same terminal to keep the
 repository path (`repo`), version (`revision`), temporary module directory
@@ -61,7 +59,7 @@ in this terminal and uses a new module without a local `replace`.
 
 ```sh
 repo=$PWD
-revision=46e9572e95995bff199ea9927f08d24c8ee2035e
+revision=v0.9.0
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -82,7 +80,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = '46e9572e95995bff199ea9927f08d24c8ee2035e'
+$revision = 'v0.9.0'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -108,7 +106,7 @@ go test -count=1 -v ./...
 ```
 
 Compare the StepPort version in the binary's `mod` line with `go list -m`.
-Both should show the same Go pseudo-version ending in `-46e9572e9599`.
+Both should show `v0.9.0`.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -207,7 +205,7 @@ Next, [create and retrieve a payment](learn-http.md#payment) using
 <a id="candidate"></a>
 ## Compatibility and rollback
 
-The v0.9.0 candidate keeps all 99 built-ins, 12 storage forms and five
+StepPort Go v0.9.0 keeps all 99 built-ins, 12 storage forms and five
 RabbitMQ forms. The CLI and HTTP example do not link the AWS SDK.
 Use `--catalogue` with `steps`, `snippets` and `check` for offline authoring.
 The `run` command executes built-ins only.

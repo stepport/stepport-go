@@ -1,7 +1,7 @@
 # StepPort Go
 
 StepPort Go runs Gherkin component tests with Godog.
-With the [v0.9.0 candidate](docs/en/release-notes.md), submit a report
+With [StepPort Go v0.9.0](docs/en/release-notes.md), submit a report
 over HTTP and check the resulting object through the S3 API. Compare its
 contents and metadata, then use a verified field in a follow-up request.
 The five new steps are read-only and opt-in. The 99 built-ins, 12 storage
@@ -17,7 +17,7 @@ forms and five RabbitMQ forms remain available.
 
 [Check an S3 report](docs/en/s3.md) · [Verifique um relatório no S3](docs/pt-BR/s3.md)
 
-## Try the v0.9.0 candidate without Docker
+## Try v0.9.0 without Docker
 
 In a full clone with Go 1.26.12 or a newer 1.26 patch, leave `EXAMPLE_URL` and
 `STEPPORT_` overrides unset. Run `go test -count=1 -v ./examples/http` to try
@@ -25,15 +25,13 @@ both Go integrations against temporary local servers.
 
 To install in a clean module, follow the [PowerShell guide](docs/en/getting-started.md#consumer)
 or use the POSIX commands below with Git and tar.
-Use the [integrated S3 commit](https://github.com/stepport/stepport-go/commit/46e9572e95995bff199ea9927f08d24c8ee2035e)
-for the example, CLI, library and optional extensions while v0.9.0 is under
-review. If your clone lacks this commit, run `git fetch origin main`.
-For the stable release, use the [v0.8.0 guide](https://github.com/stepport/stepport-go/blob/8250509cde2ac3fd6174063f63dd406016671eb8/docs/en/getting-started.md#consumer)
-with `revision=v0.8.0`. That version predates S3.
+Use the [v0.9.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.9.0)
+for the example, CLI, library and optional extensions. If your clone
+lacks the tag, run `git fetch origin tag v0.9.0` first.
 
 ```sh
 repo=$PWD
-revision=46e9572e95995bff199ea9927f08d24c8ee2035e
+revision=v0.9.0
 consumer=$(mktemp -d)
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
 cd "$consumer"
