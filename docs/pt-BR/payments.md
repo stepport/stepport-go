@@ -22,7 +22,7 @@ instante de expiração no Redis após cada requisição. Os
 
 Na raiz do repositório, use Go 1.26, Python 3.12, Git e Docker Compose v2
 com `--wait`. O [executor](../../scripts/run_payment.py) obtém a
-[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/4b892b40162337d4649e880e1848f143f444e2dc),
+[revisão fixada do Playground](https://github.com/stepport/stepport-playground/tree/b55818ba2bd4fd8704023e6671e9e5bac90f88ea),
 compila a aplicação localmente e inicia duas instâncias do WireMock 3.13.2-3
 com imagem fixada por digest. Para P14, P15, P39 e P42, adiciona uma terceira instância
 e recria o Playground com notificações ativadas. Usa portas locais temporárias
@@ -132,7 +132,7 @@ Consulte o [guia de mocks](http-mock.md) para roteamento, inspeção e isolament
 ## Verifique as notificações
 
 Para serviços externos, termine primeiro a execução acima. Inicie o Playground
-com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/index.md#notifications).
+com a [configuração de notificações](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/pt-BR/index.md#notifications).
 Mantenha as demais variáveis de ambiente e atualize as portas que mudaram.
 Execute apenas os [testes de notificação](../../acceptance/notifications_test.go)
 com [notifications.yaml](../../acceptance/notifications.yaml).
@@ -160,10 +160,11 @@ Sem `NOTIFICATION_URL`, esse grupo é ignorado.
 ## O que o Playground precisa oferecer
 
 O [contrato de pagamentos](https://github.com/stepport/stepport-playground/issues/2) cobre os resultados a seguir.
-Cada `@Pnn` identifica um cenário. A tag herdada `@needs-…` indica o grupo
-abaixo. Consulte o Background e os steps Given para a preparação e os steps
-Then para os resultados observáveis. Execute cada exemplo com dados e histórico
-de mocks isolados. Ative o envio de notificações só em P14, P15, P39 e P42.
+Cada cenário tem um [ID único](design.md#scenario-ids), como `@P01`.
+A tag `@needs-…` indica o grupo abaixo. Consulte o Background e os steps
+Given para a preparação e os steps Then para os resultados observáveis.
+Execute cada exemplo com dados e histórico de mocks isolados. Ative o
+envio de notificações só em P14, P15, P39 e P42.
 
 | Feature | Cenários e resultados esperados | Dependência do Playground |
 |---|---|---|
@@ -194,6 +195,9 @@ de mocks isolados. Ative o envio de notificações só em P14, P15, P39 e P42.
 | [Relatórios no Redis](../../acceptance/redis/features/reports.feature) | P78–P81 contagem no envio, liberação, falha e expiração inalterada | [Cache opcional de relatórios](https://github.com/stepport/stepport-playground/issues/56) |
 | [Espera no Redis](../../acceptance/redis/features/reports.feature) | P84 aguarde a contagem do envio e capture o ID do relatório | [Verificações independentes de tempo](https://github.com/stepport/stepport-playground/issues/59) |
 | [Espera no PostgreSQL](../../acceptance/postgresql/features/wait.feature) | P85 confira a criação, capture o ID e consulte o pagamento | [Commit antes do 201](postgresql.md#storage) |
+| [Relatórios no S3](../../acceptance/s3/features/reports.feature) | P99–P104 verificam presença, ausência, integridade com base nos pagamentos enviados, [publicação antes das consultas HTTP](s3.md#wait) e [reutilização do ID capturado no HTTP](s3.md#capture) | [Verificações independentes dos relatórios](https://github.com/stepport/stepport-playground/issues/79) |
+| [Publicação adiada no S3](../../acceptance/s3/features/reports.feature) | P105 confere o ID capturado com o da resposta 202 original e o do cabeçalho `Location`. HTTP e S3 mostram dois pagamentos no relatório liberado e três em um novo relatório. A segunda retenção expira sem publicação. | [Retenções simultâneas e expiração](https://github.com/stepport/stepport-playground/issues/80) |
+| [Falha e recuperação no S3](s3.md#recovery) | Controles privados distinguem uma chave ausente, um objeto preexistente e um relatório gravado cuja resposta se perdeu. Confira um novo relatório bem-sucedido após cada falha. | [Injeção independente de falhas](https://github.com/stepport/stepport-playground/issues/81) |
 
 Uma recusa cria um registro de pagamento, por isso P02 espera 201 com `DECLINED`.
 P03 não cria registro. Repita o GET de cliente uma vez em caso de 503. Não

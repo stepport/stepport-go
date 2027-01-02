@@ -1,5 +1,5 @@
 <a id="overview"></a>
-# Escolha um step de HTTP, persistência ou mensageria
+# Escolha um step por tarefa
 
 Comece pela pergunta que seu teste precisa responder. Para [rodar o primeiro cenário](getting-started.md)
 basta enviar a requisição e conferir o status e o corpo. Em um pagamento, talvez você queira saber
@@ -13,8 +13,8 @@ a tag **P** indicada na feature. No [VS Code](snippets.md), use
 `sp-` e troque o ponto do ID por um hífen. Consulte os [padrões](../../spec/steps.json)
 e as [regras de escrita](design.md#grammar) ao trocar os argumentos.
 
-A CLI começa com 99 steps integrados. Adicione os de [persistência](#storage)
-e [mensageria](#messaging) para uso offline. Registre as extensões e os
+A CLI começa com 99 steps integrados. Adicione os de [persistência](#storage),
+[mensageria](#messaging) e [S3](#objects) para uso offline. Registre as extensões e os
 [steps personalizados](core.md#existing) na suíte Go.
 
 - [Requisições essenciais](#essential)
@@ -23,6 +23,7 @@ e [mensageria](#messaging) para uso offline. Registre as extensões e os
 - [HTTP especializado](#specialized)
 - [Redis e PostgreSQL](#storage)
 - [RabbitMQ](#messaging)
+- [AWS S3](#objects)
 
 <a id="cli"></a>
 ## Pesquise pelo terminal
@@ -126,6 +127,43 @@ Use os mesmos nomes nos [snippets](snippets.md#messaging) e nas
 [verificações offline](check.md#messaging). Na [suíte Go](rabbitmq-adoption.md#overview),
 registre `rabbitmq.New` para observações ou `rabbitmq.NewPublisher` para
 comandos. Adicione `WithObserver` ao publicador para usar ambos.
+
+<a id="objects"></a>
+## Verifique um objeto do S3 pelo nome
+
+Use a CLI desta revisão para consultar a família `objects` offline.
+
+```sh
+stepport steps --catalogue s3 --family objects
+stepport steps --catalogue s3 aws digest
+stepport steps --catalogue s3 --id s3.present
+stepport steps --catalogue s3 --id s3.absent
+stepport steps --catalogue s3 --id s3.match
+stepport steps --catalogue s3 --id s3.waitMatch
+stepport steps --catalogue s3 --id s3.capture
+```
+
+| ID do step | Exemplo | Cenário |
+|---|---|---|
+| `s3.present` | `the S3 object "report" should be present` | [P99](../../acceptance/s3/features/reports.feature) |
+| `s3.absent` | `the S3 object "report" should be absent` | [P100, P101, P105](../../acceptance/s3/features/reports.feature) |
+| `s3.absent` | `the S3 object "expiring" should be absent` | [P105](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "report" should match "report.json"` | [P100, P104](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "report" should match "populated.json"` | [P102](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "next" should match "three.json"` | [P105](../../acceptance/s3/features/reports.feature) |
+| `s3.waitMatch` | `the S3 object "report" should match "report.json" within "3s"` | [P103](../../acceptance/s3/features/reports.feature) |
+| `s3.waitMatch` | `the S3 object "report" should match "populated.json" within "3s"` | [P105](../../acceptance/s3/features/reports.feature) |
+| `s3.capture` | `I save the S3 object "report" field "$.body.id" as "objectReportId"` | [P104, P105](../../acceptance/s3/features/reports.feature) |
+| `s3.capture` | `I save the S3 object "report" field "$.metadata['report-id']" as "metadataReportId"` | [P104](../../acceptance/s3/features/reports.feature) |
+
+[Registre cada vínculo](s3.md#bindings) em Go. `s3.present`, `s3.absent`
+e `s3.match` leem a chave exata uma vez. A ausência vale apenas para o instante da leitura.
+Só [`s3.waitMatch`](s3.md#wait) repete a leitura após confirmar a ausência.
+As duas [comparações](s3.md#match) conferem todos os campos da primeira
+resposta completa. Após qualquer uma delas, a [captura](s3.md#capture)
+salva um campo sem outra leitura. Use
+`--catalogue s3` nos [snippets](snippets.md#objects) e nas
+[verificações offline](check.md#objects).
 
 <a id="essential"></a>
 ## Requisições essenciais

@@ -20,14 +20,14 @@ como a faixa de status serão validadas separadamente na execução. Esses
 parâmetros descrevem exemplos portáveis sem pressupor uma implementação
 específica de expressões no Godog.
 
-Os contratos do [PostgreSQL](../../spec/postgresql.json), do
-[RabbitMQ](../../spec/rabbitmq.json) e do
-[Redis](../../spec/redis.json) definem sua própria [gramática opcional](#optional-grammar).
-Uma suíte Go só reconhece [`postgresql.row`](postgresql.md#read),
-[`rabbitmq.send`](rabbitmq.md) ou
-[`redis.record`](redis.md#read) após registrar a extensão correspondente.
-A CLI usa o catálogo integrado por padrão. Selecione as formas de
-[persistência](steps.md#storage) e [mensageria](steps.md#messaging) para uso offline.
+[PostgreSQL](../../spec/postgresql.json), [RabbitMQ](../../spec/rabbitmq.json),
+[Redis](../../spec/redis.json) e [S3](../../spec/s3.json) têm suas próprias
+[gramáticas opcionais](#optional-grammar). Uma suíte Go só reconhece
+[`postgresql.row`](postgresql.md#read), [`rabbitmq.send`](rabbitmq.md),
+[`redis.record`](redis.md#read) ou [`s3.present`](s3.md#bindings)
+após registrar a extensão correspondente. A CLI usa o catálogo integrado
+por padrão. Selecione os steps de [persistência](steps.md#storage),
+[mensageria](steps.md#messaging) ou [objetos](steps.md#objects) para uso offline.
 
 Use a Data Table com `name` e `value` da operação para configurar a requisição.
 Preserve a ordem de parâmetros de consulta repetidos. As opções substituem
@@ -55,6 +55,20 @@ inválida e conflitos com steps próprios. Duas definições compatíveis tornam
 o step ambíguo mesmo se uma for mais específica. A verificação cobre exemplos
 concretos. O Godog verifica steps nativos na execução em modo estrito.
 
+<a id="scenario-ids"></a>
+## Atribua um ID a um cenário de pagamento
+
+Dê a cada cenário compilado um ID único entre a suíte HTTP e todas as
+suítes opcionais. Preserve P01–P105. Use de `@P01` a `@P99`, depois `@P100`,
+`@P101` e assim por diante, inclusive `@P1000`. Use dígitos ASCII e acrescente
+um zero à esquerda apenas de 1 a 9. O verificador rejeita `@P00`, `@P1` e `@P0100`.
+
+Conte as tags herdadas ao conferir se há um único ID e um único pré-requisito
+`@needs-…`. Para uma falha intencional, acrescente `@expected-failure` e
+registre o ID sem `@` e o ID do último step nos [diagnósticos](../../spec/diagnostics.json).
+O [executor HTTP](payments.md#run) conta apenas os cenários de `acceptance/features/`.
+Execute os cenários opcionais nas respectivas suítes.
+
 <a id="optional-grammar"></a>
 ## Adicione uma forma a uma extensão opcional
 
@@ -64,7 +78,7 @@ Conte o original uma única vez. Use um único array `stepCases` para a extensã
 O [exemplo com três formas](../../internal/cataloguetest/testdata/multiple.json)
 e sua [feature](../../internal/cataloguetest/testdata/multiple.feature)
 exercitam uma extensão fictícia, `sample`, em Go e Python. Ficam fora
-das 99 formas integradas e das 17 formas opcionais desta revisão.
+das 99 formas integradas e das 22 formas opcionais desta revisão.
 
 Para uma nova extensão, inclua o nome na
 [lista ordenada de catálogos opcionais](../../spec/optional-catalogues.json)
@@ -72,13 +86,14 @@ junto com `spec/<owner>.json`, o registro Go e as features que passam na
 mesma alteração. Liste apenas extensões implementadas. Use um nome em
 minúsculas que comece com uma letra e permita depois letras, dígitos,
 sublinhados ou hífens. As [definições offline](../../cmd/stepport/catalogues.go)
-da CLI cobrem as três extensões. Cada definição fornece um contrato, uma
+da CLI cobrem as quatro extensões. Cada definição fornece um contrato, uma
 família de tarefas, descrições e suas próprias verificações. A CLI só aceita
 formas opcionais com parâmetros no padrão e sem Data Table ou Doc String.
 Adicione suporte no verificador e no editor antes de publicar outros formatos
 de argumento. A execução exige o registro na suíte Go. `spec.RabbitMQCatalogue`
-fornece as cinco formas de mensageria. `spec.StorageCatalogue` continua
-específico para Redis e PostgreSQL.
+fornece as cinco formas de mensageria e `spec.S3Catalogue`, as quatro
+verificações de objetos e uma captura. `spec.StorageCatalogue` continua específico para
+Redis e PostgreSQL.
 
 1. Dê a cada forma um `id` único com o prefixo da extensão, um `pattern`
    único e um `example` concreto sem a palavra-chave do Gherkin. Registre
@@ -92,9 +107,9 @@ específico para Redis e PostgreSQL.
    uma Doc String sem tipo) e `content`.
 3. Inclua o exemplo completo em um cenário de pagamento bem-sucedido em
    `acceptance/<owner>/features/`. Atribua a cada cenário exatamente uma
-   tag `@needs-<owner>` e uma tag `@Pnn` de dois dígitos exclusiva em todo
-   o conjunto. O texto compilado deve coincidir
-   junto com todas as células ou com a Doc String completa e o tipo de mídia.
+   tag `@needs-<owner>` e um [ID de cenário](#scenario-ids) único.
+   Confira o texto compilado e todas as células ou a Doc String completa
+   com o tipo de mídia. Tudo deve coincidir com o exemplo.
    A tag `@expected-failure` exclui o exemplo mesmo quando herdada.
    Inclua os novos cenários executáveis no respectivo executor de aceitação
    com serviços em execução.
@@ -110,14 +125,13 @@ persistência original após a criação e a repetição.
 
 O [cenário P86](../../acceptance/rabbitmq/features/payment.feature) usa
 `@needs-rabbitmq` e as [formas de observação](rabbitmq.md).
-P86–P98 já ocupam todas as tags de pagamento restantes. Reserve P99 para
-[seleções vazias](check.md) e amplie o limite de dois dígitos antes de
-adicionar novos cenários de pagamento.
+[P99–P105](../../acceptance/s3/features/reports.feature) usam `@needs-s3`
+e os [steps de presença, ausência, comparação, espera e captura](s3.md#run).
 
 ```sh
 .venv/bin/python -B scripts/check_scenarios.py
 .venv/bin/python -B -m unittest discover -s scripts -p 'test_scenarios.py'
-go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis ./acceptance/rabbitmq
+go test -count=1 . ./cmd/stepport ./internal/cataloguetest ./acceptance/internal/catalogue ./acceptance/postgresql ./acceptance/redis ./acceptance/rabbitmq ./acceptance/s3
 ```
 
 <a id="standalone"></a>

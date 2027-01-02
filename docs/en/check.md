@@ -1,12 +1,12 @@
 <a id="overview"></a>
-# Check HTTP, storage and messaging scenarios offline
+# Check scenarios offline
 
 Before starting a service, use `stepport check` to catch an empty tag selection,
 a configuration error or a step that the built-in HTTP suite cannot recognise.
 The command reads local files and environment variables. It starts no scenarios
 and sends no requests to your service or WireMock.
-Use [stepport run](run.md) for built-in steps. For [storage](#storage)
-and [RabbitMQ](#messaging), execute the scenarios in Go.
+Use [stepport run](run.md) for built-in steps. For [storage](#storage),
+[RabbitMQ](#messaging) and [S3](#objects), execute the scenarios in Go.
 
 <a id="example"></a>
 ## Try the HTTP example
@@ -40,8 +40,8 @@ including environment overrides.
 
 Use the same binary from the repository root. The URLs and token below
 satisfy the [payment configuration](../../acceptance/stepport.yaml).
-The first command checks P01 with its Background. The second deliberately
-misses every scenario and should exit with status 1.
+The first command checks P01 with its Background. The second both requires
+and excludes P01, so it selects no scenarios and should exit with status 1.
 
 ```sh
 (
@@ -49,7 +49,7 @@ misses every scenario and should exit with status 1.
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
   "$bin/stepport" check --config stepport.yaml --tags '@P01' features
-  "$bin/stepport" check --tags '@P99' features
+  "$bin/stepport" check --tags '@P01 && ~@P01' features
 )
 ```
 
@@ -191,6 +191,58 @@ consumer effect. The CLI runs no hooks and publishes nothing. To check
 a mixed feature select `--catalogue rabbitmq,redis,postgresql` before
 the paths. Unknown or repeated names fail with 2. `stepport run` rejects
 the flag and handles only built-ins.
+
+<a id="objects"></a>
+## Check S3 scenarios offline
+
+From the repository root, use the [CLI from this checkout](steps.md#cli)
+with `STEPPORT_` overrides unset. No S3 endpoint or credentials are needed.
+
+```sh
+(
+  cd acceptance/s3
+  APP_URL=http://127.0.0.1:8080 PLAYGROUND_TOKEN=offline \
+  stepport check --strict --catalogue s3 features
+)
+```
+
+Expect `Checked 7 scenarios, 168 steps.` on stdout. With or without
+`--strict`, each [S3 step](steps.md#objects)
+requires a literal binding name matching `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
+and takes no Data Table or Doc String. A `deferred:` diagnostic leaves
+the binding, variable values and actual read to the [Go suite](s3.md#bindings).
+For example, this line on stderr accompanies exit code 0 for the
+unchanged [P99 scenario](../../acceptance/s3/features/reports.feature).
+
+```text
+stepport check: features/reports.feature:17: s3.present: deferred: run the registered Go suite to verify the S3 binding, exact key, permissions and object availability
+```
+
+With exit code 1, use the file, line and step ID to locate the error.
+For `cannot read the local S3 descriptor under the fixture root`, check
+the relative path in the step and the project's fixture root. Changing
+AWS credentials cannot fix a local file error.
+
+For [`s3.waitMatch`](s3.md#wait), both modes require a literal, positive
+Go duration of at most `3s`. They reject placeholders such as `${timeout}`.
+For both `s3.match` and `s3.waitMatch`, they validate the [descriptor](s3.md#match), the
+local files it names, static lengths and the syntax of templates and
+JSON matchers. They also check the format of `sha256` or the fixture
+named by `sha256From`. `--strict` checks references in metadata values,
+`lengthFrom` and the structured body against earlier scenario definitions.
+Binary fixtures remain literal in both modes. Strict mode also rejects
+a known SHA-256 that disagrees with the local bytes or a length template
+whose literal text alone exceeds their size. Check the exact bytes,
+including trailing newlines. The suite verifies the rendered values,
+the configured byte limit and the S3 response.
+
+For [`s3.capture`](s3.md#capture), both modes check the JSONPath and the
+top-level variable name. `--strict` requires a preceding comparison on the
+same binding in this scenario. A presence or absence check on that binding
+clears the selection. The latest comparison must use `json` for a body field
+or name the requested metadata in its descriptor. Later steps may reference
+the variable. Only the suite can confirm the exact key and a single
+non-null value.
 
 <a id="limits"></a>
 ## Understand the result

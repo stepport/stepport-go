@@ -1,0 +1,10 @@
+{
+  "contentType": "application/json",
+  "metadata": {
+    "report-id": "${nextId}",
+    "report-version": "1"
+  },
+  "lengthFrom": "three.txt",
+  "sha256From": "three.txt",
+  "json": "three-payments.json"
+}

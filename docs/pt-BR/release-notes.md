@@ -1,63 +1,72 @@
 <a id="overview"></a>
-# Notas da versão v0.8.0 do StepPort Go
+# Notas da versão v0.9.0 do StepPort Go
 
-Uma autorização pode retornar HTTP 201 e publicar dois eventos. O broker
-pode confirmar um comando de estorno sem que o pagamento mude de estado.
-A v0.8.0 acrescenta **cinco steps opcionais de RabbitMQ**
-para testar a entrega e verificar o que o consumidor fez. Os 99 steps
-integrados e as 12 formas opcionais de Redis e PostgreSQL continuam disponíveis.
+A API informa que o relatório está pronto. Um cliente independente consegue
+lê-lo na chave prometida? O conteúdo reflete os pagamentos que existiam na
+hora da solicitação? A v0.9.0 acrescenta **cinco steps opcionais de S3
+para leitura** que respondem a essas perguntas pela mesma API usada pelo consumidor.
 
 [Instale a CLI e a biblioteca](getting-started.md#consumer) a partir da
-[tag v0.8.0](https://github.com/stepport/stepport-go/releases/tag/v0.8.0).
-Consulte as verificações da versão na [issue #174](https://github.com/stepport/stepport-go/issues/174).
+[tag v0.9.0](https://github.com/stepport/stepport-go/releases/tag/v0.9.0).
+Use a mesma tag para o exemplo e as extensões opcionais. Em um módulo Go
+existente, execute `go install github.com/stepport/stepport-go/cmd/stepport@v0.9.0`
+e `go get github.com/stepport/stepport-go@v0.9.0`.
+
+Consulte as verificações da versão na [issue #210](https://github.com/stepport/stepport-go/issues/210).
+A [análise de compatibilidade](s3-compatibility.md) recomenda testes isolados em Go.
+**A validação na AWS continua pendente.**
 
 <a id="changes"></a>
-## O que mudou desde a v0.7.0
+## O que mudou desde a v0.8.0
 
 | Etapa | O que experimentar |
 |---|---|
-| 1. Contratos e isolamento | Compare os [envelopes portáveis](rabbitmq.md#future). Uma propriedade AMQP e um header tipado podem ter o mesmo nome e valores diferentes. Use um virtual host por execução. |
-| 2. Observação | No [P86](rabbitmq.md#observe), inicie um observador com fila própria antes de enviar a requisição HTTP. Confira a rota, os metadados e o corpo JSON em uma única entrega. Um assinante independente verifica a rota da aplicação. |
-| 3. Contagens e capturas | [P87–P91](rabbitmq.md#replay) verificam repetição, requisições concorrentes e ausência. Conte as entregas durante toda a janela e reutilize um ID de pagamento verificado em um GET. |
-| 4. Comandos e efeitos no consumidor | [P92–P98](rabbitmq.md#refunds) distinguem um segundo envio de uma reentrega pelo broker. Verifique de forma independente as tentativas, as mudanças de estado e as [mensagens rejeitadas](rabbitmq.md#deaths). |
-| 5. Autoria e adoção | [Encontre steps](steps.md#messaging), [exporte snippets](snippets.md#messaging) e [verifique features](check.md#messaging) offline. Experimente o [exemplo de estoque](rabbitmq-adoption.md) em um módulo Go separado e compare com um cliente AMQP direto. |
+| 1. Contrato e isolamento | [Vincule um nome a uma única chave](s3.md#bindings) sob um prefixo exclusivo. Derive a chave do ID da solicitação. Configure o bucket, o endpoint e as permissões em Go. |
+| 2. Publicação | [P99–P101](s3.md#run) conferem a presença, a ausência antes da liberação e a ausência após uma falha de publicação. Acesso negado deixa o resultado incerto. |
+| 3. Integridade | [Compare corpo e metadados](s3.md#match) em uma só resposta. P102 verifica a contagem de pagamentos. Use uma fixture independente para o tamanho e o SHA-256. Trate o ETag como opaco. |
+| 4. Relatórios atrasados e recuperação | [P103–P105](s3.md#delayed) cobrem leituras limitadas, reutilização de campos verificados e o estado no momento da solicitação. Confira [gravações rejeitadas, conflitos e perda de confirmação](s3.md#recovery) antes de repetir uma ação. |
+| 5. Escrita e adoção | [Encontre os steps](steps.md#objects), [exporte snippets](snippets.md#objects) e [verifique features](check.md#objects) offline. Em outra aplicação, compare a verificação de uma [exportação de estoque em CSV](s3-adoption.md) com o uso direto do SDK. |
 
 <a id="steps"></a>
 ## Escolha a evidência que deseja coletar
 
-| ID do step | O que ele comprova |
+| ID do step | O que comprova |
 |---|---|
-| `rabbitmq.observe` | O observador indicado vinculou uma fila exclusiva e iniciou o consumo. |
-| `rabbitmq.match` | Pelo menos um evento correspondeu à fixture dentro do prazo de recebimento. |
-| `rabbitmq.count` | A rota principal teve a quantidade esperada de entregas na janela que começa quando o observador fica pronto. |
-| `rabbitmq.capture` | O step salvou um campo não nulo de uma única entrega selecionada, sem nova leitura. |
-| `rabbitmq.send` | O broker roteou e confirmou um comando explícito. Verifique o processamento separadamente. |
+| `s3.present` | O leitor obteve o objeto completo dentro dos limites configurados. |
+| `s3.absent` | Uma leitura autorizada retornou `NoSuchKey` naquele instante. |
+| `s3.match` | Uma única resposta correspondeu à expectativa local. |
+| `s3.waitMatch` | A primeira resposta completa correspondeu à expectativa antes do prazo. Só a ausência confirmada permite outra tentativa. |
+| `s3.capture` | A resposta verificada forneceu um campo não nulo sem outro GET. |
 
-No [P86](../../acceptance/rabbitmq/features/payment.feature), o observador
-está pronto antes da criação do pagamento. Após verificar a resposta HTTP
-e as duas chamadas às dependências, o cenário procura duplicatas tardias.
+No [P104](../../acceptance/s3/features/reports.feature), o serviço já devolveu
+o ID da solicitação e informou a conclusão por HTTP. Leia o objeto uma vez.
+Use o ID do corpo para consultar o relatório. Compare o resultado com o ID
+original e o valor dos metadados do objeto.
 
 ```gherkin
-    And the RabbitMQ observer "authorizations" should receive an event matching "rabbitmq/authorized.json" within "2s"
-    And the RabbitMQ observer "authorizations" delivery count over "2s" should equal 1
-    And I save the RabbitMQ observer "authorizations" field "$.body.paymentId" as "eventPaymentId"
+    And the S3 object "report" should match "report.json"
+    And I save the S3 object "report" field "$.body.id" as "objectReportId"
+    And I save the S3 object "report" field "$.metadata['report-id']" as "metadataReportId"
+    When I send an HTTP request to "GET /reports/${objectReportId}"
+    Then the HTTP response status should be 200
+    And the HTTP response field "$.id" should equal "${reportId}"
+    And the HTTP response field "$.id" should equal "${metadataReportId}"
 ```
 
-O prazo de recebimento começa no step de comparação. A [janela de contagem](rabbitmq.md#count)
-inclui o tempo gasto no HTTP e exclui o instante final. Um observador
-desconectado não comprova ausência. Uma contagem igual a um seleciona a única
-entrega da janela sem conferir os campos. Para reutilizar um campo do evento
-que correspondeu à fixture, [capture-o](rabbitmq.md#capture) imediatamente
-após uma correspondência única, como na [preparação dos estornos](../../acceptance/rabbitmq/features/refund.feature).
+Registre [`s3.New`](s3.md#bindings) uma vez com leitor explícito, prefixo,
+limite de bytes e vínculos nomeados. Ative `ConfirmMissing` apenas depois de
+[verificar o acesso a chaves ausentes](s3.md#evidence). O leitor permite até
+64 KiB e 500 ms por GET. Uma [espera](s3.md#wait) admite no máximo oito
+tentativas em até três segundos. Divergência, acesso negado, resposta
+incompleta ou cancelamento encerram a espera. Mantenha as gravações fora do laço.
 
 <a id="preview"></a>
-## Verifique os 23 cenários opcionais sem Docker
+## Verifique os 30 cenários opcionais sem Docker
 
-Depois do [guia rápido em POSIX](getting-started.md#consumer), mantenha o
-mesmo terminal com `repo`, `consumer` e `revision` definidos. Comece sem
-sobrescritas `STEPPORT_`. Os endereços de loopback atendem à configuração
-HTTP. Os comandos não enviam requisições e dispensam credenciais de banco
-de dados e do broker.
+Após o [guia inicial em POSIX](getting-started.md#consumer), mantenha o mesmo
+terminal com `repo`, `consumer` e `revision` definidos. Deixe as substituições
+`STEPPORT_` desativadas. Os endereços locais atendem à configuração HTTP.
+Esses comandos dispensam credenciais de nuvem e não fazem chamadas aos serviços.
 
 ```sh
 (
@@ -68,10 +77,10 @@ de dados e do broker.
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
   cli="$consumer/bin/stepport"
-  "$cli" steps --catalogue rabbitmq --family messaging
-  "$cli" steps --catalogue rabbitmq --id rabbitmq.send
-  "$cli" snippets --catalogue rabbitmq,redis,postgresql --guided > "$preview/optional.code-snippets"
-  for owner in redis postgresql rabbitmq
+  "$cli" steps --catalogue s3 --family objects
+  "$cli" steps --catalogue s3 --id s3.waitMatch
+  "$cli" snippets --catalogue s3,rabbitmq,redis,postgresql --guided > "$preview/optional.code-snippets"
+  for owner in redis postgresql rabbitmq s3
   do
     cd "$preview/acceptance/$owner"
     "$cli" check --catalogue "$owner" --strict features
@@ -79,60 +88,50 @@ de dados e do broker.
 )
 ```
 
-Espere seis cenários de Redis (173 steps), quatro de PostgreSQL (98 steps)
-e 13 de RabbitMQ (382 steps). A exportação guiada tem 118 entradas,
-incluindo dois modelos de feature. Um aviso `deferred:` preserva o código
-de saída zero quando a verificação passa. O registro, as permissões, as
-entregas reais e os efeitos no consumidor exigem a execução da suíte Go.
+Espere seis cenários de Redis (173 steps), quatro de PostgreSQL (98 steps),
+13 de RabbitMQ (382 steps) e sete de S3 (168 steps). A exportação guiada tem
+123 entradas, incluindo dois modelos de feature. Um aviso `deferred:` mantém
+o código de saída zero quando a verificação passa. Confira o registro,
+as permissões e os efeitos externos em Go.
 
-Execute [HTTP](payments.md#run), [Redis](redis.md#run), [PostgreSQL](postgresql.md#run)
-e [RabbitMQ](rabbitmq.md#run) separadamente. As quatro suítes usam a mesma
-[revisão do Playground](https://github.com/stepport/stepport-playground/commit/4b892b40162337d4649e880e1848f143f444e2dc).
-A suíte HTTP cobre 75 cenários e uma repetição do P01. O script de
-mensageria inclui os [ensaios de estoque](rabbitmq-adoption.md#live).
+Execute [HTTP](payments.md#run), [PostgreSQL](postgresql.md#run),
+[Redis](redis.md#run), [RabbitMQ](rabbitmq.md#run) e [S3](s3.md#run) em
+perfis separados na mesma [revisão do Playground](https://github.com/stepport/stepport-playground/commit/b55818ba2bd4fd8704023e6671e9e5bac90f88ea).
+Os 75 cenários HTTP e os 30 opcionais cobrem P01–P105. A suíte HTTP também
+repete P01. O Playground tem versionamento independente.
 
 <a id="compatibility"></a>
-## Atualize a partir da v0.7.0
+## Atualize a partir da v0.8.0
 
-- Use Go 1.26.12 ou um patch mais recente da série 1.26 e a mesma revisão
-  para o exemplo, a CLI, a biblioteca e as extensões. O Godog permanece na
-  v0.16.0. O módulo acrescenta `github.com/rabbitmq/amqp091-go` v1.17.0.
-  O núcleo, a CLI e o exemplo HTTP não vinculam esse driver. Os registros
-  e as features de persistência existentes dispensam mudanças.
-  `stepport run` continua executando apenas os steps integrados.
-- Comece com [`rabbitmq.New`](rabbitmq.md#registration), `Config` e
-  `Binding` para observar em modo somente leitura. Para comandos, use
-  [`rabbitmq.NewPublisher`](rabbitmq.md#send), `PublisherConfig` e
-  `Destination`. Com `Publisher.WithObserver`, reúna as duas capacidades
-  em um registro. Verifique conflitos com steps personalizados do Godog.
-- Provisione exchanges, filas da aplicação e permissões fora da feature.
-  Mantenha credenciais separadas para o observador e o publicador no ambiente.
-  Limite as esperas, a limpeza, o histórico de entregas e o tamanho das mensagens.
-  Um retorno de publicação obrigatória indica que o comando ficou sem rota.
-  Se a confirmação se perder após o envio, o resultado fica incerto.
-  O publicador não repete o envio automaticamente. Verifique o efeito de
-  negócio antes de decidir se deve tentar de novo.
-- As ferramentas podem ler [`spec.RabbitMQCatalogue()`](../../spec/rabbitmq.go)
-  e a [lista de catálogos opcionais](../../spec/optional-catalogues.json).
-  Considere `step` e `additionalSteps` em conjunto na [gramática](../../spec/rabbitmq.json).
-  `spec.StorageCatalogue` continua cobrindo apenas Redis e PostgreSQL.
-- O serviço de exemplo mantém o estado de deduplicação em memória. A garantia
-  termina ao reiniciar. Para cenários cancelados, confira o código de saída
-  e as falhas individuais do JUnit. O Godog v0.16.0 pode omitir falhas nos
-  [totais do relatório](rabbitmq-adoption.md#troubleshoot). Consulte as
-  [evidências de compatibilidade](rabbitmq-compatibility.md) antes da adoção.
+- Mantenha as APIs Go existentes, as integrações com Godog v0.16.0, a
+  configuração, os 99 steps integrados, as 12 formas de persistência e as
+  cinco do RabbitMQ. Os snippets padrão e a execução continuam iguais.
+  `stepport run` executa apenas os steps integrados. A ajuda agora lista
+  o S3 para escrever cenários offline.
+- O módulo acrescenta dependências do AWS SDK para Go v2 e do Smithy,
+  incluindo o cliente S3 v1.119.4. O núcleo, a CLI e o exemplo HTTP não
+  incorporam o SDK. Ferramentas podem consultar [`spec.S3Catalogue()`](../../spec/s3.go),
+  a [gramática](../../spec/s3.json) e os [catálogos opcionais](../../spec/optional-catalogues.json).
+- Nos [casos negativos](s3-adoption.md#troubleshooting), verifique o código de
+  saída e as falhas individuais do JUnit. O Godog pode indicar sucesso junto
+  de uma falha em um cenário longo.
+- A aplicação local só grava na fixture. O leitor não envia
+  `ExpectedBucketOwner`. O [ensaio offline](s3-aws.md#offline) não comprova
+  decisões de acesso na AWS, cobrança ou limpeza de objetos persistentes.
+  Exija [adaptadores revisados e aprovação explícita](s3-aws.md#approval)
+  antes de qualquer execução na AWS.
 
 <a id="rollback"></a>
-## Volte à v0.7.0
+## Volte à v0.8.0
 
-Restaure em conjunto as features, fixtures, arquivos do módulo, registros,
-scripts e configurações do editor anteriores. Remova as importações, as
-credenciais e a seleção do catálogo de RabbitMQ. Redis e PostgreSQL continuam
-disponíveis. Ensaie a reversão no módulo HTTP temporário do guia rápido.
+Restaure as features, fixtures, registros, arquivos do módulo, scripts e
+snippets anteriores. Remova as importações, os vínculos, as substituições
+locais e a seleção do catálogo do S3. Ensaie a reversão no módulo HTTP
+temporário do guia inicial.
 
 ```sh
 cd "$consumer"
-revision=v0.7.0
+revision=v0.8.0
 go get "github.com/stepport/stepport-go@$revision"
 go mod tidy
 go mod verify
@@ -143,7 +142,7 @@ go test -count=1 ./...
 EXAMPLE_URL=http://127.0.0.1:9090 "$consumer/bin/stepport" check
 ```
 
-A CLI e o módulo devem indicar `v0.7.0`. Espere que os dois testes Go
-passem e que a CLI mostre `Checked 1 scenario, 3 steps.` A reversão da
-biblioteca preserva os dados do serviço e os recursos do broker. Limpe o
-[perfil de teste](rabbitmq-adoption.md#live) separadamente.
+A CLI e a biblioteca devem indicar `v0.8.0`. Os dois testes Go devem passar
+e a CLI deve exibir `Checked 1 scenario, 3 steps.` A troca de versão mantém
+os dados da aplicação. Remova apenas os objetos do teste com a
+[permissão separada de limpeza](s3.md#safety).

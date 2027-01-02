@@ -57,6 +57,22 @@ Feature: Payments
     def test_compiles_background_and_inherits_feature_tags(self):
         self.assertEqual(self.validate(self.feature), 1)
 
+    def test_payment_ids_across_the_two_digit_boundary(self):
+        for tag in ("@P01", "@P09", "@P10", "@P99", "@P100", "@P101", "@P1000", "@Priority @P100"):
+            with self.subTest(tag=tag):
+                self.assertEqual(self.validate(self.feature.replace("@P01", tag)), 1)
+        for tags in ("", "@P", "@P0", "@P00", "@P1", "@P001", "@P099", "@P0100",
+                     "@P-1", "@p100", "@P100a", "@P10.0", "@P١٠٠", "@P01 @P02",
+                     "@P99 @P100", "@P100 @P100", "@P100 @P0101"):
+            with self.subTest(tags=tags), self.assertRaisesRegex(ValueError, "payment ID"):
+                self.validate(self.feature.replace("@P01", tags))
+
+    def test_long_id_diagnostic_uses_the_entire_tag(self):
+        failure = self.feature.replace("@P01", "@P100 @expected-failure")
+        self.assertEqual(self.validate(failure, [{"scenario": "P100", "step": "status"}]), 1)
+        with self.assertRaisesRegex(ValueError, "final step"):
+            self.validate(failure, [{"scenario": "P10", "step": "status"}])
+
     def test_optional_suites_are_independent_and_require_globally_unique_ids(self):
         pg = {"step": {"id": "postgresql.row", "pattern": "one row", "example": "one row"},
               "stepCases": [{"text": "one row", "expected": "postgresql.row"}]}
@@ -80,11 +96,12 @@ Feature: Payments
             cache.write_text(expiry + "    And one row\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "undefined"):
                 check_corpus([http], self.forms, [], [], extensions)
-            cache.write_text(expiry.replace("@P31", "@P30"), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "unique @Pnn"):
+            database.write_text(replay.replace("@P30", "@P100"), encoding="utf-8")
+            cache.write_text(expiry.replace("@P31", "@P100"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate payment ID @P100"):
                 check_corpus([http], self.forms, [], [], extensions)
             database.write_text(replay.replace("@P30", "@P01"), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "unique @Pnn"):
+            with self.assertRaisesRegex(ValueError, "duplicate payment ID @P01"):
                 check_corpus([http], self.forms, [], [], extensions)
 
     def test_rejects_invalid_steps_and_metadata(self):
@@ -94,9 +111,6 @@ Feature: Payments
             ("status 201", 'status 201\n      """\n      body\n      """', "unexpected"),
             ("@needs-bank", "", "@needs-"),
             ("@needs-bank", "@needs-bank @needs-redis", "@needs-"),
-            ("@P01", "@P01 @P02", "unique"),
-            ("@P01", "@P100", "unique"),
-            ("@P01", "@P01 @P100", "unique"),
         ]:
             with self.subTest(new=new), self.assertRaisesRegex(ValueError, error):
                 self.validate(self.feature.replace(old, new))
@@ -131,13 +145,25 @@ class ExtensionTest(unittest.TestCase):
         specs.mkdir()
         sample = root / "acceptance/sample/features"
         sample.mkdir(parents=True)
-        # Keep the fixture's P90 available to future payment scenarios.
-        (sample / "multiple.feature").write_text(self.feature.replace("@P90", "@P00"), encoding="utf-8")
+        self.http.write_text(FeatureTest.feature.replace("@P01", "@P99"), encoding="utf-8")
+        path = sample / "multiple.feature"
+        future = self.feature.replace("@P90", "@P100")
+        path.write_text(future, encoding="utf-8")
         (specs / "sample.json").write_text(json.dumps(self.spec), encoding="utf-8")
         manifest = specs / "optional-catalogues.json"
+        manifest.write_text('[]', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unregistered optional catalogue sample"):
+            load_extensions(root)
         manifest.write_text('["sample"]', encoding="utf-8")
         self.assertEqual(check_corpus([self.http], FeatureTest.forms, [], [], load_extensions(root)), 2)
 
+        path.write_text("@expected-failure " + future, encoding="utf-8")
+        diagnostics = [{"scenario": "P100", "step": "sample.body"}]
+        with self.assertRaisesRegex(ValueError, "without scenarios covering their examples"):
+            check_corpus([self.http], FeatureTest.forms, [], diagnostics, load_extensions(root))
+
+        # The real HTTP and storage suites exclude the RabbitMQ scenario P90.
+        path.write_text(self.feature, encoding="utf-8")
         for name in ("redis", "postgresql"):
             filename = f"{name}.json"
             (specs / filename).write_bytes((ROOT / "spec" / filename).read_bytes())

@@ -69,6 +69,23 @@ type catalogueDefinition struct {
 
 func optionalCatalogues() map[string]catalogueDefinition {
 	return map[string]catalogueDefinition{
+		"s3": {
+			contract:           spec.S3Catalogue(),
+			check:              (*strictChecker).s3,
+			usesFixtureOptions: true,
+			family: stepFamily{
+				ID: "objects", Level: "optional", Keywords: "s3 aws object storage bucket key binding report",
+				Scope:   "Use s3.New in a registered Go suite to bind names to exact keys. The CLI only checks offline.",
+				Related: []string{"reports", "values"},
+			},
+			purpose: map[string]string{
+				"s3.present":   "Confirm presence with one complete GetObject at the exact key.",
+				"s3.absent":    "Confirm absence at this instant with an authorized NoSuchKey. AccessDenied cannot prove absence.",
+				"s3.match":     "Compare body, length, content type, metadata and optional SHA-256 digest against a local descriptor in one read.",
+				"s3.waitMatch": "Wait for publication up to 3s. Retry only confirmed absence and compare the first complete response.",
+				"s3.capture":   "Save one verified JSON body or metadata field by JSONPath without another read.",
+			},
+		},
 		"rabbitmq": {
 			contract:           spec.RabbitMQCatalogue(),
 			check:              (*strictChecker).rabbitMQ,

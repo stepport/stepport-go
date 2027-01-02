@@ -15,12 +15,10 @@ introduced the named readers and `--catalogue`. If you are upgrading from
 v0.6.0, keep your features, module files, CLI and editor settings together
 for [rollback](#rollback). The 99 built-ins work without either storage driver.
 
-In the [quickstart module](getting-started.md#consumer), set `revision`
-to `v0.8.0` for both the CLI and the library. Install the CLI with
-`go install "github.com/stepport/stepport-go/cmd/stepport@$revision"`.
-When you choose a reader, use that same revision in the
-[Redis](redis.md#register) or [PostgreSQL](postgresql.md#read) installation
-commands. Check the module version with `go list -m github.com/stepport/stepport-go`.
+The [quickstart](getting-started.md#consumer) sets `revision` to
+`v0.9.0` for the example, CLI and library. Keep that value when you install the
+[Redis](redis.md#register) or [PostgreSQL](postgresql.md#read) reader.
+Check the module version with `go list -m github.com/stepport/stepport-go`.
 
 | Task | Choose |
 |---|---|
@@ -55,7 +53,7 @@ Only execution tests access, actual content, deadlines and side effects.
 Use the Go suite for storage steps. `stepport run` accepts built-in steps only.
 
 The two storage runners require Git, Python 3.12 and Docker Compose v2.
-Each builds [Playground 4b892b4](https://github.com/stepport/stepport-playground/commit/4b892b40162337d4649e880e1848f143f444e2dc)
+Each builds [Playground b55818b](https://github.com/stepport/stepport-playground/commit/b55818ba2bd4fd8704023e6671e9e5bac90f88ea)
 in isolated projects. The [independent checks for #59](https://github.com/stepport/stepport-playground/issues/59)
 merged in [059df07](https://github.com/stepport/stepport-playground/commit/059df078742cc2f49640ec37d2bfdfe51604e161)
 without changing the service or Compose profiles.

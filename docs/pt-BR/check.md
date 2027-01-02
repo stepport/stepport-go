@@ -1,12 +1,12 @@
 <a id="overview"></a>
-# Verifique cenários HTTP, de persistência e de mensageria offline
+# Verifique cenários offline
 
 Antes de iniciar um serviço, use `stepport check` para detectar um filtro
 sem cenários, um erro de configuração ou um step que a suíte HTTP padrão
 não reconhece. O comando lê arquivos locais e variáveis de ambiente. Ele
 não inicia cenários nem envia requisições ao serviço ou ao WireMock.
-Use [stepport run](run.md) para os steps integrados. Para [persistência](#storage)
-e [RabbitMQ](#messaging), execute os cenários em Go.
+Use [stepport run](run.md) para os steps integrados. Para [persistência](#storage),
+[RabbitMQ](#messaging) e [S3](#objects), execute os cenários em Go.
 
 <a id="example"></a>
 ## Experimente o exemplo HTTP
@@ -41,8 +41,9 @@ sobrescritas por variáveis de ambiente.
 
 Use o mesmo binário a partir da raiz do repositório. As URLs e o token
 abaixo atendem à [configuração de pagamentos](../../acceptance/stepport.yaml).
-O primeiro comando verifica P01 com seu Background. O segundo seleciona
-zero cenários de propósito e deve terminar com código 1.
+O primeiro comando verifica P01 com seu Background. O segundo exige e
+exclui P01 ao mesmo tempo, por isso não seleciona cenários e deve terminar
+com código 1.
 
 ```sh
 (
@@ -50,7 +51,7 @@ zero cenários de propósito e deve terminar com código 1.
   export APP_URL=http://127.0.0.1:9090 CUSTOMER_URL=http://127.0.0.1:9091
   export BANK_URL=http://127.0.0.1:9092 PLAYGROUND_TOKEN=local-example
   "$bin/stepport" check --config stepport.yaml --tags '@P01' features
-  "$bin/stepport" check --tags '@P99' features
+  "$bin/stepport" check --tags '@P01 && ~@P01' features
 )
 ```
 
@@ -200,6 +201,59 @@ A CLI não executa hooks nem publica mensagens. Para verificar uma feature
 mista, selecione `--catalogue rabbitmq,redis,postgresql` antes dos caminhos.
 Nomes desconhecidos ou repetidos resultam em 2. O `stepport run` rejeita
 a opção e aceita apenas steps integrados.
+
+<a id="objects"></a>
+## Verifique cenários do S3 offline
+
+Na raiz do repositório, use a [CLI desta revisão](steps.md#cli) sem
+sobrescritas `STEPPORT_`. A verificação dispensa endpoint e credenciais do S3.
+
+```sh
+(
+  cd acceptance/s3
+  APP_URL=http://127.0.0.1:8080 PLAYGROUND_TOKEN=offline \
+  stepport check --strict --catalogue s3 features
+)
+```
+
+Espere `Checked 7 scenarios, 168 steps.` na saída padrão. Com ou sem
+`--strict`, cada [step do S3](steps.md#objects)
+exige um nome de vínculo literal que siga `^[A-Za-z_][A-Za-z0-9_]{0,62}$`
+e não aceita Data Table nem Doc String. O aviso `deferred:` indica que
+a [suíte Go](s3.md#bindings) ainda precisa conferir o vínculo, os valores
+das variáveis e a leitura real. Por exemplo, ao verificar o
+[cenário P99](../../acceptance/s3/features/reports.feature) sem alterações,
+a CLI exibe esta linha em stderr e termina com código 0.
+
+```text
+stepport check: features/reports.feature:17: s3.present: deferred: run the registered Go suite to verify the S3 binding, exact key, permissions and object availability
+```
+
+Se o código de saída for 1, use o arquivo, a linha e o ID do step para
+localizar o erro. Para `cannot read the local S3 descriptor under the fixture root`,
+confira o caminho relativo no step e a raiz das fixtures do projeto.
+Trocar as credenciais da AWS não resolve um erro de arquivo local.
+
+Para [`s3.waitMatch`](s3.md#wait), ambos os modos exigem uma duração literal
+no formato do Go, positiva e de até `3s`. Rejeitam placeholders como
+`${timeout}`. Para `s3.match` e `s3.waitMatch`, validam o [descritor](s3.md#match), os
+arquivos locais indicados, os tamanhos estáticos e a sintaxe de templates
+e matchers de JSON. Também conferem o formato de `sha256` ou a fixture
+indicada em `sha256From`. `--strict` confere se o cenário já definiu as
+referências nos valores dos metadados, em `lengthFrom` e no corpo estruturado.
+Os arquivos binários permanecem literais nos dois modos. O modo estrito
+também rejeita um SHA-256 conhecido que diverge dos bytes locais ou um
+template de tamanho cujo texto literal já excede o tamanho do arquivo.
+Confira os bytes exatos, inclusive as quebras de linha finais. A suíte
+verifica os valores resolvidos, o limite configurado de bytes e a resposta do S3.
+
+Para [`s3.capture`](s3.md#capture), ambos os modos conferem o JSONPath e
+o nome da variável de primeiro nível. `--strict` exige uma comparação
+anterior no mesmo vínculo e cenário. Uma verificação de presença ou
+ausência nesse vínculo limpa a seleção. A última comparação deve usar
+`json` para um campo do corpo ou indicar o metadado solicitado no
+descritor. Os próximos steps podem usar a variável. Somente a suíte pode
+confirmar a chave exata e um único valor não nulo.
 
 <a id="limits"></a>
 ## Interprete o resultado

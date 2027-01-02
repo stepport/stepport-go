@@ -1,0 +1,147 @@
+{
+  "step": {
+    "id": "s3.present",
+    "pattern": "the S3 object {string} should be present",
+    "example": "the S3 object \"report\" should be present"
+  },
+  "additionalSteps": [
+    {
+      "id": "s3.absent",
+      "pattern": "the S3 object {string} should be absent",
+      "example": "the S3 object \"report\" should be absent"
+    },
+    {
+      "id": "s3.match",
+      "pattern": "the S3 object {string} should match {string}",
+      "example": "the S3 object \"report\" should match \"report.json\""
+    },
+    {
+      "id": "s3.waitMatch",
+      "pattern": "the S3 object {string} should match {string} within {string}",
+      "example": "the S3 object \"report\" should match \"report.json\" within \"3s\""
+    },
+    {
+      "id": "s3.capture",
+      "pattern": "I save the S3 object {string} field {string} as {string}",
+      "example": "I save the S3 object \"report\" field \"$.body.id\" as \"objectReportId\""
+    }
+  ],
+  "stepCases": [
+    {
+      "text": "the S3 object \"report\" should be present",
+      "expected": "s3.present"
+    },
+    {
+      "text": "the S3 object report should be present",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"\" should be present",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" in \"bucket\" should be present",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should be absent",
+      "expected": "s3.absent"
+    },
+    {
+      "text": "the S3 object report should be absent",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"\" should be absent",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should be absent at \"key\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\"",
+      "expected": "s3.match"
+    },
+    {
+      "text": "the S3 object report should match \"report.json\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match report.json",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"\" should match \"report.json\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\" within \"3s\"",
+      "expected": "s3.waitMatch"
+    },
+    {
+      "text": "the S3 object report should match \"report.json\" within \"3s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match report.json within \"3s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\" within 3s",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"\" should match \"report.json\" within \"3s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"\" within \"3s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\" within \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "the S3 object \"report\" should match \"report.json\" within \"3s\" every \"1s\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"$.body.id\" as \"objectReportId\"",
+      "expected": "s3.capture"
+    },
+    {
+      "text": "I save the S3 object report field \"$.body.id\" as \"objectReportId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field $.body.id as \"objectReportId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"$.body.id\" as objectReportId",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"\" field \"$.body.id\" as \"objectReportId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"\" as \"objectReportId\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"$.body.id\" as \"\"",
+      "expected": "undefined"
+    },
+    {
+      "text": "I save the S3 object \"report\" field \"$.body.id\" as \"objectReportId\" within \"3s\"",
+      "expected": "undefined"
+    }
+  ]
+}

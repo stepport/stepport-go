@@ -79,8 +79,6 @@ sobre provisionamento, escolha da janela e interpretação de falhas com
 dados ocultos. Use as [instruções de reversão](rabbitmq-adoption.md#rollback)
 para voltar à v0.7.0.
 
-Avalie a [próxima integração](https://github.com/stepport/stepport-go/issues/16)
-separadamente. Comece com um relatório no sistema de arquivos e verificações
-independentes de conteúdo, tamanho, digest e gravações parciais. Revise as
-permissões do S3, o custo e a limpeza antes de usar recursos de nuvem.
-A escolha da versão, a criação da tag e a publicação exigem outra decisão.
+Para o [terceiro ciclo](https://github.com/stepport/stepport-go/issues/16),
+consulte a [análise de compatibilidade do S3](s3-compatibility.md).
+Ela repete as verificações do RabbitMQ com a revisão atualizada do serviço.

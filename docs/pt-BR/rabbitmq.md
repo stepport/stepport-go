@@ -10,8 +10,8 @@ para verificar o recebimento até o prazo e contar as entregas no intervalo comp
 ## Registre um observador
 
 No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
-em `v0.8.0`, a mesma tag da CLI e da biblioteca. Instale a extensão e
-confira o registro sem um broker.
+em `v0.9.0` para usar a mesma versão da CLI e da biblioteca.
+Instale a extensão e confira o registro sem um broker.
 
 ```sh
 go get "github.com/stepport/stepport-go/rabbitmq@$revision"
@@ -192,7 +192,7 @@ go test -race ./rabbitmq ./acceptance/rabbitmq
 python3 -B scripts/run_rabbitmq.py
 ```
 
-O [script](../../scripts/run_rabbitmq.py) compila o [Playground 4b892b4](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/rabbitmq-run.md)
+O [script](../../scripts/run_rabbitmq.py) compila o [Playground b55818b](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/pt-BR/rabbitmq-run.md)
 na revisão compartilhada. Ele confere o digest da imagem e o contrato,
 inicia projetos novos com credenciais descartáveis e os remove ao sair.
 P86 verifica o 201, as duas chamadas externas e uma cópia independente.

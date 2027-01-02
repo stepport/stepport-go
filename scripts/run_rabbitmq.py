@@ -11,7 +11,8 @@ import subprocess
 import sys
 import tempfile
 
-from rabbitmq_fixture import BROKER, cancel_run, check_removed
+from compose_checks import cancel_run, check_removed
+from rabbitmq_fixture import BROKER
 from run_warehouse import run as run_warehouse
 from run_payment import PLAYGROUND, ROOT, check_contract_fixtures, checkout, passed_tests
 

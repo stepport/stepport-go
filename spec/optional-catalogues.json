@@ -1,5 +1,6 @@
 [
   "postgresql",
   "rabbitmq",
-  "redis"
+  "redis",
+  "s3"
 ]

@@ -1,5 +1,5 @@
 <a id="overview"></a>
-# Find an HTTP, storage or messaging step
+# Find a step by task
 
 Start with the question your test needs to answer. For [your first scenario](getting-started.md),
 send the request and check the status and body. For a payment you may want to find out
@@ -13,8 +13,8 @@ In [VS Code](snippets.md), prefix the ID with `sp-` and replace its dot with
 a hyphen. See the [patterns](../../spec/steps.json) and [grammar](design.md#grammar)
 when changing arguments.
 
-The CLI starts with 99 built-in steps. Add [storage](#storage) and
-[messaging](#messaging) steps for offline use. Register the extensions
+The CLI starts with 99 built-in steps. Add [storage](#storage),
+[messaging](#messaging) and [S3](#objects) steps for offline use. Register the extensions
 and [custom steps](core.md#existing) in your Go suite.
 
 - [Essential requests](#essential)
@@ -23,6 +23,7 @@ and [custom steps](core.md#existing) in your Go suite.
 - [Specialized HTTP](#specialized)
 - [Redis and PostgreSQL](#storage)
 - [RabbitMQ](#messaging)
+- [AWS S3](#objects)
 
 <a id="cli"></a>
 ## Search from the terminal
@@ -122,6 +123,42 @@ Use the same names for [snippets](snippets.md#messaging) and
 [offline checks](check.md#messaging). In the [Go suite](rabbitmq-adoption.md#overview),
 register `rabbitmq.New` for observations or `rabbitmq.NewPublisher` for
 commands. Add `WithObserver` to the publisher for both capabilities.
+
+<a id="objects"></a>
+## Check an S3 object by name
+
+Use the CLI from this checkout to inspect the `objects` family offline.
+
+```sh
+stepport steps --catalogue s3 --family objects
+stepport steps --catalogue s3 aws digest
+stepport steps --catalogue s3 --id s3.present
+stepport steps --catalogue s3 --id s3.absent
+stepport steps --catalogue s3 --id s3.match
+stepport steps --catalogue s3 --id s3.waitMatch
+stepport steps --catalogue s3 --id s3.capture
+```
+
+| Step ID | Example | Scenario |
+|---|---|---|
+| `s3.present` | `the S3 object "report" should be present` | [P99](../../acceptance/s3/features/reports.feature) |
+| `s3.absent` | `the S3 object "report" should be absent` | [P100, P101, P105](../../acceptance/s3/features/reports.feature) |
+| `s3.absent` | `the S3 object "expiring" should be absent` | [P105](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "report" should match "report.json"` | [P100, P104](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "report" should match "populated.json"` | [P102](../../acceptance/s3/features/reports.feature) |
+| `s3.match` | `the S3 object "next" should match "three.json"` | [P105](../../acceptance/s3/features/reports.feature) |
+| `s3.waitMatch` | `the S3 object "report" should match "report.json" within "3s"` | [P103](../../acceptance/s3/features/reports.feature) |
+| `s3.waitMatch` | `the S3 object "report" should match "populated.json" within "3s"` | [P105](../../acceptance/s3/features/reports.feature) |
+| `s3.capture` | `I save the S3 object "report" field "$.body.id" as "objectReportId"` | [P104, P105](../../acceptance/s3/features/reports.feature) |
+| `s3.capture` | `I save the S3 object "report" field "$.metadata['report-id']" as "metadataReportId"` | [P104](../../acceptance/s3/features/reports.feature) |
+
+[Register each binding](s3.md#bindings) in Go. `s3.present`, `s3.absent`
+and `s3.match` read the exact key once. Absence applies only at the time of the read.
+Only [`s3.waitMatch`](s3.md#wait) retries after confirmed absence.
+Both [comparisons](s3.md#match) check all fields from the first complete response.
+After either comparison, [capture](s3.md#capture) saves one field
+without another read. Use `--catalogue s3`
+for [snippets](snippets.md#objects) and [offline checks](check.md#objects).
 
 <a id="essential"></a>
 ## Essential requests

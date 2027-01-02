@@ -22,9 +22,9 @@ python3 -B scripts/run_redis.py
 ```
 
 O [executor](../../scripts/run_redis.py) verifica uma cópia limpa do
-[Playground 4b892b4](https://github.com/stepport/stepport-playground/tree/4b892b40162337d4649e880e1848f143f444e2dc)
+[Playground b55818b](https://github.com/stepport/stepport-playground/tree/b55818ba2bd4fd8704023e6671e9e5bac90f88ea)
 e compila o serviço localmente. Ele inicia duas instâncias do WireMock e um
-[primário Redis 7.4.12](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/redis/Dockerfile)
+[primário Redis 7.4.12](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/redis/Dockerfile)
 dedicado com imagem fixada pelo digest. Cada execução usa credenciais novas
 e portas locais temporárias.
 
@@ -49,11 +49,11 @@ estourar o prazo por ID desatualizado, contagem recalculada e relatório ausente
 <a id="records"></a>
 ## Verifique um registro pelo nome
 
-A [v0.8.0](getting-started.md#consumer) mantém `NewRecords` e
+O [StepPort Go v0.9.0](getting-started.md#consumer) mantém `NewRecords` e
 os [cenários de relatórios](../../acceptance/redis/features/reports.feature)
 da v0.7.0. O leitor da v0.6.0 oferece apenas o P31. Para um relatório
 retido, registre uma única vez o leitor restrito com o mesmo ID de execução
-do [serviço](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/persistence.md#reports).
+do [serviço](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/pt-BR/persistence.md#reports).
 Use dados sintéticos e uma rede isolada. O leitor usa TCP sem TLS.
 
 ```go
@@ -176,8 +176,8 @@ uma liberação, três pagamentos e três chamadas a cada dependência.
 ## Registre a asserção em Go
 
 No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
-em `v0.8.0`, a mesma tag da CLI e da biblioteca. Os comandos verificam a
-correspondência dos steps registrados sem conexão com o Redis.
+em `v0.9.0` para usar a mesma versão da CLI e da biblioteca.
+Os comandos verificam os steps registrados sem conexão com o Redis.
 
 ```sh
 go get "github.com/stepport/stepport-go/redis@$revision"
@@ -239,14 +239,14 @@ credenciais fora de features, fixtures e logs.
    os dois históricos do WireMock para verificar se houve uma única consulta
    ao cliente e um único `POST /authorizations` ao banco com os dados
    originais e o primeiro ID de correlação. Os
-   [testes do serviço](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/internal/payments/redis_replay_test.go)
+   [testes do serviço](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/internal/payments/redis_replay_test.go)
    contam as tentativas de gravação porque um registro inalterado pode ocultar
    uma segunda tentativa rejeitada.
 
 <a id="record"></a>
 ## Entenda o registro temporário
 
-A [fixture do Playground](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/redis.md#configuration)
+A [fixture do Playground](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/pt-BR/redis.md#configuration)
 exige Redis 7 ou posterior. Por padrão, o serviço usa a memória e rejeita
 a ativação simultânea do Redis e do PostgreSQL.
 
@@ -272,7 +272,7 @@ encontrar o registro. Alterações, estornos e exclusões mantêm o registro int
 <a id="lifecycle"></a>
 ## Preserve a garantia de idempotência do pagamento
 
-A [reserva do Playground](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/index.md#lifecycle)
+A [reserva do Playground](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/pt-BR/index.md#lifecycle)
 em memória determina se o serviço pode chamar o banco. O Redis expõe o ID
 original por tempo limitado. A expiração ou perda do registro nunca libera
 a reserva. Na mesma instância, repetir uma requisição idêntica ainda devolve

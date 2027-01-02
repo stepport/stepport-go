@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/cucumber/godog"
+	"github.com/stepport/stepport-go/internal/cataloguetest"
 )
 
 type paymentStep struct {
@@ -107,18 +108,13 @@ func passingSteps(t *testing.T, path string) []paymentStep {
 		t.Fatal(err)
 	}
 	var steps []paymentStep
-	paymentID := regexp.MustCompile(`^@P[0-9]+$`)
 	for _, feature := range features {
 		for _, scenario := range feature.Pickles {
-			var id string
-			for _, tag := range scenario.Tags {
-				if paymentID.MatchString(tag.Name) {
-					if id != "" {
-						t.Fatalf("%s: multiple payment IDs", scenario.Uri)
-					}
-					id = strings.TrimPrefix(tag.Name, "@")
-				}
+			tag, err := cataloguetest.PaymentTag(scenario)
+			if err != nil {
+				t.Fatalf("%s: %v", scenario.Uri, err)
 			}
+			id := strings.TrimPrefix(tag, "@")
 			for _, step := range scenario.Steps {
 				source := feature.FindStep(step.AstNodeIds[0])
 				steps = append(steps, paymentStep{

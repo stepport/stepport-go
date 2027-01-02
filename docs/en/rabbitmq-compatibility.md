@@ -77,8 +77,6 @@ exactly-once processing. External feedback on provisioning, choosing a
 window and interpreting redacted failures remains open. Use the
 [rollback instructions](rabbitmq-adoption.md#rollback) to return to v0.7.0.
 
-Review the [next integration](https://github.com/stepport/stepport-go/issues/16)
-separately. Start with a filesystem report and independent checks for
-contents, size, digest and partial writes. Review S3 permissions, cost
-and cleanup before using any cloud resources. Version selection, tagging
-and publication need their own decision.
+For the [third cycle](https://github.com/stepport/stepport-go/issues/16),
+see the [S3 compatibility review](s3-compatibility.md). It repeats the
+RabbitMQ checks with the updated service revision.

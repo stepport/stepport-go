@@ -21,10 +21,10 @@ python3 -B scripts/run_postgresql.py
 ```
 
 O [executor](../../scripts/run_postgresql.py) verifica uma cópia limpa do
-[Playground 4b892b4](https://github.com/stepport/stepport-playground/tree/4b892b40162337d4649e880e1848f143f444e2dc)
+[Playground b55818b](https://github.com/stepport/stepport-playground/tree/b55818ba2bd4fd8704023e6671e9e5bac90f88ea)
 e compila o serviço localmente. Para obter o mesmo commit de um clone local,
 acrescente `../stepport-playground` ao comando. Cada projeto tem seu próprio
-serviço, duas instâncias do WireMock e o [PostgreSQL 17.12](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/postgres/Dockerfile)
+serviço, duas instâncias do WireMock e o [PostgreSQL 17.12](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/postgres/Dockerfile)
 com imagem fixada por digest. O executor gera credenciais, usa portas
 temporárias de loopback e remove seus recursos mesmo se o teste ou a
 inicialização falhar.
@@ -53,7 +53,7 @@ excedido e cancelamento. A suíte confirma que a espera não repete o POST.
 <a id="rows"></a>
 ## Compare um resultado completo
 
-A [v0.8.0](getting-started.md#consumer) mantém `NewResults`
+O [StepPort Go v0.9.0](getting-started.md#consumer) mantém `NewResults`
 da v0.7.0. Para uma linha na v0.6.0, mantenha [o registro existente](#read).
 Se bastar contar pagamentos, a consulta registrada `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
 retorna uma linha com um `BigInt` mesmo quando a contagem é zero. Compare
@@ -201,8 +201,8 @@ antes do 201. Execute a suíte duas vezes para testar novos clientes e reversõe
 ## Registre uma consulta de uma linha
 
 No [módulo do guia inicial](getting-started.md#consumer), mantenha `revision`
-em `v0.8.0`, a mesma tag da CLI e da biblioteca. Instale a extensão e
-verifique o registro dos steps sem banco de dados.
+em `v0.9.0` para usar a mesma versão da CLI e da biblioteca.
+Instale a extensão e verifique o registro dos steps sem banco de dados.
 
 ```sh
 go get "github.com/stepport/stepport-go/postgresql@$revision"
@@ -290,7 +290,7 @@ do teste e o mock que aprova o pagamento definem os demais valores esperados.
 <a id="storage"></a>
 ## Registro de criação no Playground
 
-A [fixture opcional](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/postgresql.md#configuration)
+A [fixture opcional](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/pt-BR/postgresql.md#configuration)
 grava cada nova decisão com resposta 201 em `playground.payment_creations`.
 Alterações, estornos e exclusões afetam apenas o estado atual do pagamento.
 Repetir a criação nunca restaura um pagamento excluído nem insere outra linha.
@@ -303,7 +303,7 @@ Repetir a criação nunca restaura um pagamento excluído nem insere outra linha
 | `currency` | `text NOT NULL` | `BRL` |
 | `status` | `text NOT NULL` | Decisão inicial do banco, `AUTHORIZED` ou `DECLINED` |
 
-A [chave de idempotência](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/pt-BR/index.md#lifecycle)
+A [chave de idempotência](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/pt-BR/index.md#lifecycle)
 vale para todos os clientes de uma instância em execução e fica apenas na
 memória. Dados inválidos não geram chamadas nem gravações. Uma falha na
 consulta do cliente libera a chave. Reutilizar a chave com outros dados

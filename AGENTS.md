@@ -57,6 +57,9 @@ verbatim in a successful payment scenario.
 - For [Redis](docs/en/redis.md) changes, run `python3 -B scripts/run_redis.py`
   separately. Keep the read-only assertion opt-in and test against an
   isolated primary with disposable credentials.
+- For [S3](docs/en/s3.md#run) changes, run `python3 -B scripts/run_s3.py`
+  twice. Verify the exact key with an independent reader. Require an
+  authorized `NoSuchKey` response to confirm absence.
 
 ```sh
 gofmt -l .

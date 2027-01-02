@@ -25,7 +25,7 @@ const usage = `Usage: stepport check [--catalogue NAMES] [--strict] [--config FI
        stepport run [--details] [--format text|junit] [--config FILE] [--tags EXPR] [PATH...]
        stepport steps [--catalogue NAMES] [WORDS... | --id ID | --family FAMILY]
        stepport snippets [--catalogue NAMES] [--guided]
-  --catalogue NAMES add postgresql, rabbitmq or redis offline (comma-separated or repeated flags)
+  --catalogue NAMES add postgresql, rabbitmq, redis or s3 offline (comma-separated or repeated flags)
                   execute optional steps in a registered Go suite
                   RabbitMQ observers read events, the send action publishes one command
   steps           browse available steps offline, e.g. stepport steps retry

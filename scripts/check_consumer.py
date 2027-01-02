@@ -55,14 +55,17 @@ def install(directory, env, revision):
     shutil.copytree(source / "examples/http", example)
     go(directory, env, "mod", "tidy")
     go(directory, env, "mod", "verify")
-    # Installing the CLI or running the HTTP example must not link an optional driver.
+    # The library, HTTP example and CLI must stay independent of the S3 SDK.
+    aws = ("github.com/aws/aws-sdk-go-v2", "github.com/aws/smithy-go", MODULE + "/internal/s3reader", MODULE + "/s3")
+    core = go(directory, env, "list", "-buildvcs=false", "-deps", MODULE).splitlines()
+    require(not any(pkg.startswith(aws) for pkg in core), "core linked the S3 reader")
     deps = go(directory, env, "list", "-buildvcs=false", "-deps", "-test", "./http", f"{MODULE}/cmd/stepport").splitlines()
     optional = ("github.com/jackc/pgx/", "github.com/gomodule/redigo/", MODULE + "/postgresql", MODULE + "/redis",
-                "github.com/rabbitmq/amqp091-go", MODULE + "/rabbitmq")
+                "github.com/rabbitmq/amqp091-go", MODULE + "/rabbitmq", *aws)
     require(not any(pkg.startswith(optional) for pkg in deps), "HTTP consumer or CLI linked an optional extension")
     build = json.loads(go(directory, env, "version", "-m", "-json", binary))
     require(not any(dep["Path"] in ("github.com/gomodule/redigo", "github.com/jackc/pgx/v5",
-                                    "github.com/rabbitmq/amqp091-go")
+                                    "github.com/rabbitmq/amqp091-go") or dep["Path"].startswith(aws)
                     for dep in build["Deps"]), "installed CLI linked an optional driver")
     if revision:
         selected = json.loads(go(directory, env, "list", "-m", "-json", MODULE))
@@ -119,15 +122,16 @@ def check_storage_catalogues(cli, empty, source, defaults, guided):
         require(all(text in selected for text in (step_id, forms[step_id]["example"],
                                                   forms[step_id]["pattern"], registration)),
                 f"missing {provider} discovery or registration instructions")
-        snippets = json.loads(cli("snippets", "--catalogue", provider, cwd=empty))
+        snippets = snippet_export(cli("snippets", "--catalogue", provider, cwd=empty))
         require(snippets.keys() == defaults.keys() | forms.keys(), f"unexpected {provider} snippets")
         optional.update(forms)
 
     both = cli("snippets", "--catalogue", "redis,postgresql", "--guided", cwd=empty)
     require(both == cli("snippets", "--guided", "--catalogue", "postgresql", "--catalogue", "redis", cwd=empty),
             "catalogue order changed guided output")
-    combined = json.loads(both)
-    require(combined.keys() == guided.keys() | optional and all(combined[k] == v for k, v in guided.items()),
+    combined = snippet_export(both)
+    require(len(optional) == 12 and combined.keys() == guided.keys() | optional
+            and all(combined[k] == v for k, v in guided.items()),
             "selecting storage changed built-in snippets or starters")
     for step in optional:
         prefixes = combined[step]["prefix"]
@@ -179,43 +183,82 @@ def check_storage_feature(cli, example, directory):
     print("Offline Redis and PostgreSQL discovery, snippets and mixed checks passed before reader installation.")
 
 
-def check_messaging(cli, empty, source, defaults, guided, env):
-    """Check offline authoring before the consumer installs any optional package."""
-    data = json.loads((source / "spec/rabbitmq.json").read_text(encoding="utf-8"))
+def snippet_export(text):
+    # A normal dict silently overwrites duplicate IDs and nested fields.
+    def unique(pairs):
+        fields = dict(pairs)
+        require(len(fields) == len(pairs), "duplicate snippet ID or field")
+        return fields
+
+    try:
+        entries = json.loads(text, object_pairs_hook=unique)
+    except json.JSONDecodeError:
+        raise SystemExit("invalid snippets JSON") from None
+    require(isinstance(entries, dict), "expected a JSON object of snippets")
+    aliases = set()
+    for item in entries.values():
+        require(isinstance(item, dict) and "prefix" in item, "missing snippet prefix")
+        prefixes = item["prefix"] if isinstance(item["prefix"], list) else [item["prefix"]]
+        require(prefixes, "missing snippet prefix")
+        for prefix in prefixes:
+            require(isinstance(prefix, str) and prefix and prefix not in aliases, "invalid or duplicate editor prefix")
+            aliases.add(prefix)
+    return entries
+
+
+def check_catalogue(cli, empty, source, defaults, guided, provider, prior):
+    """Check discovery and completion compatibility before installing the extension."""
+    data = json.loads((source / f"spec/{provider}.json").read_text(encoding="utf-8"))
     forms = [data["step"], *data["additionalSteps"]]
     ids = {form["id"] for form in forms}
-    flags = ("--catalogue", "rabbitmq")
-    require(len(ids) == 5 and len(defaults) == 99, "unexpected messaging or built-in form count")
-    require("rabbitmq" in cli("--help", cwd=empty), "missing RabbitMQ help")
+    flags = ("--catalogue", provider)
+    require(provider in cli("--help", cwd=empty), f"missing {provider} help")
     for form in forms:
         text = cli("steps", *flags, "--id", form["id"], cwd=empty)
         require(all(form[k] in text for k in ("id", "pattern", "example")) and "registered Go suite" in text,
-                "incomplete RabbitMQ step guide")
-    require("rabbitmq.send" in cli("steps", *flags, "command", cwd=empty), "command search failed")
-    mixed = ("--catalogue", "redis,rabbitmq,postgresql")
-    repeated = (*flags, "--catalogue=postgresql", "--catalogue", "redis")
+                f"incomplete {provider} step guide")
+    mixed = ("--catalogue", f"{prior},{provider}")
+    repeated = (*flags, "--catalogue", prior)
     for command in (("steps",), ("snippets",), ("snippets", "--guided")):
         require(cli(*command, *mixed, cwd=empty) == cli(*command, *repeated, cwd=empty),
                 "catalogue order changed CLI output")
+    plain = {}
     for options, ordinary in (((), defaults), (("--guided",), guided)):
-        previous = json.loads(cli("snippets", "--catalogue", "redis,postgresql", *options, cwd=empty))
-        messages = json.loads(cli("snippets", *flags, *options, cwd=empty))
-        combined = json.loads(cli("snippets", *mixed, *options, cwd=empty))
-        require(len(previous) == len(ordinary) + 12 and combined.keys() == previous.keys() | ids
-                and messages.keys() == ordinary.keys() | ids
+        previous = snippet_export(cli("snippets", "--catalogue", prior, *options, cwd=empty))
+        selected = snippet_export(cli("snippets", *flags, *options, cwd=empty))
+        combined = snippet_export(cli("snippets", *mixed, *options, cwd=empty))
+        require(combined.keys() == previous.keys() | ids and selected.keys() == ordinary.keys() | ids
+                and all(selected[k] == ordinary[k] for k in ordinary)
                 and all(previous[k] == combined[k] for k in previous)
-                and all(messages[k] == combined[k] for k in messages), "snippet selection changed existing entries")
-        aliases = set()
-        for step, item in combined.items():
-            prefixes = item["prefix"] if isinstance(item["prefix"], list) else [item["prefix"]]
-            for prefix in prefixes:
-                require(prefix and prefix not in aliases, "duplicate editor prefix")
-                aliases.add(prefix)
-            if step in ids:
-                require("sp-" + step.replace(".", "-") in prefixes and len(prefixes) == 1 + bool(options),
-                        "missing RabbitMQ completion")
+                and all(selected[k] == combined[k] for k in selected), "snippet selection changed existing entries")
+        for step in ids:
+            item = selected[step]
+            prefix = "sp-" + step.replace(".", "-")
+            if not options:
+                require(item["prefix"] == prefix, f"missing {provider} completion")
+                plain[step] = item
+                continue
+            prefixes = item["prefix"]
+            require(isinstance(prefixes, list) and len(prefixes) == 2 and prefixes[0] == prefix
+                    and item == dict(plain[step], prefix=prefixes), f"changed {provider} guided snippet")
+            if provider == "s3":
+                require(prefixes[1] == "sp-objects-" + step.split(".")[1]
+                        and item["scope"] == "cucumber,gherkin" and "registered Go suite" in item["description"]
+                        and len(item["body"]) == 1 and "${1:report}" in item["body"][0],
+                        "incomplete S3 guided snippet")
     cli("steps", *flags, *flags, cwd=empty, code=2)
-    cli("snippets", "--catalogue", "rabbitmq,unknown", cwd=empty, code=2)
+    cli("snippets", "--catalogue", f"{provider},unknown", cwd=empty, code=2)
+    return ids
+
+
+def check_messaging(cli, empty, source, defaults, guided, env):
+    """Check offline authoring before the consumer installs any optional package."""
+    ids = check_catalogue(cli, empty, source, defaults, guided, "rabbitmq", "redis,postgresql")
+    require(len(ids) == 5 and len(defaults) == 99, "unexpected messaging or built-in form count")
+    flags = ("--catalogue", "rabbitmq")
+    require("rabbitmq.send" in cli("steps", *flags, "command", cwd=empty), "command search failed")
+    mixed = ("--catalogue", "redis,rabbitmq,postgresql")
+    repeated = (*flags, "--catalogue=postgresql", "--catalogue", "redis")
 
     # Static checks get only inert HTTP settings. The request-counting server
     # catches accidental execution. No AMQP installation or URL is supplied.
@@ -259,7 +302,101 @@ def check_messaging(cli, empty, source, defaults, guided, env):
     print("All five RabbitMQ forms, 13 scenarios, mixed checks and unique completions passed offline.")
 
 
-def exercise(server, binary, example, source, env, *, author_tools, storage_tools, messaging_tools):
+def check_s3_feature(cli, directory):
+    """Use the consumer's HTTP project and local descriptor without installing any driver."""
+    feature = directory / "objects.feature"
+    fixtures = directory / "fixtures"
+    descriptor = fixtures / "report.json"
+    report = {"contentType": "application/json", "metadata": {"report-id": "${sku}"},
+              "lengthFrom": "report.txt", "sha256From": "report.txt", "json": "body.json"}
+    for filename in ("report.txt", "body.json"):
+        (fixtures / filename).write_text('{"id":"${sku}"}', encoding="utf-8")
+    descriptor.write_text(json.dumps(report), encoding="utf-8")
+    sample = """Feature: private-export
+  Scenario: Check publication and reuse its verified ID
+    Given I generate a UUID as "sku"
+    When I send an HTTP request to "health"
+    Then the S3 object "report" should match "report.json" within "3s"
+    And I save the S3 object "report" field "$.body.id" as "objectReportId"
+    When I send an HTTP request to "GET /reports/${objectReportId}"
+    Then the Redis record "stock" for "objectReportId" should match "stock.json" within "3s"
+"""
+    feature.write_text(sample, encoding="utf-8")
+    mixed = ("--catalogue", "s3,redis,postgresql,rabbitmq")
+    repeated = ("--catalogue=rabbitmq,postgresql", "--catalogue", "redis", "--catalogue", "s3")
+    deferred = ("objects.feature:5: s3.waitMatch: deferred:", "objects.feature:6: s3.capture: deferred:",
+                "objects.feature:8: redis.waitMatch: deferred:", "registered Go suite")
+    for flags in (mixed, repeated):
+        require(cli("check", "--strict", *flags, feature.name, cwd=directory, diagnostic=deferred)
+                == "Checked 1 scenario, 6 steps.\n", "incorrect mixed S3 feature count")
+    cli("check", *mixed, "--catalogue", "s3", feature.name, cwd=directory, code=2)
+    cli("check", "--catalogue", "s3,private-unknown", feature.name, cwd=directory, code=2)
+    cli("run", "--format", "junit", feature.name, cwd=directory, code=1, diagnostic=("undefined",))
+
+    def reject(line, reason):
+        cli("check", "--strict", *mixed, feature.name, cwd=directory, code=1,
+            diagnostic=(f"objects.feature:{line}", reason))
+
+    for original, invalid, line, reason in (
+        ('"report"', '"s3://private-bucket/key"', 5, "S3 binding name"),
+        ('"3s"', '"4s"', 5, "S3 wait duration"),
+        ("report.json", "private-missing.json", 5, "s3.waitMatch"),
+        ("$.body.id", "$.body..private-key", 6, "S3 JSON body field"),
+    ):
+        feature.write_text(sample.replace(original, invalid, 1), encoding="utf-8")
+        reject(line, reason)
+    feature.write_text(sample, encoding="utf-8")
+    descriptor.write_text(json.dumps(dict(report, metadata={"id": "${unknown}"})), encoding="utf-8")
+    reject(5, "define its scenario value")
+    del report["sha256From"]
+    descriptor.write_text(json.dumps(dict(report, sha256="private-digest")), encoding="utf-8")
+    reject(5, "S3 SHA-256 digest")
+
+
+def check_s3(cli, empty, source, defaults, guided, env):
+    ids = check_catalogue(cli, empty, source, defaults, guided, "s3", "redis,postgresql,rabbitmq")
+    expected = {"s3.present", "s3.absent"}
+    if (source / "internal/s3match").is_dir():
+        expected.add("s3.match")
+    if (source / "internal/s3match/timeout.go").is_file():
+        expected.add("s3.waitMatch")
+    if (source / "s3/capture.go").is_file():
+        expected.add("s3.capture")
+    require(ids == expected, "unexpected S3 forms")
+    flags = ("--catalogue", "s3")
+    guide = cli("steps", *flags, "--family", "objects", cwd=empty)
+    require("s3.New" in guide and "at this instant" in guide, "missing S3 registration or absence guidance")
+
+    # Preflight must reject the unregistered S3 step before any HTTP submission.
+    directory = source / "acceptance/s3"
+    if (directory / "fixtures/three.json").is_file():
+        counts = "7 scenarios, 168 steps"
+    elif "s3.capture" in expected:
+        counts = "6 scenarios, 92 steps"
+    elif "s3.waitMatch" in expected:
+        counts = "5 scenarios, 73 steps"
+    elif (directory / "fixtures/populated.json").is_file():
+        counts = "4 scenarios, 61 steps"
+    else:
+        counts = "3 scenarios, 43 steps"
+    env.update(APP_URL=env["EXAMPLE_URL"], PLAYGROUND_TOKEN="private-payment")
+    try:
+        cli("run", *flags, cwd=directory, code=2)
+        for command in ("check", "run"):
+            cli(command, cwd=directory, code=1, diagnostic=("undefined",))
+        deferred = tuple(f"{step}: deferred:" for step in sorted(ids))
+        for options in ((), ("--strict",)):
+            summary = cli("check", *options, *flags, cwd=directory, diagnostic=(*deferred, "registered Go suite"))
+            require(summary == f"Checked {counts}.\n", "incomplete S3 corpus")
+    finally:
+        env.pop("APP_URL")
+        env.pop("PLAYGROUND_TOKEN")
+    if "s3.capture" in ids:
+        check_s3_feature(cli, empty)
+    print(f"All {len(ids)} S3 checks and {counts} passed offline before installation, with zero application calls.")
+
+
+def exercise(server, binary, example, source, env, *, author_tools, storage_tools, messaging_tools, s3_tools):
     url = f"http://127.0.0.1:{server.server_port}"
     env["EXAMPLE_URL"] = url
     server.status = 200
@@ -276,7 +413,12 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
     print("TestStandalone and TestExistingGodog passed.")
 
     def cli(*args, code=0, requests=0, diagnostic="", cwd=example):
-        result = subprocess.run([binary, *args], cwd=cwd, env=env,
+        # The same request counter catches accidental AWS, container credential
+        # or instance metadata calls. Never expose the user's AWS profile.
+        cli_env = dict(env, AWS_CONFIG_FILE=os.devnull, AWS_SHARED_CREDENTIALS_FILE=os.devnull,
+                       AWS_CONTAINER_CREDENTIALS_FULL_URI=url + "/private-credentials",
+                       AWS_EC2_METADATA_SERVICE_ENDPOINT=url, AWS_ENDPOINT_URL=url, AWS_ENDPOINT_URL_S3=url)
+        result = subprocess.run([binary, *args], cwd=cwd, env=cli_env,
                                 capture_output=True, text=True, timeout=30)
         label = "stepport " + " ".join(args)
         check_requests(label, requests)
@@ -304,7 +446,7 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
         return result.stdout
 
     require(cli("check") == "Checked 1 scenario, 3 steps.\n", "incorrect check summary")
-    snippets = json.loads(cli("snippets"))
+    snippets = snippet_export(cli("snippets"))
     catalogue = json.loads((source / "spec/steps.json").read_text())
     require(snippets.keys() == {step["id"] for step in catalogue}
             and snippets["httpclient.status"]["prefix"] == "sp-httpclient-status",
@@ -320,7 +462,7 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
         require("httpmock.windowExact" in cli("steps", "--family", "window", cwd=empty)
                 and "the HTTP response status should be 201" in
                 cli("steps", "--id", "httpclient.status", cwd=empty), "missing offline example")
-        guided = json.loads(cli("snippets", "--guided", cwd=empty))
+        guided = snippet_export(cli("snippets", "--guided", cwd=empty))
         require(guided.keys() == snippets.keys() | {"starter.health", "starter.payment"}
                 and "sp-httpclient-status" in guided["httpclient.status"]["prefix"],
                 "guided completions lost a step or prefix")
@@ -349,6 +491,8 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
             check_storage_feature(cli, example, empty)
             if messaging_tools:
                 check_messaging(cli, empty, source, snippets, guided, env)
+            if s3_tools:
+                check_s3(cli, empty, source, snippets, guided, env)
     require(not cli("run", "--tags", "@private-empty", code=1,
                     diagnostic="stepport run: no scenarios selected\n"), "unexpected selection output")
     require(not cli("run", "--tags", "@private-invalid,", code=2), "unexpected usage output")
@@ -367,7 +511,7 @@ def exercise(server, binary, example, source, env, *, author_tools, storage_tool
     print("CLI checks passed, including request counts, diagnostics, snippets JSON and JUnit XML.")
 
 
-def check_extensions(directory, env, *, storage_tools, messaging_tools):
+def check_extensions(directory, env, *, storage_tools, messaging_tools, s3_tools):
     # Test the catalogues and features from the same version as the HTTP consumer.
     version = go(directory, env, "list", "-m", "-f", "{{.Version}}", MODULE).strip()
     for name, scenario in (("PostgreSQL", "P30"), ("Redis", "P31")):
@@ -388,6 +532,12 @@ def check_extensions(directory, env, *, storage_tools, messaging_tools):
         passed = passed_tests(directory, env, "-run", "^TestRabbitMQCatalogue$", f"{MODULE}/acceptance/rabbitmq")
         require("TestRabbitMQCatalogue" in passed, "missing RabbitMQ registration test")
         print("RabbitMQ registration and example matching passed without a broker.")
+    if s3_tools:
+        go(directory, env, "get", f"{MODULE}/s3@{version}")
+        go(directory, env, "mod", "verify")
+        passed = passed_tests(directory, env, "-run", "^TestS3Catalogue$", f"{MODULE}/acceptance/s3")
+        require("TestS3Catalogue" in passed, "missing S3 registration test")
+        print("S3 registration and example matching passed without an object store.")
 
 
 def main():
@@ -400,22 +550,23 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         env = {k: v for k, v in os.environ.items() if not k.startswith(
-            ("STEPPORT_", "AMQP_", "RABBITMQ_", "PLAYGROUND_")) and k != "EXAMPLE_URL"}
+            ("STEPPORT_", "AMQP_", "RABBITMQ_", "PLAYGROUND_", "AWS_", "S3_")) and k != "EXAMPLE_URL"}
         env.update(GOWORK="off", GOBIN=str(directory / "bin"))
         binary, example, source = install(directory, env, revision)
         storage_tools = revision is None or (source / "spec/storage.go").is_file()
         messaging_tools = revision is None or (source / "spec/rabbitmq.go").is_file()
+        s3_tools = revision is None or (source / "spec/s3.go").is_file()
         with HTTPServer(("127.0.0.1", 0), HealthHandler) as server:
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
             try:
                 # --revision also verifies released versions predating the author tools.
                 exercise(server, binary, example, source, env, storage_tools=storage_tools, messaging_tools=messaging_tools,
-                         author_tools=revision is None or (source / "spec/families.go").is_file())
+                         s3_tools=s3_tools, author_tools=revision is None or (source / "spec/families.go").is_file())
             finally:
                 server.shutdown()
                 thread.join()
-        check_extensions(directory, env, storage_tools=storage_tools, messaging_tools=messaging_tools)
+        check_extensions(directory, env, storage_tools=storage_tools, messaging_tools=messaging_tools, s3_tools=s3_tools)
 
 
 if __name__ == "__main__":

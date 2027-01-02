@@ -134,6 +134,14 @@ def scenarios(path):
     return result
 
 
+def payment_id(tags, source):
+    """Keep IDs as text so diagnostics and reports use the exact same spelling."""
+    labels = [tag[1:] for tag in tags if re.match(r"@P[0-9]", tag)]
+    if len(labels) != 1 or not re.fullmatch(r"P(?:0[1-9]|[1-9][0-9]+)", labels[0]):
+        raise ValueError(f"{source}: expected one payment ID (@P01–@P99, then @P100 and above without padding)")
+    return labels[0]
+
+
 def check(paths, forms, cases, diagnostics=(), *, subset=False, owners=None):
     catalogue = {form["id"]: form for form in forms}
     if len(forms) != len(catalogue) or catalogue.keys() & {"undefined", "ambiguous", "custom"}:
@@ -150,7 +158,7 @@ def check(paths, forms, cases, diagnostics=(), *, subset=False, owners=None):
     failures = {item["scenario"]: item["step"] for item in diagnostics}
     if len(failures) != len(diagnostics):
         raise ValueError("duplicate diagnostic scenario")
-    names, ids, covered = set(), set(), set()
+    names, ids, covered = set(), {}, set()
     for path in paths:
         for scenario in scenarios(path):
             name = scenario["name"]
@@ -159,10 +167,10 @@ def check(paths, forms, cases, diagnostics=(), *, subset=False, owners=None):
                 raise ValueError(f"{source}: expected a unique name and at least one step")
             names.add(name)
             tags = [tag["name"] for tag in scenario["tags"]]
-            keys = [t for t in tags if re.match(r"@P[0-9]", t)]
-            if len(keys) != 1 or not re.fullmatch(r"@P[0-9]{2}", keys[0]) or keys[0] in ids:
-                raise ValueError(f"{source}: expected one unique @Pnn tag")
-            ids.add(keys[0])
+            label = payment_id(tags, source)
+            if label in ids:
+                raise ValueError(f"{source}: duplicate payment ID @{label}, first used by {ids[label]}")
+            ids[label] = source
             needs = [t for t in tags if t.startswith("@needs-")]
             if len(needs) != 1 or needs[0] == "@needs-":
                 raise ValueError(f"{source}: expected one @needs-... tag")
@@ -190,7 +198,7 @@ def check(paths, forms, cases, diagnostics=(), *, subset=False, owners=None):
                         continue
                 covered.add(key)
             if "@expected-failure" in tags:
-                expected = failures.pop(keys[0][1:], None)
+                expected = failures.pop(label, None)
                 if expected != key:
                     raise ValueError(f"{source}: expected diagnostic for final step {key}")
     # A diagnostic may belong to another provider. The combined pass

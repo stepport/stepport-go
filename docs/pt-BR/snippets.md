@@ -84,6 +84,34 @@ O modo guiado também aceita `sp-messaging-observe` e `sp-messaging-send`.
 Use os nomes e caminhos das fixtures da [suíte Go](rabbitmq-adoption.md#overview)
 e [verifique a feature](check.md#messaging) antes de executá-la.
 
+<a id="objects"></a>
+## Adicione sugestões do S3
+
+Com a [CLI desta revisão](steps.md#cli), use `sp-s3-present`,
+`sp-s3-absent`, `sp-s3-match`, `sp-s3-waitMatch` ou `sp-s3-capture` após uma palavra-chave
+do Gherkin. Informe um nome [registrado em Go](s3.md#bindings). As duas
+comparações exigem um [descritor local](s3.md#match). Para a
+[espera](s3.md#wait), preencha o último campo com uma duração como `3s`.
+Após qualquer uma das comparações, use a [captura](s3.md#capture) para
+salvar um campo como `$.body.id` em uma variável de cenário.
+O modo guiado também aceita `sp-objects-present`, `sp-objects-absent`,
+`sp-objects-match`, `sp-objects-waitMatch` e `sp-objects-capture`.
+
+```sh
+stepport snippets --catalogue s3
+stepport snippets --guided --catalogue s3
+stepport snippets --guided --catalogue postgresql,rabbitmq,redis,s3
+```
+
+Use uma única exportação JSON para a seleção desejada. O modo guiado
+agrupa os dois prefixos na mesma entrada. Por exemplo, `sp-s3-capture`
+e `sp-objects-capture` inserem o mesmo step. Para salvar um metadado,
+troque `$.body.id` por `$.metadata['report-id']` como em [P104](steps.md#objects).
+
+Selecionar o S3 acrescenta cinco steps e totaliza 104 entradas, ou 106 no
+modo guiado. Os quatro catálogos juntos somam 121 entradas, ou 123 no
+modo guiado.
+
 <a id="example"></a>
 ## Comece com um cenário que passa
 

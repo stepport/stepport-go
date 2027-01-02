@@ -46,7 +46,35 @@ func loadGuide(owners ...string) (stepGuide, error) {
 		}
 		guide.steps[step.ID] = step
 	}
+	if err := guide.validateCompletions(); err != nil {
+		return stepGuide{}, err
+	}
 	return guide, nil
+}
+
+// The registry checks step IDs and patterns. A family alias can still
+// collide with another completion even when the IDs are distinct.
+func (g stepGuide) validateCompletions() error {
+	families := make(map[string]bool)
+	prefixes := map[string]bool{"sp-health": true, "sp-payment": true}
+	for _, family := range g.families {
+		if families[family.ID] || len(family.Steps) == 0 {
+			return fmt.Errorf("duplicate or empty step family %s", family.ID)
+		}
+		families[family.ID] = true
+		for _, id := range family.Steps {
+			if _, ok := g.steps[id]; !ok {
+				return fmt.Errorf("unknown step %s in task guide", id)
+			}
+			for _, prefix := range []string{snippetPrefix(id), family.prefix(id)} {
+				if prefixes[prefix] {
+					return fmt.Errorf("duplicate completion prefix %s", prefix)
+				}
+				prefixes[prefix] = true
+			}
+		}
+	}
+	return nil
 }
 
 func runSteps(args []string, stdout, stderr io.Writer) int {

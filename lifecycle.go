@@ -48,6 +48,7 @@ func (s *Suite) Register(sc *godog.ScenarioContext) {
 		state.fixtures, state.functions = p.fixtures, p.functions
 		state.matchers, state.assertions = p.matchers, p.assertions
 		state.secrets = slices.Clip(p.secrets)
+		ctx = redact.WithSecrets(ctx, &state.secrets)
 		ctx = context.WithValue(ctx, scenarioKey{}, state)
 		defer func() { setupContext = ctx }()
 		for i, step := range pickle.Steps {

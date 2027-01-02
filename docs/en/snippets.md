@@ -82,6 +82,34 @@ a command. Guided mode also accepts `sp-messaging-observe` and
 [Go suite](rabbitmq-adoption.md#overview) and [check the feature](check.md#messaging)
 before running it.
 
+<a id="objects"></a>
+## Add S3 completions
+
+With the [CLI from this checkout](steps.md#cli), use `sp-s3-present`,
+`sp-s3-absent`, `sp-s3-match`, `sp-s3-waitMatch` or `sp-s3-capture` after a
+Gherkin keyword.
+Supply a name [registered in Go](s3.md#bindings). Both comparisons need
+a [local descriptor](s3.md#match). For the [wait](s3.md#wait), set the
+last field to a duration such as `3s`. After either comparison, use
+[capture](s3.md#capture) to save a field such as `$.body.id` in a scenario
+variable. Guided mode also accepts
+`sp-objects-present`, `sp-objects-absent`, `sp-objects-match`,
+`sp-objects-waitMatch` and `sp-objects-capture`.
+
+```sh
+stepport snippets --catalogue s3
+stepport snippets --guided --catalogue s3
+stepport snippets --guided --catalogue postgresql,rabbitmq,redis,s3
+```
+
+Use a single JSON export for your selection. Guided mode puts both
+prefixes in the same entry. For example, `sp-s3-capture` and
+`sp-objects-capture` insert the same step. To save a metadata field,
+replace `$.body.id` with `$.metadata['report-id']` as in [P104](steps.md#objects).
+
+Selecting S3 adds five steps for 104 entries, or 106 in guided mode.
+All four catalogues together give 121 entries, or 123 in guided mode.
+
 <a id="example"></a>
 ## Start with a passing scenario
 

@@ -46,9 +46,9 @@ library below. The CLI needs a running service only for [execution](#service).
 <a id="consumer"></a>
 ## Install the CLI and library
 
-Use the [v0.8.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.8.0)
+Use the [v0.9.0 tag](https://github.com/stepport/stepport-go/releases/tag/v0.9.0)
 for the example, CLI, library and optional extensions. If your clone
-lacks the tag, run `git fetch origin tag v0.8.0` first.
+lacks the tag, run `git fetch origin tag v0.9.0` first.
 
 Start at the root of a full clone. Stay in the same terminal to keep the
 repository path (`repo`), version (`revision`), temporary module directory
@@ -59,7 +59,7 @@ in this terminal and uses a new module without a local `replace`.
 
 ```sh
 repo=$PWD
-revision=v0.8.0
+revision=v0.9.0
 consumer=$(mktemp -d)
 stepport="$consumer/bin/stepport"
 git archive "${revision}:examples/http" | tar -xf - -C "$consumer"
@@ -80,7 +80,7 @@ go test -count=1 -v ./...
 
 ```powershell
 $repo = $PWD.Path
-$revision = 'v0.8.0'
+$revision = 'v0.9.0'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "stepport-$([guid]::NewGuid())"
 $stepport = Join-Path $consumer 'bin/stepport.exe'
 git archive --format=zip --output "$consumer.zip" "${revision}:examples/http"
@@ -106,7 +106,7 @@ go test -count=1 -v ./...
 ```
 
 Compare the StepPort version in the binary's `mod` line with `go list -m`.
-Both should show `v0.8.0`.
+Both should show `v0.9.0`.
 
 Expect `TestStandalone` and `TestExistingGodog` to pass. Keep one approach in
 your project. In [health_test.go](../../examples/http/health_test.go), the
@@ -156,13 +156,15 @@ any file with the same name before replacing it.
 Neither command sends requests. The default [HTTP check](check.md#limits)
 skips fixture contents. Use `check --strict` to inspect HTTP fixtures.
 Selected [storage](check.md#storage) and [RabbitMQ](check.md#messaging)
-steps check their fixtures in both modes.
+steps check their fixtures in both modes. So do [S3 comparisons](check.md#objects).
+They validate the descriptor and its local files. Only the registered Go
+suite reads the actual object.
 
 <a id="service"></a>
 ## Run against a test service
 
 Use a running test service with the same health contract. To try the
-[Playground](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/index.md#run), start its Compose stack in a separate terminal and
+[Playground](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/en/index.md#run), start its Compose stack in a separate terminal and
 leave it running. The disposable payment runner uses temporary ports and
 shuts down after the tests. From the consumer module, use the base URL
 without `/health`. The CLI and Go test each send one request.
@@ -203,41 +205,40 @@ Next, [create and retrieve a payment](learn-http.md#payment) using
 <a id="candidate"></a>
 ## Compatibility and rollback
 
-StepPort Go v0.8.0 keeps all 99 built-ins and 12 optional storage forms.
-The CLI and HTTP example work without database or AMQP drivers.
+StepPort Go v0.9.0 keeps all 99 built-ins, 12 storage forms and five
+RabbitMQ forms. The CLI and HTTP example do not link the AWS SDK.
 Use `--catalogue` with `steps`, `snippets` and `check` for offline authoring.
-The `run` command executes built-in steps only.
+The `run` command executes built-ins only.
 
-From the temporary module, list the five RabbitMQ steps and export
-[guided snippets](snippets.md#messaging) for all three extensions.
-These commands need no running services or credentials.
+List the five S3 steps and export [guided snippets](snippets.md#objects)
+for all four extensions. These commands need no services or credentials.
 
 **POSIX shell**
 
 ```sh
-"$stepport" steps --catalogue rabbitmq --family messaging
-"$stepport" snippets --guided --catalogue rabbitmq,redis,postgresql > "$consumer/all.code-snippets"
+"$stepport" steps --catalogue s3 --family objects
+"$stepport" snippets --guided --catalogue s3,rabbitmq,redis,postgresql > "$consumer/all.code-snippets"
 ```
 
 **PowerShell 7 on Windows**
 
 ```powershell
-& $stepport steps --catalogue rabbitmq --family messaging
-& $stepport snippets --guided --catalogue 'rabbitmq,redis,postgresql' |
+& $stepport steps --catalogue s3 --family objects
+& $stepport snippets --guided --catalogue 's3,rabbitmq,redis,postgresql' |
     Set-Content -LiteralPath (Join-Path $consumer 'all.code-snippets') -Encoding utf8NoBOM
 ```
 
-Expect five entries under `messaging` and 118 snippets in `all.code-snippets`,
-including the built-ins and two starters. Use the CLI to
-[check 13 RabbitMQ and ten storage scenarios offline](release-notes.md#preview).
+Expect five entries under `objects` and 123 snippets in `all.code-snippets`,
+including the built-ins and two starters. Then [check all 30 optional
+scenarios offline](release-notes.md#preview).
 
-To execute optional steps, install [RabbitMQ](rabbitmq.md#registration),
+To execute optional steps, install [S3](s3.md#bindings), [RabbitMQ](rabbitmq.md#registration),
 [PostgreSQL](postgresql.md#read) or [Redis](redis.md#register) at the library
 revision and register the extension in a [Go suite](core.md#existing).
 Review the [upgrade guide](release-notes.md#compatibility) and keep the
-[v0.7.0 rollback commands](release-notes.md#rollback) with your CI configuration.
+[v0.8.0 rollback commands](release-notes.md#rollback) with your CI configuration.
 
-This checkout tests [Playground 4b892b4](https://github.com/stepport/stepport-playground/tree/4b892b40162337d4649e880e1848f143f444e2dc)
+This checkout tests [Playground b55818b](https://github.com/stepport/stepport-playground/tree/b55818ba2bd4fd8704023e6671e9e5bac90f88ea)
 with WireMock 3.13.2-3. The Playground is versioned independently.
-See its [image checks](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/release.md#build)
-and [rollback procedure](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/release.md#rollback).
+See its [image checks](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/en/release.md#build)
+and [rollback procedure](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/en/release.md#rollback).

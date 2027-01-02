@@ -68,7 +68,9 @@ module replacement in a temporary project with `GOWORK=off`, just as CI does.
 It tests both Go integrations and checks CLI output and request counts
 against a loopback health server. It checks offline catalogues before installing
 optional extensions, verifies the HTTP and CLI dependency graphs, then tests
-PostgreSQL, Redis and RabbitMQ registration and step matching from that module.
+PostgreSQL, Redis, RabbitMQ and S3 registration and step matching from that module.
+It also checks that the core, HTTP example and installed CLI do not link
+the AWS SDK used by the [optional S3 extension](docs/en/s3.md#bindings).
 These checks need no Docker, database or broker.
 
 The fuzz runner discovers each Go target and runs it for five seconds with
@@ -77,9 +79,11 @@ sensitive data. Normal Go tests also run the saved inputs.
 
 The scenario check parses the [features](acceptance/features), compiles
 Background steps and checks the [grammar](spec/steps.json). Keep each
-scenario ID stable. Give each example one prerequisite tag and describe
-intentional failures in [diagnostics](spec/diagnostics.json). This check
-does not run a service or execute steps.
+[scenario ID](docs/en/design.md#scenario-ids) stable and unique across
+all suites. Use `@P01` through `@P99`, then `@P100` and higher without padding.
+Give each scenario one `@needs-…` prerequisite and describe intentional
+failures in [diagnostics](spec/diagnostics.json). This check does not run
+a service or execute steps.
 
 The documentation checker compares tracked changes from the common ancestor and validates
 the current trees, section IDs, fenced blocks and local Markdown links.
@@ -108,6 +112,27 @@ includes the [warehouse trials](docs/en/rabbitmq-adoption.md#live) in a fresh
 consumer module. Use `python3 -B scripts/run_warehouse.py` for just that part.
 For the [compatibility review](docs/en/rabbitmq-compatibility.md), use a clone
 with the v0.7.0 tag and run `python3 -B scripts/compare_messaging.py`.
+
+For [S3](docs/en/s3.md#run) changes, run `python3 -B scripts/run_s3.py`
+twice. Keep the [S3 grammar](spec/s3.json) aligned with P99–P105. Use a
+fresh prefix and disposable identities for each project. Run P105 in a
+separate project so P102's payments cannot affect the submitted count.
+Check [object comparisons](docs/en/s3.md#match)
+against one response and validate the same local fixtures with the offline CLI.
+Exercise the [S3 wait cases](spec/s3-waits.json) with `testing/synctest`.
+Verify that only confirmed absence can trigger another read. Keep writes
+and HTTP polling outside the S3 wait. Test [capture](spec/s3-captures.json)
+after independent deletion and confirm that the extension makes no extra read.
+Keep [write failures and recovery](docs/en/s3.md#recovery) in private
+acceptance tests. Require independent evidence for each failed key and
+the next healthy job. Check both concurrent projects, partial setup,
+cleanup, progress and JUnit diagnostics without forwarding raw output.
+Run `python3 -B scripts/run_inventory.py` for the [independent CSV consumer](docs/en/s3-adoption.md).
+Keep the inventory application in a separate process and compare both readers
+with the same permissions and deadlines.
+When the shared Playground pin changes, rerun all suites.
+For the [S3 compatibility review](docs/en/s3-compatibility.md), use a full clone
+with the v0.8.0 tag and run `python3 -B scripts/compare_s3.py`.
 
 ## Check a release candidate
 

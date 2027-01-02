@@ -21,10 +21,10 @@ python3 -B scripts/run_postgresql.py
 ```
 
 The [runner](../../scripts/run_postgresql.py) verifies a fresh checkout of
-[Playground 4b892b4](https://github.com/stepport/stepport-playground/tree/4b892b40162337d4649e880e1848f143f444e2dc)
+[Playground b55818b](https://github.com/stepport/stepport-playground/tree/b55818ba2bd4fd8704023e6671e9e5bac90f88ea)
 and builds locally. To fetch the same commit from a local clone, append
 `../stepport-playground` to the command. Each project has its own service,
-two WireMock instances and [PostgreSQL 17.12](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/postgres/Dockerfile)
+two WireMock instances and [PostgreSQL 17.12](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/postgres/Dockerfile)
 pinned by digest. The runner generates credentials, uses temporary loopback
 ports and removes its resources even after a failed test or partial startup.
 
@@ -50,7 +50,7 @@ and cancellation. The harness verifies that waiting never repeats the POST.
 <a id="rows"></a>
 ## Compare a complete result
 
-[StepPort Go v0.8.0](getting-started.md#consumer) keeps `NewResults`
+[StepPort Go v0.9.0](getting-started.md#consumer) keeps `NewResults`
 from v0.7.0. For one row on v0.6.0, keep [the existing registration](#read).
 If the question is simply how many payments exist, a registered `SELECT COUNT(*) AS n FROM playground.payment_creations WHERE customer_id = $1`
 returns one `BigInt` row even for zero. Use the complete result to detect
@@ -194,8 +194,8 @@ These controls issue no HTTP actions. The application still commits before
 ## Register a single-row query
 
 In the [quickstart module](getting-started.md#consumer), keep `revision`
-set to `v0.8.0` to match the CLI and library. Install the extension and
-check the registered forms without a database.
+set to `v0.9.0` to match the CLI and library.
+Install the extension and check the registered forms without a database.
 
 ```sh
 go get "github.com/stepport/stepport-go/postgresql@$revision"
@@ -281,7 +281,7 @@ supply all other expectations.
 <a id="storage"></a>
 ## Playground creation record
 
-The [optional fixture](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/postgresql.md#configuration)
+The [optional fixture](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/en/postgresql.md#configuration)
 stores each new 201 decision in `playground.payment_creations`. Edits, refunds
 and deletes affect only the live payment. Replaying a creation never restores
 a deleted payment or inserts another row.
@@ -294,7 +294,7 @@ a deleted payment or inserts another row.
 | `currency` | `text NOT NULL` | `BRL` |
 | `status` | `text NOT NULL` | Initial bank decision, `AUTHORIZED` or `DECLINED` |
 
-The [idempotency key](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/index.md#lifecycle)
+The [idempotency key](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/en/index.md#lifecycle)
 spans customers in one running instance and lives only in memory. Invalid
 input triggers no calls or writes. A failed customer lookup releases the key.
 Changed valid input returns 409 `IDEMPOTENCY_CONFLICT` without another call

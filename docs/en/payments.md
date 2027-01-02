@@ -22,7 +22,7 @@ in a separate Redis project.
 
 From the repository root, use Go 1.26, Python 3.12, Git and Docker Compose v2
 with `--wait`. The [runner](../../scripts/run_payment.py) checks out the
-[pinned Playground](https://github.com/stepport/stepport-playground/tree/4b892b40162337d4649e880e1848f143f444e2dc),
+[pinned Playground](https://github.com/stepport/stepport-playground/tree/b55818ba2bd4fd8704023e6671e9e5bac90f88ea),
 builds it locally and starts two WireMock 3.13.2-3 instances pinned by digest.
 For P14, P15, P39 and P42 it adds a third instance and recreates the Playground with
 notifications enabled. It uses temporary loopback ports and removes its stack
@@ -124,7 +124,7 @@ for routing, inspection and isolation.
 ## Verify notifications
 
 For external services, first finish the run above. Start the Playground
-with its [notification overlay](https://github.com/stepport/stepport-playground/blob/4b892b40162337d4649e880e1848f143f444e2dc/docs/en/index.md#notifications).
+with its [notification overlay](https://github.com/stepport/stepport-playground/blob/b55818ba2bd4fd8704023e6671e9e5bac90f88ea/docs/en/index.md#notifications).
 Keep the other environment variables and update any changed ports.
 Run just the [notification tests](../../acceptance/notifications_test.go)
 using [notifications.yaml](../../acceptance/notifications.yaml).
@@ -150,10 +150,11 @@ the payment state and cleanup independently. Without `NOTIFICATION_URL` this gro
 ## What the Playground needs to provide
 
 The [payment contract](https://github.com/stepport/stepport-playground/issues/2) covers the following outcomes.
-Each `@Pnn` identifies a scenario. Its inherited `@needs-…` tag selects a group
-below. Read the Background and Given steps for setup and the Then steps
-for observable results. Run each example with fresh storage and mock history.
-Enable notification delivery only for P14, P15, P39 and P42.
+Each scenario has a [unique ID](design.md#scenario-ids) such as `@P01`.
+Its `@needs-…` tag selects a group below. Read the Background and Given
+steps for setup and the Then steps for observable results. Run each
+example with fresh storage and mock history. Enable notification delivery
+only for P14, P15, P39 and P42.
 
 | Feature | Scenarios and expected outcomes | Playground dependency |
 |---|---|---|
@@ -184,6 +185,9 @@ Enable notification delivery only for P14, P15, P39 and P42.
 | [Reports in Redis](../../acceptance/redis/features/reports.feature) | P78–P81 submission count, release, failure and unchanged expiry | [Optional report cache](https://github.com/stepport/stepport-playground/issues/56) |
 | [Redis wait](../../acceptance/redis/features/reports.feature) | P84 wait for the submitted count and capture the report ID | [Independent timing checks](https://github.com/stepport/stepport-playground/issues/59) |
 | [PostgreSQL wait](../../acceptance/postgresql/features/wait.feature) | P85 check the creation, capture the ID and fetch the payment | [Commit before 201](postgresql.md#storage) |
+| [S3 reports](../../acceptance/s3/features/reports.feature) | P99–P104 check presence, absence, integrity against submitted payments, [publication before HTTP polling](s3.md#wait) and [HTTP reuse of a captured ID](s3.md#capture) | [Independent report checks](https://github.com/stepport/stepport-playground/issues/79) |
+| [Delayed S3 publication](../../acceptance/s3/features/reports.feature) | P105 matches the captured ID to the original 202 and its `Location`. HTTP and S3 show two payments for the released report and three for a new one. A second hold expires without publication. | [Overlapping holds and expiry](https://github.com/stepport/stepport-playground/issues/80) |
+| [S3 failure and recovery](s3.md#recovery) | Private controls distinguish a missing key, an existing object and a committed report after a lost response. Verify a new healthy job after each failure. | [Independent fault injection](https://github.com/stepport/stepport-playground/issues/81) |
 
 A decline creates a payment record, so P02 expects 201 with `DECLINED`.
 P03 creates nothing. Retry a customer GET once on 503. Do not replay a

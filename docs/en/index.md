@@ -10,9 +10,9 @@ Follow the [short HTTP lesson](learn-http.md) to see a payment recover after a f
 [Run your first HTTP scenario](getting-started.md) in a clean Go module
 or against an external service. [Find a step by task](steps.md) to check
 a response, inspect a retry or detect a duplicate notification.
-Read the [v0.8.0 release notes](release-notes.md) to
-[check all 23 optional scenarios offline](release-notes.md#preview) or
-[return to v0.7.0](release-notes.md#rollback).
+Read the [v0.9.0 release notes](release-notes.md) to
+[check all 30 optional scenarios offline](release-notes.md#preview) or
+[return to v0.8.0](release-notes.md#rollback).
 [Search for a step offline](steps.md#cli) by task, ID or family.
 [Complete Gherkin steps in VS Code](snippets.md) while writing features.
 [Check a selection offline](check.md) before starting services.
@@ -61,6 +61,23 @@ commands and distinguish replays, redelivery and rejection.
 Review [messaging compatibility with v0.7.0](rabbitmq-compatibility.md)
 before adopting the extension.
 
+Use the [optional AWS S3 steps](s3.md) to check the exact key derived
+from the original report ID. [Compare the body and metadata](s3.md#match)
+in one read after completion, or [wait for publication](s3.md#wait)
+before polling HTTP. Only confirmed absence permits another read.
+A denied read fails the check. After a successful comparison,
+[save the report ID](s3.md#capture) for a new HTTP request without another S3 read.
+In [P105](s3.md#delayed), a third payment
+arrives before release. The held report still counts two payments. A new
+report counts three. If publication fails, [check the key before
+requesting another report](s3.md#recovery). A lost acknowledgement can
+leave a complete object behind.
+
+For a CSV export, [compare an inventory consumer with the direct S3 client](s3-adoption.md).
+Read the batch ID from verified metadata and use it for a public HTTP lookup.
+Review [compatibility with v0.8.0 and the limits of local S3 testing](s3-compatibility.md)
+before trying the extension.
+
 <a id="compatibility"></a>
 ## Check compatibility
 
@@ -105,6 +122,7 @@ P01–P29 and P32–P77, the [PostgreSQL suite](postgresql.md#run) for P30, P82,
 [Redis suite](redis.md#run) for P31, P78–P81 and P84.
 Run the [RabbitMQ suite](rabbitmq.md#run) twice for P86–P98 and
 the [warehouse example](rabbitmq-adoption.md#live).
+Run the [S3 suite](s3.md#run) twice for P99–P105 and the recovery checks.
 Use the [contribution guide](../../CONTRIBUTING.md) for
 lint, vulnerability checks and fuzzing. Review both translations for meaning
 before submitting a pull request.
